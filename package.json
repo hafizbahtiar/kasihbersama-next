@@ -14,11 +14,13 @@
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "db:seed:superadmin": "node scripts/seed-superadmin.mjs",
+    "db:seed:system": "node scripts/seed-system.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "node scripts/check-deploy.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@noble/hashes": "^2.5.1",
     "@opennextjs/cloudflare": "^1.21.2",
     "@tanstack/react-table": "^9.3.7",
     "class-variance-authority": "^0.7.1",

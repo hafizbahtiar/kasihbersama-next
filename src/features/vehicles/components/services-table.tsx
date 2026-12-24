@@ -41,6 +41,7 @@ const KINDS = Object.entries(SERVICE_KIND_LABELS).map(([value, label]) => ({
   value,
   label,
 }))
+const SHEET = { id: "vehicle-service", width: 460, min: 380, max: 720 }
 const KIND_FILTER = { columnId: "kind", label: "Kerja", options: KINDS }
 
 type Dialog =
@@ -158,6 +159,7 @@ export function ServicesTable({
       />
       {dialog?.kind === "add" || editing ? (
         <FormDialog
+          sheet={SHEET}
           title={editing ? "Sunting servis" : "Tambah servis"}
           description="Hanya kerja dan tarikh wajib diisi."
           submitLabel={editing ? "Simpan" : "Tambah"}

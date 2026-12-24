@@ -6,6 +6,8 @@ import {
   CircleUserRoundIcon,
   ChevronsUpDownIcon,
   HouseIcon,
+  ListTreeIcon,
+  MapPinIcon,
 } from "lucide-react"
 
 import { DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu"
@@ -74,6 +76,23 @@ export function AppSidebar({ user, circles, handle }: AppSidebarProps) {
             <SidebarGroup>
               <SidebarGroupLabel>Circle keluarga</SidebarGroupLabel>
               <CircleNav circles={circles} />
+            </SidebarGroup>
+          ) : null}
+          {user.isSuperAdmin ? (
+            <SidebarGroup>
+              <SidebarGroupLabel>Data sistem</SidebarGroupLabel>
+              <SidebarMenu>
+                <NavLink
+                  href="/system/vehicles"
+                  icon={ListTreeIcon}
+                  title="Jenama dan model"
+                />
+                <NavLink
+                  href="/system/postcodes"
+                  icon={MapPinIcon}
+                  title="Poskod"
+                />
+              </SidebarMenu>
             </SidebarGroup>
           ) : null}
         </nav>

@@ -4,9 +4,10 @@ import { parseDisplayName } from "../../auth/lib/validation.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
 import { asId, requireMember } from "../../circles/services/access.ts"
+import { parseAddress } from "../../system/lib/address.ts"
 import type { ProfileRepository } from "../repositories/profile-repository.ts"
 import type {
-  Profile,
+  OwnProfile,
   ProfileShare,
   ShareableField,
   SharedProfile,
@@ -25,7 +26,7 @@ export class ProfileService {
     this.deps = deps
   }
 
-  async get(user: AuthUser): Promise<Profile> {
+  async get(user: AuthUser): Promise<OwnProfile> {
     return {
       displayName: user.displayName,
       ...(await this.deps.repository.find(user.id)),
@@ -43,6 +44,10 @@ export class ProfileService {
       phone: parsePhone(fields.phone),
       birthDate: parseBirthDate(fields.birthDate),
     })
+  }
+
+  async saveAddress(user: AuthUser, raw: unknown) {
+    await this.deps.repository.saveAddress(user.id, parseAddress(raw))
   }
 
   /** Every circle they are in, and what it sees. */

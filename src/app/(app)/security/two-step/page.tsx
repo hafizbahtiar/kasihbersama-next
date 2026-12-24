@@ -15,13 +15,13 @@ export default async function ConnectAuthenticatorPage() {
   const service = getSecondStepService()
   const { apps } = await service.status(user)
   if (apps.length >= MAX_AUTHENTICATORS) {
-    redirect("/security")
+    redirect("/security?tab=two-step")
   }
   const isFirst = apps.length === 0
   const setup = service.startAdding(user, isFirst)
   return (
     <>
-      <BackButton href="/security" />
+      <BackButton href="/security?tab=two-step" />
       <SecondStepSetupForm
         purpose={isFirst ? "optional" : "another"}
         setup={setup}

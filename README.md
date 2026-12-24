@@ -9,6 +9,7 @@ Needs Node 22.18 or newer.
 cp .env.example .env
 npm install
 npm run db:migrate
+npm run db:seed:system
 npm run dev
 ```
 
@@ -23,6 +24,7 @@ Without a mail account, `npm run dev` prints each email, with its link, in the t
 | `npm run db:migrate`         | Applies migrations to the local database                  |
 | `npm run db:migrate:remote`  | Applies migrations to the live database                   |
 | `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`   |
+| `npm run db:seed:system`     | Fills vehicle brands, models and postcodes                |
 | `npm run preview`            | Builds, then runs the app in the local Cloudflare runtime |
 | `npm run deploy`             | Builds and deploys to Cloudflare                          |
 
@@ -50,14 +52,23 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `persons`  | The people a circle cares for                                                  |
 | `tasks`    | What needs doing, for one person or the whole family, by when, by whom         |
 | `shifts`   | Who looks after whom, on which day and at what time, every week                |
-| `profile`  | A person's own name, phone and birth date, and which circle sees what          |
+| `profile`  | A person's own name, phone, birth date and address, and which circle sees what |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what |
+| `system`   | Brands, models, variants and postcodes, which only super admins change         |
 | `shell`    | The frame around signed-in pages: sidebar, header and content card             |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change
 there is emailed to the owner. Google login, passkeys, a mobile
 API and circles' own API keys have tables but no code yet.
+
+Super admins change the system's lists under "Data sistem" in the sidebar. Nothing there is
+deleted, only switched off, so vehicles that already use a brand keep it. `npm run
+db:seed:system` (add `-- --remote` for the live database) fills them from `scripts/data`, and
+running it again only adds what is missing. Brands and models are counted from JPJ
+registrations, 2000 to 2026, and postcodes are MCMC's list, both published at
+[data.gov.my](https://data.gov.my) under CC BY 4.0. That data has no motorcycle models and no
+variants, so a super admin adds those. Anything not listed can still be typed.
 
 ## Structure
 
@@ -111,7 +122,7 @@ because Node runs them without a bundler.
    Then `openssl rand -base64 32 | npx wrangler secret put DATA_KEY`: it encrypts
    authenticator secrets, and without it nobody using one can log in. Changing it later
    means each of them must connect their app again, with the command above.
-3. `npm run db:migrate:remote`, then `npm run deploy`. It stops if `APP_URL` or
+3. `npm run db:migrate:remote`, `npm run db:seed:system -- --remote`, then `npm run deploy`. It stops if `APP_URL` or
    `MAIL_FROM` is missing or local.
 
 Password hashing needs the Workers Paid plan: the free plan's CPU limit is too low.

@@ -1,6 +1,7 @@
 import "server-only"
 
 import { D1CircleRepository } from "@/features/circles/repositories/d1-circle-repository"
+import { D1CatalogRepository } from "@/features/system/repositories/d1-catalog-repository"
 import { getDatabase } from "@/infrastructure/database"
 import { RateLimiter } from "@/infrastructure/database/rate-limiter"
 
@@ -13,6 +14,7 @@ export function getVehicleService() {
   return new VehicleService({
     repository: new D1VehicleRepository(db),
     circles: new D1CircleRepository(db),
+    catalog: new D1CatalogRepository(db),
     limiter: new RateLimiter(db),
   })
 }

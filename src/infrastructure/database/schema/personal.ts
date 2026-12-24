@@ -14,6 +14,7 @@ import {
 import { users } from "./auth.ts"
 import { circleMembers } from "./circle.ts"
 import { createdAt, id } from "./columns.ts"
+import { vehicleBrands, vehicleModels, vehicleVariants } from "./system.ts"
 
 export const VEHICLE_KINDS = [
   "car",
@@ -55,8 +56,19 @@ export const profiles = sqliteTable(
     phone: text(),
     /** A day as `YYYY-MM-DD`. */
     birthDate: text(),
+    /** All four or none. No circle sees them. */
+    addressLine: text(),
+    postcode: text(),
+    city: text(),
+    state: text(),
   },
   (t) => [
+    check(
+      "profiles_address_whole",
+      sql`(${t.addressLine} is null) = (${t.postcode} is null)
+        and (${t.postcode} is null) = (${t.city} is null)
+        and (${t.city} is null) = (${t.state} is null)`
+    ),
     check("profiles_phone_length", sql`length(${t.phone}) <= 20`),
     check(
       "profiles_birth_date_date",
@@ -96,8 +108,13 @@ export const vehicles = sqliteTable(
     roadTaxOn: text(),
     insuranceOn: text(),
     kind: text({ enum: VEHICLE_KINDS }).notNull(),
+    /** From the system's lists. What is not on them is kept as typed below. */
+    brandId: text().references(() => vehicleBrands.id),
+    modelId: text(),
+    variantId: text(),
     brand: text(),
     model: text(),
+    variant: text(),
     year: integer(),
     color: text(),
     fuel: text({ enum: FUELS }),
@@ -111,6 +128,22 @@ export const vehicles = sqliteTable(
   (t) => [
     unique("vehicles_id_owner_key").on(t.id, t.ownerId),
     index("vehicles_owner_idx").on(t.ownerId),
+    foreignKey({
+      columns: [t.modelId, t.brandId],
+      foreignColumns: [vehicleModels.id, vehicleModels.brandId],
+    }),
+    foreignKey({
+      columns: [t.variantId, t.modelId],
+      foreignColumns: [vehicleVariants.id, vehicleVariants.modelId],
+    }),
+    check(
+      "vehicles_catalog",
+      sql`(${t.modelId} is null or ${t.brandId} is not null)
+        and (${t.variantId} is null or ${t.modelId} is not null)
+        and (${t.brandId} is null or ${t.brand} is null)
+        and (${t.modelId} is null or ${t.model} is null)
+        and (${t.variantId} is null or ${t.variant} is null)`
+    ),
     check("vehicles_kind_valid", isOneOf(t.kind, VEHICLE_KINDS)),
     check("vehicles_fuel_valid", isOneOf(t.fuel, FUELS)),
     check(

@@ -22,7 +22,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ])
   return (
     <AppShell
-      user={{ displayName: user.displayName, email: user.email }}
+      user={{
+        displayName: user.displayName,
+        email: user.email,
+        isSuperAdmin: user.isSuperAdmin,
+      }}
       circles={circles.map(({ id, name, role }) => ({ id, name, role }))}
       defaultOpen={jar.get("sidebar_state")?.value !== "false"}
       defaultWidth={parseSidebarWidth(jar.get(SIDEBAR_WIDTH_COOKIE)?.value)}

@@ -34,6 +34,8 @@ export interface AuthRepository {
     passwordHash: string
   }): Promise<string | undefined>
 
+  /** The same password, hashed another way. Nothing if it changed meanwhile. */
+  replaceHash(userId: string, oldHash: string, newHash: string): Promise<void>
   /** False when the password changed since it was checked. */
   createSession(session: NewSession): Promise<boolean>
   /** Nobody, while the session still owes the second step. */

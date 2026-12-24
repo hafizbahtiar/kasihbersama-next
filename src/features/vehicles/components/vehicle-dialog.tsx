@@ -1,17 +1,25 @@
 "use client"
 
+import { useEffect, useState } from "react"
+
+import { listVehicleChoicesAction } from "@/features/system/actions/system-actions"
+import type { BrandChoice } from "@/features/system/types/system"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
+import { ComboField } from "@/shared/components/form/combo-field"
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { TextField } from "@/shared/components/form/text-field"
 import { FieldLegend, FieldSet } from "@/shared/components/ui/field"
+import { unwrap } from "@/shared/lib/action-result"
 
 import {
   FUEL_LABELS,
   TRANSMISSION_LABELS,
   VEHICLE_KIND_LABELS,
 } from "../lib/labels"
-import type { Vehicle, VehicleForm } from "../types/vehicle"
+import { brandTypeOf } from "../lib/brand-type"
+import { formatPlate } from "../lib/plate"
+import type { Vehicle, VehicleForm, VehicleKind } from "../types/vehicle"
 
 const NONE = "none"
 const toOptions = (labels: Record<string, string>) =>
@@ -31,9 +39,24 @@ export function VehicleDialog({
   onClose: () => void
   onSave: (form: VehicleForm) => Promise<void>
 }) {
+  const [kind, setKind] = useState<VehicleKind>(vehicle?.kind ?? "car")
+  const [brand, setBrand] = useState(vehicle?.brand ?? "")
+  const [model, setModel] = useState(vehicle?.model ?? "")
+  const [choices, setChoices] = useState<BrandChoice[]>([])
+  const type = brandTypeOf(kind)
+  const brands = choices.filter((choice) => choice.type === type)
+  const listedBrand = findNamed(brands, brand)
+  const models = listedBrand?.models ?? []
+  const listedModel = findNamed(models, model)
+
+  useEffect(() => {
+    // Without the lists, every name can still be typed.
+    unwrap(listVehicleChoicesAction()).then(setChoices, () => undefined)
+  }, [])
+
   return (
     <FormDialog
-      isLong
+      sheet={SHEET}
       title={vehicle ? "Sunting kenderaan" : "Tambah kenderaan"}
       description={
         vehicle
@@ -60,31 +83,58 @@ export function VehicleDialog({
           name="plate"
           defaultValue={vehicle?.plate}
           placeholder="WXY 1234"
+          onBlur={(event) => {
+            event.target.value = formatPlate(event.target.value)
+          }}
           maxLength={15}
           required
         />
         <ChoiceField
           label="Jenis"
           name="kind"
-          defaultValue={vehicle?.kind ?? "car"}
+          defaultValue={kind}
+          onChange={(value) => setKind(value as VehicleKind)}
           options={toOptions(VEHICLE_KIND_LABELS)}
         />
       </div>
       <FieldSet>
         <FieldLegend variant="label">Butiran</FieldLegend>
         <div className={GRID}>
-          <TextField
+          <ComboField
+            key={type}
             label="Jenama"
             name="brand"
-            defaultValue={vehicle?.brand ?? undefined}
-            placeholder="Perodua"
+            options={brands.map(({ name }) => name)}
+            defaultValue={brand}
+            onChange={(text) => {
+              setBrand(text)
+              // Another brand starts with an empty model.
+              if (findNamed(brands, text) !== listedBrand) {
+                setModel("")
+              }
+            }}
+            placeholder="Pilih atau taip"
             maxLength={40}
           />
-          <TextField
+          <ComboField
+            key={`model of ${listedBrand?.name}`}
             label="Model"
             name="model"
-            defaultValue={vehicle?.model ?? undefined}
-            placeholder="Myvi 1.3 G"
+            options={models.map(({ name }) => name)}
+            defaultValue={model}
+            onChange={setModel}
+            placeholder="Pilih atau taip"
+            maxLength={60}
+          />
+          <ComboField
+            key={`variant of ${listedBrand?.name} ${listedModel?.name}`}
+            label="Varian"
+            name="variant"
+            options={listedModel?.variants ?? []}
+            defaultValue={
+              model === (vehicle?.model ?? "") ? (vehicle?.variant ?? "") : ""
+            }
+            placeholder="1.5 AV"
             maxLength={60}
           />
           <TextField
@@ -162,7 +212,12 @@ export function VehicleDialog({
   )
 }
 
-const GRID = "grid gap-4 sm:grid-cols-2"
+const findNamed = <T extends { name: string }>(items: T[], name: string) =>
+  items.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
+
+/** More columns as the sheet is dragged wider. */
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4"
+const SHEET = { id: "vehicle", width: 560, min: 420, max: 960 }
 
 function readVehicleFields(form: FormData): VehicleForm {
   const text = (name: keyof VehicleForm) => String(form.get(name))
@@ -174,6 +229,7 @@ function readVehicleFields(form: FormData): VehicleForm {
     kind: text("kind"),
     brand: text("brand"),
     model: text("model"),
+    variant: text("variant"),
     year: text("year"),
     color: text("color"),
     fuel: choice("fuel"),

@@ -6,6 +6,8 @@ import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
 import { ErrorBanner } from "@/shared/components/feedback/error-banner"
 import { Button } from "@/shared/components/ui/button"
 import { FieldGroup } from "@/shared/components/ui/field"
+import type { SheetSize } from "@/shared/components/dialog/side-sheet"
+import { useFormGuard } from "@/shared/hooks/use-form-guard"
 import { useSubmit } from "@/shared/hooks/use-submit"
 import { messageForError } from "@/shared/lib/app-error"
 
@@ -17,10 +19,13 @@ type FormDialogProps = {
   onClose: () => void
   onSubmit: (form: FormData) => Promise<void>
   children: ReactNode
-  isLong?: boolean
+  sheet?: SheetSize
 }
 
-/** Mount it only while open, so each opening starts empty. */
+/**
+ * Mount it only while open, so each opening starts empty. Closing it asks first
+ * when something was typed; `onSubmit` closes it without asking.
+ */
 export function FormDialog({
   title,
   description,
@@ -29,25 +34,27 @@ export function FormDialog({
   onClose,
   onSubmit,
   children,
-  isLong,
+  sheet,
 }: FormDialogProps) {
   const formId = useId()
   const { submit, isSubmitting, error } = useSubmit()
+  const { formRef, leave } = useFormGuard()
+  const close = () => leave(onClose)
 
   return (
     <ResponsiveDialog
       isOpen
-      isLong={isLong}
+      sheet={sheet}
       onOpenChange={(isOpen) => {
         if (!isOpen) {
-          onClose()
+          close()
         }
       }}
       title={title}
       description={description}
       footer={
         <>
-          <Button variant="outline" onPress={onClose}>
+          <Button variant="outline" onPress={close}>
             Batal
           </Button>
           <Button type="submit" form={formId} isDisabled={isSubmitting}>
@@ -59,6 +66,7 @@ export function FormDialog({
       <form
         method="post"
         id={formId}
+        ref={formRef}
         onSubmit={(event) => {
           event.preventDefault()
           const form = new FormData(event.currentTarget)

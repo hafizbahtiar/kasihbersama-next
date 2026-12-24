@@ -5,6 +5,8 @@ import type {
   VEHICLE_KINDS,
 } from "../../../infrastructure/database/schema/personal.ts"
 
+import type { CatalogPick } from "../../system/types/system.ts"
+
 export type VehicleKind = (typeof VEHICLE_KINDS)[number]
 export type Fuel = (typeof FUELS)[number]
 export type Transmission = (typeof TRANSMISSIONS)[number]
@@ -25,6 +27,7 @@ export type Vehicle = {
   kind: VehicleKind
   brand: string | null
   model: string | null
+  variant: string | null
   year: number | null
   color: string | null
   fuel: Fuel | null
@@ -46,6 +49,9 @@ export type VehicleInput = Omit<
   Vehicle,
   "id" | "ownerId" | "ownerName" | "lastServiceOn" | "nextServiceOn"
 >
+
+/** As stored: a listed brand, model or variant is only its id. */
+export type StoredVehicle = VehicleInput & CatalogPick
 
 export type VehicleService = {
   id: string

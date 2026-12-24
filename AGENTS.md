@@ -110,8 +110,17 @@ Modal berpusat pada skrin kecil meletakkan borang di bawah papan kekunci dan di 
 ibu jari; sheet tidak. Pilihan itu milik komponen ini, bukan setiap pemanggil - pemanggil
 yang kena ingat ialah pemanggil yang akan terlupa.
 
-Borang panjang (lebih kurang tujuh medan ke atas) menghantar `isLong`: pada desktop ia menjadi
-sheet di sisi kanan setinggi skrin, dengan butang sentiasa kelihatan.
+Borang panjang (lebih kurang tujuh medan ke atas) menghantar `sheet`: pada desktop ia menjadi
+sheet di sisi kanan setinggi skrin, dengan butang sentiasa kelihatan. Lebarnya boleh diseret,
+dan setiap sheet ada `id`, lebar asal, `min` dan `max` sendiri:
+`{ id: "vehicle", width: 560, min: 420, max: 960 }`. Medan di dalamnya disusun dengan grid
+`auto-fill`, supaya lajur bertambah apabila sheet dilebarkan.
+
+Setiap borang selepas log masuk dilindungi: jika ada isi yang belum disimpan, menutup dialog,
+menekan pautan, Back, muat semula atau log keluar bertanya dahulu. `FormDialog` sudah
+melakukannya. Borang terus pada halaman guna `useFormGuard` (`src/shared/hooks`): `formRef` pada
+`<form>`, dan `markSaved()` selepas disimpan. Pertukaran halaman dalam kod yang boleh membuang
+isi borang melalui `leavePage` (`useFormGuards`).
 
 Pengesahan MUSNAH (padam, buang ahli, tarik balik) tetap `ConfirmDialog`: ia soalan
 ya/tidak, bukan borang.
@@ -186,8 +195,9 @@ kandungan utama.
 
 - Halaman memulangkan kandungannya sahaja. Jangan tambah `<main>`, header, `max-w-*`,
   padding luar atau butang log keluar sendiri: semuanya milik kad itu.
-- Halaman tetapan (`/profile`, `/security`) disusun dengan `SettingsSection`
-  (`src/shared/components/layout`): penerangan di kiri, kawalan di kanan.
+- Halaman tetapan (`/profile`, `/security`) dibahagikan kepada tab dengan `SettingsTabs`, dan
+  setiap bahagian di dalamnya ialah `SettingsSection` (`src/shared/components/layout`): tajuk di
+  kiri, kandungan di kanan. Tab yang dibuka ada dalam alamat (`?tab=<id>`).
 - Kad itu yang bergulir, bukan `window`.
 - Halaman baharu perlukan dua tempat: `NavLink` dalam `app-sidebar.tsx` dan nama dalam
   `app-breadcrumb.tsx`.
@@ -258,6 +268,11 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   oleh jadual `*_shares`, yang merujuk keahlian pemilik supaya perkongsian tamat apabila dia
   keluar. Lalai ialah tidak dikongsi, hanya pemilik mengubah, dan ia tidak masuk
   `circle_events`. Halamannya di luar circle (`/profile`, `/vehicles`).
+- Pengecualian kedua: data SISTEM (`schema/system.ts`: jenama, model, varian, poskod), senarai yang
+  dipilih oleh semua orang. Tiada `circle_id` dan tiada pemilik. Hanya super admin menambah atau
+  mengubahnya (`requireSuperAdmin` dalam service, `openSystemPage` pada halaman). Ia TIDAK PERNAH
+  dipadam, hanya dinyahaktifkan (`is_active`), supaya rekod yang merujuknya kekal betul. Data asal
+  datang daripada `npm run db:seed:system`, bukan migrasi.
 - Satu log masuk = satu row `sessions`; token (cookie web, access dan refresh telefon) hidup
   dalam `session_tokens` sebagai hash. Refresh token yang datang semula selepas `used_at`
   bermakna dicuri: padam seluruh sesi.
@@ -272,6 +287,8 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   hidup (`confirmIfOn`), dan memberitahu pemilik (`ownerNotice`). Menukar kata laluan atau e-mel
   memadam semua pautan e-mel yang belum digunakan. E-mel hanya bertukar selepas pautan dalam peti
   baharu dibuka DAN kata laluan akaun itu diisi.
+- Kata laluan di-hash dengan Argon2id (`lib/password.ts`). Jika tetapannya diperkukuh, hash lama
+  diganti sendiri pada log masuk seterusnya.
 - Rahsia yang perlu dibaca semula disulitkan dengan `getSecretBox()` (`DATA_KEY`).
 - Peraturan circle hidup dalam `src/features/circles`: `lib/permissions.ts` menentukan siapa boleh
   buat apa. Setiap perubahan dalam circle, termasuk oleh ciri lain, melalui `recordChange()`, yang

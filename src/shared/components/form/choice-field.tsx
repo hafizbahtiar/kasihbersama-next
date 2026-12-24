@@ -16,11 +16,13 @@ export function ChoiceField({
   name,
   defaultValue,
   options,
+  onChange,
 }: {
   label: string
   name: string
   defaultValue: string
   options: { value: string; label: string }[]
+  onChange?: (value: string) => void
 }) {
   const labelId = useId()
 
@@ -32,6 +34,7 @@ export function ChoiceField({
         className="w-full"
         aria-labelledby={labelId}
         defaultValue={defaultValue}
+        onChange={(value) => onChange?.(String(value))}
       >
         <SelectTrigger className="w-full">
           <SelectValue />

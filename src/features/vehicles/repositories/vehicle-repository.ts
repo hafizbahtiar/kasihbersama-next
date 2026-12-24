@@ -1,7 +1,7 @@
 import type {
   ShareLevel,
+  StoredVehicle,
   Vehicle,
-  VehicleInput,
   VehicleService,
   VehicleServiceInput,
 } from "../types/vehicle.ts"
@@ -18,8 +18,8 @@ export interface VehicleRepository {
     vehicleId: string
   ): Promise<{ circleId: string; level: ShareLevel }[]>
 
-  add(ownerId: string, vehicle: VehicleInput): Promise<string>
-  update(id: string, vehicle: VehicleInput): Promise<void>
+  add(ownerId: string, vehicle: StoredVehicle): Promise<string>
+  update(id: string, vehicle: StoredVehicle): Promise<void>
   /** With its history and sharing. */
   remove(id: string): Promise<void>
   /** Null stops sharing. Fails when the owner is not a member. */

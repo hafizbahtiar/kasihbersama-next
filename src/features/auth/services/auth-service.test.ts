@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { scryptSync } from "node:crypto"
 import { after, before, beforeEach, test } from "node:test"
 import { eq, inArray } from "drizzle-orm"
 
@@ -141,6 +142,23 @@ test("without a mail account nothing is created or promised", async () => {
     await assert.rejects(noMail.forgotPassword(email, IP), /RESEND/)
   }
   await noMail.login(EMAIL, PASSWORD, IP)
+})
+
+test("an older scrypt hash becomes Argon2 at the next login", async () => {
+  await registerVerified()
+  const salt = Buffer.alloc(16, 7)
+  const key = scryptSync(PASSWORD, salt, 32, { N: 1024, r: 8, p: 1 })
+  const passwordHash = `scrypt$1024$8$1$${salt.toString("base64")}$${key.toString("base64")}`
+  await db.update(userCredentials).set({ passwordHash })
+  const stored = async () =>
+    (await db.select().from(userCredentials))[0].passwordHash
+
+  await assert.rejects(auth.login(EMAIL, "kata-laluan-salah", IP))
+  assert.equal(await stored(), passwordHash)
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  assert.equal((await auth.currentUser(session))?.email, EMAIL)
+  assert.match(await stored(), /^\$argon2id\$/)
+  await auth.login(EMAIL, PASSWORD, IP)
 })
 
 test("neither the password nor a token is stored as it is", async () => {

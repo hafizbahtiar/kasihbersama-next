@@ -9,6 +9,7 @@ import { TextField } from "@/shared/components/form/text-field"
 import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/shared/components/ui/card"
 import { FieldGroup } from "@/shared/components/ui/field"
+import { useFormGuard } from "@/shared/hooks/use-form-guard"
 import { useSubmit } from "@/shared/hooks/use-submit"
 import { unwrap } from "@/shared/lib/action-result"
 import { messageForError } from "@/shared/lib/app-error"
@@ -19,10 +20,12 @@ import type { Profile } from "../types/profile"
 export function ProfileForm({ profile }: { profile: Profile }) {
   const router = useRouter()
   const { submit, isSubmitting, error } = useSubmit()
+  const { formRef, markSaved } = useFormGuard()
 
   return (
     <form
       method="post"
+      ref={formRef}
       onSubmit={(event) => {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
@@ -34,6 +37,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
               birthDate: String(form.get("birthDate")),
             })
           )
+          markSaved()
           toast.success("Profil disimpan.")
           router.refresh()
         })

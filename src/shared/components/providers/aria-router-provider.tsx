@@ -4,6 +4,8 @@ import type { ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { RouterProvider } from "react-aria-components"
 
+import { useFormGuards } from "@/shared/components/providers/form-guard-provider"
+
 /**
  * Connects react-aria-components to the Next.js router.
  *
@@ -20,5 +22,14 @@ import { RouterProvider } from "react-aria-components"
 export function AriaRouterProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
 
-  return <RouterProvider navigate={router.push}>{children}</RouterProvider>
+  const { leavePage } = useFormGuards()
+
+  return (
+    <RouterProvider
+      // Menu items come this way without a click on a link.
+      navigate={(path) => leavePage(() => router.push(path))}
+    >
+      {children}
+    </RouterProvider>
+  )
 }

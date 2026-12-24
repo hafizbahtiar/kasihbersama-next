@@ -11,8 +11,8 @@ import {
 } from "../../../infrastructure/database/schema/index.ts"
 import type {
   ShareLevel,
+  StoredVehicle,
   Vehicle,
-  VehicleInput,
   VehicleServiceInput,
 } from "../types/vehicle.ts"
 import type { VehicleRepository } from "./vehicle-repository.ts"
@@ -32,6 +32,14 @@ const NEXT_SERVICE = sql<string | null>`(
   )
 )`
 
+/** The listed name as it is now, also when it is switched off. */
+const BRAND = sql<string | null>`coalesce("vehicles"."brand", (
+  select c.name from vehicle_brands c where c.id = "vehicles"."brand_id"))`
+const MODEL = sql<string | null>`coalesce("vehicles"."model", (
+  select c.name from vehicle_models c where c.id = "vehicles"."model_id"))`
+const VARIANT = sql<string | null>`coalesce("vehicles"."variant", (
+  select c.name from vehicle_variants c where c.id = "vehicles"."variant_id"))`
+
 const VEHICLE = {
   id: vehicles.id,
   ownerId: vehicles.ownerId,
@@ -41,8 +49,9 @@ const VEHICLE = {
   roadTaxOn: vehicles.roadTaxOn,
   insuranceOn: vehicles.insuranceOn,
   kind: vehicles.kind,
-  brand: vehicles.brand,
-  model: vehicles.model,
+  brand: BRAND,
+  model: MODEL,
+  variant: VARIANT,
   year: vehicles.year,
   color: vehicles.color,
   fuel: vehicles.fuel,
@@ -133,13 +142,13 @@ export class D1VehicleRepository implements VehicleRepository {
       .where(eq(vehicleShares.vehicleId, vehicleId))
   }
 
-  async add(ownerId: string, vehicle: VehicleInput) {
+  async add(ownerId: string, vehicle: StoredVehicle) {
     const id = crypto.randomUUID()
     await this.db.insert(vehicles).values({ id, ownerId, ...vehicle })
     return id
   }
 
-  async update(id: string, vehicle: VehicleInput) {
+  async update(id: string, vehicle: StoredVehicle) {
     await this.db.update(vehicles).set(vehicle).where(eq(vehicles.id, id))
   }
 

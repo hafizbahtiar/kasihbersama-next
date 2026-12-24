@@ -17,13 +17,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/shared/components/ui/drawer"
-import {
-  Sheet,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/shared/components/ui/sheet"
+import { SideSheet, type SheetSize } from "./side-sheet"
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 import { cn } from "@/shared/lib/utils"
 
@@ -36,8 +30,11 @@ type ResponsiveDialogProps = {
   /** Buttons. Rendered in the dialog's footer bar, or the drawer's. */
   footer?: ReactNode
   className?: string
-  /** A form of many fields: on a desktop it gets the full height, at the side. */
-  isLong?: boolean
+  /**
+   * For a form of many fields: on a desktop it gets the full height at the side,
+   * and people drag it to the width they like, within these limits.
+   */
+  sheet?: SheetSize
 }
 
 /**
@@ -60,7 +57,7 @@ export function ResponsiveDialog({
   children,
   footer,
   className,
-  isLong = false,
+  sheet,
 }: ResponsiveDialogProps) {
   const isMobile = useIsMobile()
 
@@ -85,28 +82,18 @@ export function ResponsiveDialog({
     )
   }
 
-  if (isLong) {
+  if (sheet) {
     return (
-      <Sheet
+      <SideSheet
+        size={sheet}
         isOpen={isOpen}
         onOpenChange={onOpenChange}
-        // A stray click beside it must not throw away everything typed.
-        isDismissable={false}
-        className={cn("gap-0 data-[side=right]:sm:max-w-lg", className)}
+        title={title}
+        description={description}
+        footer={footer}
       >
-        <SheetHeader className="border-b pr-12">
-          <SheetTitle>{title}</SheetTitle>
-          {description ? (
-            <SheetDescription>{description}</SheetDescription>
-          ) : null}
-        </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
-        {footer ? (
-          <SheetFooter className="flex-row justify-end border-t bg-muted/50">
-            {footer}
-          </SheetFooter>
-        ) : null}
-      </Sheet>
+        {children}
+      </SideSheet>
     )
   }
 

@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from "react"
 
 import { Button } from "@/shared/components/ui/button"
 import { FieldGroup } from "@/shared/components/ui/field"
+import { useFormGuard } from "@/shared/hooks/use-form-guard"
 import { useSubmit } from "@/shared/hooks/use-submit"
 import { unwrap } from "@/shared/lib/action-result"
 
@@ -60,6 +61,7 @@ export function SecondStepSetupForm({
   purpose,
 }: SecondStepSetupFormProps) {
   const { submit, isSubmitting, error } = useSubmit()
+  const { formRef, markSaved } = useFormGuard()
 
   function onFinish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,6 +75,7 @@ export function SecondStepSetupForm({
     void submit(async () => {
       if (purpose === "required") {
         await unwrap(finishSecondStepSetupAction(input))
+        markSaved()
         openAsNewSession(pathAfterLogin(window.location.search))
         return
       }
@@ -81,7 +84,8 @@ export function SecondStepSetupForm({
           ? turnOnSecondStepAction(read("password"), input)
           : addAuthenticatorAction(read("password"), input, read("currentCode"))
       )
-      openAsNewSession("/security")
+      markSaved()
+      openAsNewSession("/security?tab=two-step")
     })
   }
 
@@ -90,7 +94,7 @@ export function SecondStepSetupForm({
       {...TEXTS[purpose]}
       footer={purpose === "required" ? <LogoutButton /> : undefined}
     >
-      <form method="post" onSubmit={onFinish}>
+      <form method="post" ref={formRef} onSubmit={onFinish}>
         <ol className="list-decimal space-y-8 pl-5 marker:font-semibold">
           <li className="space-y-3">
             <p className="font-medium">

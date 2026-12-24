@@ -264,7 +264,14 @@ CREATE TABLE `profiles` (
 	`user_id` text PRIMARY KEY NOT NULL,
 	`phone` text,
 	`birth_date` text,
+	`address_line` text,
+	`postcode` text,
+	`city` text,
+	`state` text,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "profiles_address_whole" CHECK(("profiles"."address_line" is null) = ("profiles"."postcode" is null)
+        and ("profiles"."postcode" is null) = ("profiles"."city" is null)
+        and ("profiles"."city" is null) = ("profiles"."state" is null)),
 	CONSTRAINT "profiles_phone_length" CHECK(length("profiles"."phone") <= 20),
 	CONSTRAINT "profiles_birth_date_date" CHECK("profiles"."birth_date" is null or "profiles"."birth_date" is date("profiles"."birth_date"))
 );
@@ -311,8 +318,12 @@ CREATE TABLE `vehicles` (
 	`road_tax_on` text,
 	`insurance_on` text,
 	`kind` text NOT NULL,
+	`brand_id` text,
+	`model_id` text,
+	`variant_id` text,
 	`brand` text,
 	`model` text,
+	`variant` text,
 	`year` integer,
 	`color` text,
 	`fuel` text,
@@ -322,6 +333,14 @@ CREATE TABLE `vehicles` (
 	`engine_number` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`brand_id`) REFERENCES `vehicle_brands`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`model_id`,`brand_id`) REFERENCES `vehicle_models`(`id`,`brand_id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`variant_id`,`model_id`) REFERENCES `vehicle_variants`(`id`,`model_id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "vehicles_catalog" CHECK(("vehicles"."model_id" is null or "vehicles"."brand_id" is not null)
+        and ("vehicles"."variant_id" is null or "vehicles"."model_id" is not null)
+        and ("vehicles"."brand_id" is null or "vehicles"."brand" is null)
+        and ("vehicles"."model_id" is null or "vehicles"."model" is null)
+        and ("vehicles"."variant_id" is null or "vehicles"."variant" is null)),
 	CONSTRAINT "vehicles_kind_valid" CHECK("vehicles"."kind" in ('car', 'suv', 'mpv', 'pickup', 'van', 'motorcycle', 'lorry', 'other')),
 	CONSTRAINT "vehicles_fuel_valid" CHECK("vehicles"."fuel" in ('petrol', 'diesel', 'hybrid', 'electric')),
 	CONSTRAINT "vehicles_transmission_valid" CHECK("vehicles"."transmission" in ('auto', 'manual')),
@@ -335,6 +354,53 @@ CREATE TABLE `vehicles` (
 --> statement-breakpoint
 CREATE INDEX `vehicles_owner_idx` ON `vehicles` (`owner_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `vehicles_id_owner_key` ON `vehicles` (`id`,`owner_id`);--> statement-breakpoint
+CREATE TABLE `postcodes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`postcode` text NOT NULL,
+	`city` text NOT NULL,
+	`state` text NOT NULL,
+	`is_active` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT "postcodes_postcode_digits" CHECK("postcodes"."postcode" glob '[0-9][0-9][0-9][0-9][0-9]'),
+	CONSTRAINT "postcodes_city_length" CHECK(length(trim("postcodes"."city")) between 1 and 60)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `postcodes_place_key` ON `postcodes` (`postcode`,lower("city"),`state`);--> statement-breakpoint
+CREATE TABLE `vehicle_brands` (
+	`id` text PRIMARY KEY NOT NULL,
+	`type` text NOT NULL,
+	`name` text NOT NULL,
+	`is_active` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT "vehicle_brands_type_valid" CHECK("vehicle_brands"."type" in ('car', 'motorcycle')),
+	CONSTRAINT "vehicle_brands_name_length" CHECK(length(trim("vehicle_brands"."name")) between 1 and 40)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicle_brands_name_key` ON `vehicle_brands` (`type`,lower("name"));--> statement-breakpoint
+CREATE TABLE `vehicle_models` (
+	`id` text PRIMARY KEY NOT NULL,
+	`brand_id` text NOT NULL,
+	`name` text NOT NULL,
+	`is_active` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`brand_id`) REFERENCES `vehicle_brands`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "vehicle_models_name_length" CHECK(length(trim("vehicle_models"."name")) between 1 and 60)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicle_models_name_key` ON `vehicle_models` (`brand_id`,lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicle_models_id_brand_key` ON `vehicle_models` (`id`,`brand_id`);--> statement-breakpoint
+CREATE TABLE `vehicle_variants` (
+	`id` text PRIMARY KEY NOT NULL,
+	`model_id` text NOT NULL,
+	`name` text NOT NULL,
+	`is_active` integer DEFAULT true NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`model_id`) REFERENCES `vehicle_models`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "vehicle_variants_name_length" CHECK(length(trim("vehicle_variants"."name")) between 1 and 60)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicle_variants_name_key` ON `vehicle_variants` (`model_id`,lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicle_variants_id_model_key` ON `vehicle_variants` (`id`,`model_id`);--> statement-breakpoint
 CREATE TRIGGER `users_suspended` AFTER UPDATE OF `status` ON `users`
 WHEN NEW.`status` = 'suspended'
 BEGIN

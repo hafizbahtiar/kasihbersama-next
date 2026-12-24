@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { after, before, beforeEach, test } from "node:test"
+import { eq } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
@@ -8,6 +9,8 @@ import {
   circles,
   rateLimits,
   users,
+  vehicleBrands,
+  vehicles,
   vehicleServices,
   vehicleShares,
 } from "../../../infrastructure/database/schema/index.ts"
@@ -15,6 +18,7 @@ import { createTestDatabase } from "../../../infrastructure/database/test-databa
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { D1CircleRepository } from "../../circles/repositories/d1-circle-repository.ts"
 import { vehicleStatus } from "../lib/status.ts"
+import { D1CatalogRepository } from "../../system/repositories/d1-catalog-repository.ts"
 import { D1VehicleRepository } from "../repositories/d1-vehicle-repository.ts"
 import { VehicleService } from "./vehicle-service.ts"
 
@@ -47,6 +51,7 @@ const car = (change: object = {}) => ({
   kind: "car",
   brand: "Perodua",
   model: "Myvi",
+  variant: "",
   year: "2019",
   color: "Putih",
   fuel: "petrol",
@@ -80,6 +85,7 @@ beforeEach(async () => {
   service = new VehicleService({
     repository: new D1VehicleRepository(db),
     circles: circleRepository,
+    catalog: new D1CatalogRepository(db),
     limiter: new RateLimiter(db),
   })
   owner = await addUser("pemilik")
@@ -229,6 +235,41 @@ test("sharing ends when the owner leaves or the circle is deleted", async () => 
 
   await service.remove(owner, myvi)
   assert.equal((await db.select().from(vehicleShares)).length, 0)
+})
+
+test("brand, model and plate are kept in one spelling", async () => {
+  const catalog = new D1CatalogRepository(db)
+  await catalog.add("brand", "car", "Proton")
+  const [proton] = await catalog.list("brand")
+  await catalog.add("model", proton.id, "Saga")
+  const typed = { brand: "PROTON", model: "saga", variant: "Buatan sendiri" }
+  const id = await service.add(owner, car({ plate: "wa1234b", ...typed }))
+  const names = async () => {
+    const saved = (await service.open(owner, id))?.vehicle
+    return [saved?.plate, saved?.brand, saved?.model, saved?.variant]
+  }
+  assert.deepEqual(await names(), [
+    "WA 1234 B",
+    "Proton",
+    "Saga",
+    "Buatan sendiri",
+  ])
+
+  // A better name reaches it. Switching it off, or saving again after that,
+  // leaves it alone.
+  await catalog.rename("brand", proton.id, "PROTON Berhad")
+  await catalog.setActive("brand", proton.id, false)
+  assert.equal((await names())[1], "PROTON Berhad")
+  await service.edit(owner, id, car({ ...typed, brand: "proton berhad" }))
+  const [row] = await db.select().from(vehicles).where(eq(vehicles.id, id))
+  assert.deepEqual([row.brandId, row.brand], [proton.id, null])
+
+  // The same name for a motorcycle is another brand, so it stays as typed.
+  await service.edit(owner, id, car({ ...typed, kind: "motorcycle" }))
+  assert.equal((await names())[1], "PROTON")
+  // Nothing in use can be deleted by mistake.
+  await service.edit(owner, id, car({ brand: "PROTON Berhad", model: "" }))
+  await assert.rejects(async () => db.delete(vehicleBrands))
 })
 
 test("only sound values are kept", async () => {

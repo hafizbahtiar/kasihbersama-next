@@ -10,6 +10,9 @@ import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
 import { asId, requireMember } from "../../circles/services/access.ts"
+import type { CatalogRepository } from "../../system/repositories/catalog-repository.ts"
+import { brandTypeOf } from "../lib/brand-type.ts"
+import { formatPlate } from "../lib/plate.ts"
 import { vehicleStatus } from "../lib/status.ts"
 import type { VehicleRepository } from "../repositories/vehicle-repository.ts"
 import type {
@@ -27,6 +30,7 @@ const DAY = 24 * 60 * 60_000
 type Dependencies = {
   repository: VehicleRepository
   circles: Pick<CircleRepository, "findForUser" | "listForUser">
+  catalog: Pick<CatalogRepository, "resolve">
   limiter: {
     allow(key: string, limit: number, windowMs: number): Promise<boolean>
   }
@@ -92,14 +96,20 @@ export class VehicleService {
   }
 
   async add(user: AuthUser, raw: unknown) {
-    const input = parseVehicle(raw)
+    const input = await this.parse(raw)
     await this.limit(`vehicle:add:${user.id}`, 30)
     return this.deps.repository.add(user.id, input)
   }
 
   async edit(user: AuthUser, vehicleId: unknown, raw: unknown) {
     const { id } = await this.findOwn(user, vehicleId)
-    await this.deps.repository.update(id, parseVehicle(raw))
+    await this.deps.repository.update(id, await this.parse(raw))
+  }
+
+  private async parse(raw: unknown) {
+    const input = parseVehicle(raw)
+    const pick = await this.deps.catalog.resolve(brandTypeOf(input.kind), input)
+    return { ...input, ...pick }
   }
 
   async remove(user: AuthUser, vehicleId: unknown) {
@@ -218,7 +228,7 @@ function parseVehicle(raw: unknown): VehicleInput {
       "Isi nama kenderaan, tidak lebih 80 aksara dan tanpa simbol khas."
     )
   }
-  const plate = tidyName(asId(fields.plate)).toUpperCase()
+  const plate = formatPlate(asId(fields.plate))
   if (!/^[A-Z0-9][A-Z0-9 /-]{0,14}$/.test(plate)) {
     throw new AppError(
       "vehicle.plate.invalid",
@@ -233,6 +243,7 @@ function parseVehicle(raw: unknown): VehicleInput {
     kind: parseChoice(fields.kind, VEHICLE_KINDS),
     brand: parseText(fields.brand, 40, "Jenama"),
     model: parseText(fields.model, 60, "Model"),
+    variant: parseText(fields.variant, 60, "Varian"),
     year: parseYear(fields.year),
     color: parseText(fields.color, 30, "Warna"),
     fuel: fields.fuel === "" ? null : parseChoice(fields.fuel, FUELS),

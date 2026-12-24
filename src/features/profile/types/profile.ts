@@ -1,8 +1,12 @@
+import type { Address } from "../../system/types/system.ts"
+
 export type Profile = {
   displayName: string
   phone: string | null
   birthDate: string | null
 }
+/** With the address, which only its owner ever sees. */
+export type OwnProfile = Profile & { address: Address | null }
 
 /** What a form sends: empty for nothing. */
 export type ProfileInput = {

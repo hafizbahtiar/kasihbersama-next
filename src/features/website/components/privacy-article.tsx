@@ -25,7 +25,7 @@ export function PrivacyArticle() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             <span className="text-foreground">Akaun:</span> e-mel, nama paparan,
-            dan hash kata laluan (scrypt), bukan kata laluan itu sendiri.
+            dan hash kata laluan (Argon2id), bukan kata laluan itu sendiri.
           </li>
           <li>
             <span className="text-foreground">Log masuk:</span> sesi yang masih
@@ -36,9 +36,10 @@ export function PrivacyArticle() {
             mematikannya.
           </li>
           <li>
-            <span className="text-foreground">Profil:</span> nombor telefon dan
-            tarikh lahir, jika anda mengisinya. Hanya anda melihatnya, kecuali
-            circle yang anda pilih.
+            <span className="text-foreground">Profil:</span> nombor telefon,
+            tarikh lahir dan alamat, jika anda mengisinya. Hanya anda
+            melihatnya, kecuali telefon dan tarikh lahir bagi circle yang anda
+            pilih. Alamat tidak pernah ditunjukkan kepada circle.
           </li>
           <li>
             <span className="text-foreground">Kenderaan:</span> nama, nombor

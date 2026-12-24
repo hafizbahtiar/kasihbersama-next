@@ -3,6 +3,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 
 type ResizableOptions = {
+  /** Which side of the panel is dragged. */
+  edge?: "left" | "right"
   /** Current width in px. The caller owns the state. */
   value: number
   min: number
@@ -18,10 +20,11 @@ type ResizableOptions = {
 const KEY_STEP = 16
 
 /**
- * For a panel whose right edge can be dragged. Spread `handleProps` on the
+ * For a panel with an edge that can be dragged. Spread `handleProps` on the
  * handle: it also takes the arrow keys, Home and End.
  */
 export function useResizable({
+  edge = "right",
   value,
   min,
   max,
@@ -30,6 +33,8 @@ export function useResizable({
   onCommit,
 }: ResizableOptions) {
   const [isResizing, setIsResizing] = useState(false)
+  // Moving right widens a panel dragged by its right edge, and narrows the other.
+  const sign = edge === "right" ? 1 : -1
   const drag = useRef<{ x: number; from: number; last: number }>(undefined)
 
   function resize(size: number) {
@@ -66,7 +71,7 @@ export function useResizable({
     onPointerMove(event: PointerEvent<HTMLElement>) {
       if (drag.current) {
         const { x, from } = drag.current
-        drag.current.last = resize(from + event.clientX - x)
+        drag.current.last = resize(from + sign * (event.clientX - x))
       }
     },
     onPointerUp: endDrag,
@@ -74,8 +79,8 @@ export function useResizable({
     onDoubleClick: () => onCommit(resize(defaultValue)),
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
       const sizes: Record<string, number> = {
-        ArrowLeft: value - KEY_STEP,
-        ArrowRight: value + KEY_STEP,
+        ArrowLeft: value - sign * KEY_STEP,
+        ArrowRight: value + sign * KEY_STEP,
         Home: min,
         End: max,
       }

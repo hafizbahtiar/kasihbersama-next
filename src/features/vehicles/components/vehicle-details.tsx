@@ -45,7 +45,9 @@ export function VehicleDetails({
     { label: "Jenis", value: VEHICLE_KIND_LABELS[vehicle.kind] },
     {
       label: "Jenama dan model",
-      value: [vehicle.brand, vehicle.model].filter(Boolean).join(" "),
+      value: [vehicle.brand, vehicle.model, vehicle.variant]
+        .filter(Boolean)
+        .join(" "),
     },
     { label: "Tahun dibuat", value: vehicle.year },
     { label: "Warna", value: vehicle.color },

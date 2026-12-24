@@ -82,6 +82,18 @@ export class D1AuthRepository implements AuthRepository {
     return created?.id
   }
 
+  async replaceHash(userId: string, oldHash: string, newHash: string) {
+    await this.db
+      .update(userCredentials)
+      .set({ passwordHash: newHash })
+      .where(
+        and(
+          eq(userCredentials.userId, userId),
+          eq(userCredentials.passwordHash, oldHash)
+        )
+      )
+  }
+
   async createSession({
     tokenHash,
     userId,

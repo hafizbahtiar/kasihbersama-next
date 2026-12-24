@@ -11,6 +11,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/shared/components/ui/sidebar"
+import { ResizeHandle } from "@/shared/components/layout/resize-handle"
 import { useResizable } from "@/shared/hooks/use-resizable"
 
 import { SIDEBAR_WIDTH, SIDEBAR_WIDTH_COOKIE } from "../lib/sidebar-width"
@@ -58,7 +59,7 @@ export function AppShell({
       <AppSidebar
         user={user}
         circles={circles}
-        handle={<ResizeHandle {...handleProps} />}
+        handle={<SidebarHandle {...handleProps} />}
       />
       <SidebarInset className="min-w-0 overflow-hidden">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -87,18 +88,14 @@ export function AppShell({
   )
 }
 
-/** On the sidebar's right edge. Not on phones, or when it is only icons. */
-function ResizeHandle(props: ReturnType<typeof useResizable>["handleProps"]) {
+/** Not on phones, or when the sidebar is only icons. */
+function SidebarHandle(props: ReturnType<typeof useResizable>["handleProps"]) {
   const { isMobile, state } = useSidebar()
-  if (isMobile || state === "collapsed") {
-    return null
-  }
-  return (
-    <div
+  return isMobile || state === "collapsed" ? null : (
+    <ResizeHandle
       {...props}
-      aria-label="Ubah lebar menu sisi"
-      title="Seret untuk ubah lebar, klik dua kali untuk lebar asal"
-      className="absolute inset-y-0 -right-2 z-20 w-4 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-sidebar-border focus-visible:after:bg-ring in-data-resizing:after:bg-primary"
+      label="Ubah lebar menu sisi"
+      className="-right-2"
     />
   )
 }

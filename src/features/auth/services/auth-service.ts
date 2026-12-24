@@ -3,7 +3,12 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
 import { networkOf } from "../lib/network.ts"
 import { ownerNotice } from "../lib/owner-notice.ts"
-import { hashPassword, verifyNothing, verifyPassword } from "../lib/password.ts"
+import {
+  hashPassword,
+  isOutdated,
+  verifyNothing,
+  verifyPassword,
+} from "../lib/password.ts"
 import { hashToken, newToken } from "../lib/token.ts"
 import {
   parseDisplayName,
@@ -160,11 +165,19 @@ export class AuthService {
       throw new AppError("auth.account.suspended", "Akaun ini digantung.")
     }
 
+    let { passwordHash } = account
+    if (isOutdated(passwordHash)) {
+      // Only now is the password at hand to hash again.
+      const newHash = await hashPassword(password)
+      await this.deps.repository.replaceHash(account.id, passwordHash, newHash)
+      passwordHash = newHash
+    }
+
     const token = newToken()
     const isCreated = await this.deps.repository.createSession({
       tokenHash: hashToken(token),
       userId: account.id,
-      passwordHash: account.passwordHash,
+      passwordHash,
       expiresAt: new Date(
         Date.now() + (account.needsSecondStep ? PENDING_SESSION_MS : SESSION_MS)
       ),

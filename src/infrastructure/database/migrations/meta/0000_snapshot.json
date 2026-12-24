@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f85fbcb1-a48a-4722-b246-21b8a9062ca7",
+  "id": "23cd8ec8-4b46-41e4-90b2-414a92158222",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1813,6 +1813,34 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "address_line": {
+          "name": "address_line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "postcode": {
+          "name": "postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -1834,6 +1862,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "profiles_address_whole": {
+          "name": "profiles_address_whole",
+          "value": "(\"profiles\".\"address_line\" is null) = (\"profiles\".\"postcode\" is null)\n        and (\"profiles\".\"postcode\" is null) = (\"profiles\".\"city\" is null)\n        and (\"profiles\".\"city\" is null) = (\"profiles\".\"state\" is null)"
+        },
         "profiles_phone_length": {
           "name": "profiles_phone_length",
           "value": "length(\"profiles\".\"phone\") <= 20"
@@ -2117,6 +2149,27 @@
           "notNull": true,
           "autoincrement": false
         },
+        "brand_id": {
+          "name": "brand_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "brand": {
           "name": "brand",
           "type": "text",
@@ -2126,6 +2179,13 @@
         },
         "model": {
           "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "variant": {
+          "name": "variant",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -2218,11 +2278,58 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "vehicles_brand_id_vehicle_brands_id_fk": {
+          "name": "vehicles_brand_id_vehicle_brands_id_fk",
+          "tableFrom": "vehicles",
+          "tableTo": "vehicle_brands",
+          "columnsFrom": [
+            "brand_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vehicles_model_id_brand_id_vehicle_models_id_brand_id_fk": {
+          "name": "vehicles_model_id_brand_id_vehicle_models_id_brand_id_fk",
+          "tableFrom": "vehicles",
+          "tableTo": "vehicle_models",
+          "columnsFrom": [
+            "model_id",
+            "brand_id"
+          ],
+          "columnsTo": [
+            "id",
+            "brand_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "vehicles_variant_id_model_id_vehicle_variants_id_model_id_fk": {
+          "name": "vehicles_variant_id_model_id_vehicle_variants_id_model_id_fk",
+          "tableFrom": "vehicles",
+          "tableTo": "vehicle_variants",
+          "columnsFrom": [
+            "variant_id",
+            "model_id"
+          ],
+          "columnsTo": [
+            "id",
+            "model_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "vehicles_catalog": {
+          "name": "vehicles_catalog",
+          "value": "(\"vehicles\".\"model_id\" is null or \"vehicles\".\"brand_id\" is not null)\n        and (\"vehicles\".\"variant_id\" is null or \"vehicles\".\"model_id\" is not null)\n        and (\"vehicles\".\"brand_id\" is null or \"vehicles\".\"brand\" is null)\n        and (\"vehicles\".\"model_id\" is null or \"vehicles\".\"model\" is null)\n        and (\"vehicles\".\"variant_id\" is null or \"vehicles\".\"variant\" is null)"
+        },
         "vehicles_kind_valid": {
           "name": "vehicles_kind_valid",
           "value": "\"vehicles\".\"kind\" in ('car', 'suv', 'mpv', 'pickup', 'van', 'motorcycle', 'lorry', 'other')"
@@ -2252,6 +2359,306 @@
           "value": "(\"vehicles\".\"road_tax_on\" is null or \"vehicles\".\"road_tax_on\" is date(\"vehicles\".\"road_tax_on\"))\n        and (\"vehicles\".\"insurance_on\" is null or \"vehicles\".\"insurance_on\" is date(\"vehicles\".\"insurance_on\"))"
         }
       }
+    },
+    "postcodes": {
+      "name": "postcodes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "postcode": {
+          "name": "postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "postcodes_place_key": {
+          "name": "postcodes_place_key",
+          "columns": [
+            "postcode",
+            "lower(\"city\")",
+            "state"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "postcodes_postcode_digits": {
+          "name": "postcodes_postcode_digits",
+          "value": "\"postcodes\".\"postcode\" glob '[0-9][0-9][0-9][0-9][0-9]'"
+        },
+        "postcodes_city_length": {
+          "name": "postcodes_city_length",
+          "value": "length(trim(\"postcodes\".\"city\")) between 1 and 60"
+        }
+      }
+    },
+    "vehicle_brands": {
+      "name": "vehicle_brands",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicle_brands_name_key": {
+          "name": "vehicle_brands_name_key",
+          "columns": [
+            "type",
+            "lower(\"name\")"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicle_brands_type_valid": {
+          "name": "vehicle_brands_type_valid",
+          "value": "\"vehicle_brands\".\"type\" in ('car', 'motorcycle')"
+        },
+        "vehicle_brands_name_length": {
+          "name": "vehicle_brands_name_length",
+          "value": "length(trim(\"vehicle_brands\".\"name\")) between 1 and 40"
+        }
+      }
+    },
+    "vehicle_models": {
+      "name": "vehicle_models",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "brand_id": {
+          "name": "brand_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicle_models_name_key": {
+          "name": "vehicle_models_name_key",
+          "columns": [
+            "brand_id",
+            "lower(\"name\")"
+          ],
+          "isUnique": true
+        },
+        "vehicle_models_id_brand_key": {
+          "name": "vehicle_models_id_brand_key",
+          "columns": [
+            "id",
+            "brand_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "vehicle_models_brand_id_vehicle_brands_id_fk": {
+          "name": "vehicle_models_brand_id_vehicle_brands_id_fk",
+          "tableFrom": "vehicle_models",
+          "tableTo": "vehicle_brands",
+          "columnsFrom": [
+            "brand_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicle_models_name_length": {
+          "name": "vehicle_models_name_length",
+          "value": "length(trim(\"vehicle_models\".\"name\")) between 1 and 60"
+        }
+      }
+    },
+    "vehicle_variants": {
+      "name": "vehicle_variants",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicle_variants_name_key": {
+          "name": "vehicle_variants_name_key",
+          "columns": [
+            "model_id",
+            "lower(\"name\")"
+          ],
+          "isUnique": true
+        },
+        "vehicle_variants_id_model_key": {
+          "name": "vehicle_variants_id_model_key",
+          "columns": [
+            "id",
+            "model_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "vehicle_variants_model_id_vehicle_models_id_fk": {
+          "name": "vehicle_variants_model_id_vehicle_models_id_fk",
+          "tableFrom": "vehicle_variants",
+          "tableTo": "vehicle_models",
+          "columnsFrom": [
+            "model_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicle_variants_name_length": {
+          "name": "vehicle_variants_name_length",
+          "value": "length(trim(\"vehicle_variants\".\"name\")) between 1 and 60"
+        }
+      }
     }
   },
   "views": {},
@@ -2262,6 +2669,35 @@
     "columns": {}
   },
   "internal": {
-    "indexes": {}
+    "indexes": {
+      "postcodes_place_key": {
+        "columns": {
+          "lower(\"city\")": {
+            "isExpression": true
+          }
+        }
+      },
+      "vehicle_brands_name_key": {
+        "columns": {
+          "lower(\"name\")": {
+            "isExpression": true
+          }
+        }
+      },
+      "vehicle_models_name_key": {
+        "columns": {
+          "lower(\"name\")": {
+            "isExpression": true
+          }
+        }
+      },
+      "vehicle_variants_name_key": {
+        "columns": {
+          "lower(\"name\")": {
+            "isExpression": true
+          }
+        }
+      }
+    }
   }
 }
