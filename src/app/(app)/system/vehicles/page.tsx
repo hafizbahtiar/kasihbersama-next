@@ -7,7 +7,7 @@ import { openSystemPage } from "@/features/system/services/open-system-page"
 
 const PATH = "/system/vehicles"
 
-export const metadata: Metadata = { title: "Jenama dan model" }
+export const metadata: Metadata = { title: "Katalog kenderaan" }
 
 export default async function BrandsPage() {
   const user = await openSystemPage(PATH)
@@ -15,8 +15,8 @@ export default async function BrandsPage() {
   return (
     <>
       <SystemHeading
-        title="Jenama dan model"
-        description="Pilihan dalam borang kenderaan. Tiada yang dipadam: yang dinyahaktifkan hilang daripada pilihan, tetapi kekal pada kenderaan yang memakainya."
+        title="Katalog kenderaan"
+        description="Jenama, model dan varian dalam borang kenderaan. Tiada yang dipadam: yang dinyahaktifkan hilang daripada pilihan, tetapi kekal pada kenderaan yang memakainya."
       />
       <CatalogTable
         level="brand"

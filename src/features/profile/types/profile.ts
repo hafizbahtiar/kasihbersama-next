@@ -1,12 +1,12 @@
-import type { Address } from "../../system/types/system.ts"
+import type { PostcodeInput } from "../../system/types/system.ts"
 
 export type Profile = {
   displayName: string
   phone: string | null
   birthDate: string | null
 }
-/** With the address, which only its owner ever sees. */
-export type OwnProfile = Profile & { address: Address | null }
+export type AddressInput = PostcodeInput & { label: string; line: string }
+export type SavedAddress = AddressInput & { id: string }
 
 /** What a form sends: empty for nothing. */
 export type ProfileInput = {

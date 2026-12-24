@@ -251,6 +251,20 @@ CREATE TABLE `shifts` (
 CREATE INDEX `shifts_person_idx` ON `shifts` (`person_id`);--> statement-breakpoint
 CREATE INDEX `shifts_assignee_idx` ON `shifts` (`circle_id`,`assignee_id`);--> statement-breakpoint
 CREATE INDEX `shifts_created_by_idx` ON `shifts` (`created_by`);--> statement-breakpoint
+CREATE TABLE `addresses` (
+	`id` text PRIMARY KEY NOT NULL,
+	`user_id` text NOT NULL,
+	`label` text NOT NULL,
+	`line` text NOT NULL,
+	`postcode` text NOT NULL,
+	`city` text NOT NULL,
+	`state` text NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "addresses_label_length" CHECK(length(trim("addresses"."label")) between 1 and 40)
+);
+--> statement-breakpoint
+CREATE INDEX `addresses_user_idx` ON `addresses` (`user_id`);--> statement-breakpoint
 CREATE TABLE `profile_shares` (
 	`circle_id` text NOT NULL,
 	`user_id` text NOT NULL,
@@ -264,14 +278,7 @@ CREATE TABLE `profiles` (
 	`user_id` text PRIMARY KEY NOT NULL,
 	`phone` text,
 	`birth_date` text,
-	`address_line` text,
-	`postcode` text,
-	`city` text,
-	`state` text,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "profiles_address_whole" CHECK(("profiles"."address_line" is null) = ("profiles"."postcode" is null)
-        and ("profiles"."postcode" is null) = ("profiles"."city" is null)
-        and ("profiles"."city" is null) = ("profiles"."state" is null)),
 	CONSTRAINT "profiles_phone_length" CHECK(length("profiles"."phone") <= 20),
 	CONSTRAINT "profiles_birth_date_date" CHECK("profiles"."birth_date" is null or "profiles"."birth_date" is date("profiles"."birth_date"))
 );

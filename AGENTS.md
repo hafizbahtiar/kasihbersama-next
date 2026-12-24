@@ -263,7 +263,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.
 - Circle ialah tenant. Setiap jadual data keluarga ada `circle_id NOT NULL` dan merujuk
   jadual tenant lain melalui FK komposit `(x_id, circle_id)`. Setiap query menapis `circle_id`.
-- Pengecualian: data PERIBADI (`schema/personal.ts`: profil, kenderaan) milik pengguna, bukan
+- Pengecualian: data PERIBADI (`schema/personal.ts`: profil, alamat, kenderaan) milik pengguna, bukan
   circle, jadi ia ada pemilik dan tiada `circle_id`. Circle hanya melihat apa yang dibenarkan
   oleh jadual `*_shares`, yang merujuk keahlian pemilik supaya perkongsian tamat apabila dia
   keluar. Lalai ialah tidak dikongsi, hanya pemilik mengubah, dan ia tidak masuk

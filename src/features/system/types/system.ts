@@ -43,5 +43,3 @@ export type PostcodeRow = Place & {
   isActive: boolean
 }
 export type PostcodeInput = Place & { postcode: string }
-
-export type Address = PostcodeInput & { line: string }

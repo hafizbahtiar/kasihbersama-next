@@ -44,18 +44,18 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 
 ## What works today
 
-| Feature    | Does                                                                           |
-| ---------- | ------------------------------------------------------------------------------ |
-| `website`  | Public home page, privacy policy and terms                                     |
-| `auth`     | Register, log in, reset or change password, change email, two-step login       |
-| `circles`  | Family circles, invitations, four roles, handing over ownership, history       |
-| `persons`  | The people a circle cares for                                                  |
-| `tasks`    | What needs doing, for one person or the whole family, by when, by whom         |
-| `shifts`   | Who looks after whom, on which day and at what time, every week                |
-| `profile`  | A person's own name, phone, birth date and address, and which circle sees what |
-| `vehicles` | A person's own vehicles, their papers and services, and which circle sees what |
-| `system`   | Brands, models, variants and postcodes, which only super admins change         |
-| `shell`    | The frame around signed-in pages: sidebar, header and content card             |
+| Feature    | Does                                                                              |
+| ---------- | --------------------------------------------------------------------------------- |
+| `website`  | Public home page, privacy policy and terms                                        |
+| `auth`     | Register, log in, reset or change password, change email, two-step login          |
+| `circles`  | Family circles, invitations, four roles, handing over ownership, history          |
+| `persons`  | The people a circle cares for                                                     |
+| `tasks`    | What needs doing, for one person or the whole family, by when, by whom            |
+| `shifts`   | Who looks after whom, on which day and at what time, every week                   |
+| `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow |
+| `vehicles` | A person's own vehicles, their papers and services, and which circle sees what    |
+| `system`   | Brands, models, variants and postcodes, which only super admins change            |
+| `shell`    | The frame around signed-in pages: sidebar, header and content card                |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change

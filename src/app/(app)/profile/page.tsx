@@ -2,19 +2,23 @@ import type { Metadata } from "next"
 
 import { requireUser } from "@/features/auth/services/session"
 import { ProfileForm } from "@/features/profile/components/profile-form"
-import { AddressForm } from "@/features/profile/components/address-form"
+import { AddressesTable } from "@/features/profile/components/addresses-table"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
 import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
 import { ProfileSharing } from "@/features/profile/components/profile-sharing"
-import { getProfileService } from "@/features/profile/services"
+import {
+  getAddressService,
+  getProfileService,
+} from "@/features/profile/services"
 
 export const metadata: Metadata = { title: "Profil saya" }
 
 export default async function ProfilePage() {
   const user = await requireUser("/profile")
   const service = getProfileService()
-  const [profile, shares] = await Promise.all([
+  const [profile, addresses, shares] = await Promise.all([
     service.get(user),
+    getAddressService().list(user),
     service.listShares(user),
   ])
 
@@ -47,9 +51,9 @@ export default async function ProfilePage() {
             content: (
               <SettingsSection
                 title="Alamat"
-                description="Hanya anda melihatnya. Isi poskod dahulu: bandar dan negeri diisi secara automatik."
+                description="Rumah, kampung, pejabat dan lain-lain. Hanya anda melihatnya."
               >
-                <AddressForm address={profile.address} />
+                <AddressesTable addresses={addresses} />
               </SettingsSection>
             ),
           },

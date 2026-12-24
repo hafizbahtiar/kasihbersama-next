@@ -6,7 +6,6 @@ import {
   profileShares,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
-import type { Address } from "../../system/types/system.ts"
 import type { Profile, ShareableField } from "../types/profile.ts"
 import type { ProfileRepository } from "./profile-repository.ts"
 
@@ -19,32 +18,11 @@ export class D1ProfileRepository implements ProfileRepository {
 
   async find(userId: string) {
     const row = await this.db
-      .select()
+      .select({ phone: profiles.phone, birthDate: profiles.birthDate })
       .from(profiles)
       .where(eq(profiles.userId, userId))
       .get()
-    const { addressLine: line, postcode, city, state } = row ?? {}
-    return {
-      phone: row?.phone ?? null,
-      birthDate: row?.birthDate ?? null,
-      address:
-        line && postcode && city && state
-          ? { line, postcode, city, state }
-          : null,
-    }
-  }
-
-  async saveAddress(userId: string, address: Address | null) {
-    const fields = {
-      addressLine: address?.line ?? null,
-      postcode: address?.postcode ?? null,
-      city: address?.city ?? null,
-      state: address?.state ?? null,
-    }
-    await this.db
-      .insert(profiles)
-      .values({ userId, ...fields })
-      .onConflictDoUpdate({ target: profiles.userId, set: fields })
+    return row ?? { phone: null, birthDate: null }
   }
 
   async save(userId: string, { displayName, phone, birthDate }: Profile) {

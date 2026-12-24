@@ -144,36 +144,3 @@ test("only sound values are kept", async () => {
   const { phone, birthDate } = await service.get(member)
   assert.deepEqual([phone, birthDate], [null, null])
 })
-
-test("an address is whole or empty, and no circle sees it", async () => {
-  const home = {
-    line: " No. 5,  Jalan Mawar ",
-    postcode: "43000",
-    city: "Kajang",
-    state: "Selangor",
-  }
-  await service.save(member, FULL)
-  await service.saveAddress(member, home)
-  const saved = await service.get(member)
-  assert.deepEqual(saved.address, { ...home, line: "No. 5, Jalan Mawar" })
-  assert.equal(saved.phone, "0123456789")
-  // Saving the rest of the profile leaves it alone.
-  await service.save(member, FULL)
-  assert.equal((await service.get(member)).address?.city, "Kajang")
-
-  await service.share(member, circleId, "phone", true)
-  const shown = JSON.stringify(await service.listShared(owner, circleId))
-  assert.ok(!shown.includes("Mawar") && !shown.includes("43000"))
-
-  for (const change of [
-    { line: "" },
-    { postcode: "4300" },
-    { city: "" },
-    { state: "Atlantis" },
-    { line: "x".repeat(201) },
-  ]) {
-    await assert.rejects(service.saveAddress(member, { ...home, ...change }))
-  }
-  await service.saveAddress(member, null)
-  assert.equal((await service.get(member)).address, null)
-})

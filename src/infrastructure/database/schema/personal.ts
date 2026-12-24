@@ -56,23 +56,37 @@ export const profiles = sqliteTable(
     phone: text(),
     /** A day as `YYYY-MM-DD`. */
     birthDate: text(),
-    /** All four or none. No circle sees them. */
-    addressLine: text(),
-    postcode: text(),
-    city: text(),
-    state: text(),
   },
   (t) => [
-    check(
-      "profiles_address_whole",
-      sql`(${t.addressLine} is null) = (${t.postcode} is null)
-        and (${t.postcode} is null) = (${t.city} is null)
-        and (${t.city} is null) = (${t.state} is null)`
-    ),
     check("profiles_phone_length", sql`length(${t.phone}) <= 20`),
     check(
       "profiles_birth_date_date",
       sql`${t.birthDate} is null or ${t.birthDate} is date(${t.birthDate})`
+    ),
+  ]
+)
+
+/** No circle sees these. */
+export const addresses = sqliteTable(
+  "addresses",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** What they call it, such as "Rumah" or "Pejabat". */
+    label: text().notNull(),
+    line: text().notNull(),
+    postcode: text().notNull(),
+    city: text().notNull(),
+    state: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("addresses_user_idx").on(t.userId),
+    check(
+      "addresses_label_length",
+      sql`length(trim(${t.label})) between 1 and 40`
     ),
   ]
 )

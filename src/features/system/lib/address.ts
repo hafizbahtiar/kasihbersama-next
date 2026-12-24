@@ -1,5 +1,5 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
-import type { Address, PostcodeInput } from "../types/system.ts"
+import type { PostcodeInput } from "../types/system.ts"
 
 /** As data.gov.my writes them. */
 export const STATES = [
@@ -50,20 +50,4 @@ export function parsePlace(raw: unknown): PostcodeInput {
     throw new AppError("address.state.invalid", "Pilih negeri.")
   }
   return { postcode, city, state }
-}
-
-/** All of it, or null when every field is empty. */
-export function parseAddress(raw: unknown): Address | null {
-  const fields = (raw ?? {}) as Record<string, unknown>
-  const line = cleanText(fields.line)
-  if (![line, fields.postcode, fields.city, fields.state].some(Boolean)) {
-    return null
-  }
-  if (!line || line.length > 200) {
-    throw new AppError(
-      "address.line.invalid",
-      "Isi nombor rumah dan jalan, tidak lebih 200 aksara."
-    )
-  }
-  return { line, ...parsePlace(raw) }
 }

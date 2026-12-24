@@ -17,7 +17,7 @@ import type { ShellCircle } from "../types/shell"
 
 type Crumb = { title: string; href?: string }
 
-const CATALOG = { title: "Jenama dan model", href: "/system/vehicles" }
+const CATALOG = { title: "Katalog kenderaan", href: "/system/vehicles" }
 
 /** The last one is the page itself, so it has no link. */
 function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {

@@ -85,7 +85,7 @@ export function AppSidebar({ user, circles, handle }: AppSidebarProps) {
                 <NavLink
                   href="/system/vehicles"
                   icon={ListTreeIcon}
-                  title="Jenama dan model"
+                  title="Katalog kenderaan"
                 />
                 <NavLink
                   href="/system/postcodes"
