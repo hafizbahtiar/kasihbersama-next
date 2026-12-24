@@ -237,12 +237,17 @@ kandungan utama.
   dengan mana-mana halaman.
 - Nama circle dalam menu sisi hanya buka/tutup, dan hanya satu circle terbuka pada satu masa.
   "Ringkasan" ialah pautan pertama di dalamnya.
-- `/circles/<id>` sendiri ialah ringkasan circle. Jadual di situ ialah jadual bahagian yang
-  sama dengan `summary`, bukan jadual baharu.
+- Laluan dalam header menunjukkan halaman itu milik apa (circle, katalog), bukan "Laman utama" di
+  depan setiap halaman.
+- `/circles/<id>` sendiri ialah ringkasan circle: kad jumlah, kemudian tab. Jadual di situ ialah
+  jadual bahagian yang sama dengan `summary`, bukan jadual baharu.
 - Nama dan e-mel dalam sel jadual guna `CellText` (satu baris, dipendekkan). Tajuk halaman
   ringkasan memaparkan nama penuh.
 - Menu sisi menyenaraikan circle. Selepas mencipta, menukar nama atau memadam, panggil
   `router.refresh()` (`useQuickAction` sudah melakukannya).
+- `/home` ialah halaman harian: tugasan orang itu daripada semua circle, tugasan yang belum ada orang
+  dan acara akan datang, sebagai tab. Ia tidak menyenaraikan circle: itu kerja menu sisi, yang juga ada
+  butang "Cipta circle" (`+`). `TasksTable` yang sama dipakai di situ (`view`) dan dalam circle.
 - `/calendar` ialah satu-satunya kalendar: semua circle orang itu, kenderaannya dan acaranya sendiri.
   Circle tiada halaman kalendar; `?circle=<id>` menapisnya. Ciri baharu yang ada tarikh ditambah dalam
   `buildCalendar`.
@@ -251,7 +256,7 @@ kandungan utama.
   negeri dalam `holidays.test.ts`. Tanpa negeri dipilih, semuanya dipaparkan. Perayaan dalam
   `OBSERVED` juga muncul di negeri yang tidak cuti, sebagai hari bekerja.
 - Acara untuk beberapa circle ialah satu rekod dalam setiap circle, dan kalendar mencantumkannya selagi
-  isinya sama. Acara "Saya sahaja" ada dalam `personal_events`, tanpa circle dan tanpa sejarah.
+  isinya sama. Acara tahunan (`repeat`) juga satu rekod; `datesOf` mencari tarikh setiap tahun. Acara "Saya sahaja" ada dalam `personal_events`, tanpa circle dan tanpa sejarah.
 - Warna circle (`circle_members.color`) milik setiap orang, seperti susunannya. Ambil melalui
   `colorsOf` (`src/features/circles/lib/colors.ts`), yang memberi warna kepada circle yang belum
   dipilih warnanya.
@@ -300,7 +305,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - Drizzle + Cloudflare D1. Jadual di `src/infrastructure/database/schema`, migrasi di
   `src/infrastructure/database/migrations`.
 - Ubah schema, kemudian `npm run db:generate -- --name <nama>` dan `npm run db:up`.
-  Selagi belum di-push, gabungkan semuanya dalam `0000_init`. Selepas itu, jangan sunting
+  Selagi belum di-push ke `main`, gabungkan semuanya dalam `0000_init`. Selepas itu, jangan sunting
   migrasi lama; tambah yang baharu, dengan SQL untuk membatalkannya dalam
   `src/infrastructure/database/rollbacks/<nama sama>.sql` (`npm run db:down`).
 - Arahan `db:` biasa sentiasa untuk pangkalan data tempatan. Yang menyentuh pangkalan data
@@ -310,7 +315,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.
 - Circle ialah tenant. Setiap jadual data keluarga ada `circle_id NOT NULL` dan merujuk
   jadual tenant lain melalui FK komposit `(x_id, circle_id)`. Setiap query menapis `circle_id`.
-- Pengecualian: data PERIBADI (`schema/personal.ts` dan `personal_events`: profil, alamat, kenderaan, acara sendiri) milik pengguna, bukan
+- Pengecualian: data PERIBADI (`schema/personal.ts`, `personal_events` dan `personal_tasks`: profil, alamat, kenderaan, acara dan tugasan sendiri) milik pengguna, bukan
   circle, jadi ia ada pemilik dan tiada `circle_id`. Circle hanya melihat apa yang dibenarkan
   oleh jadual `*_shares`, yang merujuk keahlian pemilik supaya perkongsian tamat apabila dia
   keluar. Lalai ialah tidak dikongsi, hanya pemilik mengubah, dan ia tidak masuk

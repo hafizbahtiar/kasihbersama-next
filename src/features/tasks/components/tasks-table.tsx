@@ -14,8 +14,6 @@ import {
   canDoTasks,
   canManagePersons,
 } from "@/features/circles/lib/permissions"
-import type { Circle, CircleMember } from "@/features/circles/types/circle"
-import type { Person } from "@/features/persons/types/person"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -27,7 +25,6 @@ import {
   TableActions,
 } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
-import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import {
   StatusChip,
   type StatusTone,
@@ -38,16 +35,20 @@ import { formatTime } from "@/shared/lib/days"
 import { formatDay } from "@/shared/lib/format-date"
 
 import {
-  addTaskAction,
+  completePersonalTaskAction,
+  removePersonalTaskAction,
+  reopenPersonalTaskAction,
+} from "../actions/personal-task-actions"
+import {
   completeTaskAction,
-  editTaskAction,
   removeTaskAction,
   reopenTaskAction,
   takeTaskAction,
 } from "../actions/task-actions"
 import { describeRepeat } from "../lib/repeat"
-import type { ListedTask, TaskStatus } from "../types/task"
-import { readTaskFields, TaskFields } from "./task-fields"
+import type { MyTask } from "../lib/my-tasks"
+import type { TaskPlace, TaskStatus } from "../types/task"
+import { TaskForm } from "./task-form"
 
 const STATUS: Record<TaskStatus, { label: string; tone: StatusTone }> = {
   late: { label: "Lewat", tone: "critical" },
@@ -63,9 +64,17 @@ const STATUS_FILTER = {
     label,
   })),
 }
+const MINE_FILTER = {
+  ...STATUS_FILTER,
+  options: [
+    { value: "late", label: STATUS.late.label },
+    { value: "assigned", label: "Belum selesai" },
+    { value: "done", label: STATUS.done.label },
+  ],
+}
 
-const helper = createDataTableColumnHelper<ListedTask>()
-const whenOf = (task: ListedTask) =>
+const helper = createDataTableColumnHelper<MyTask>()
+const whenOf = (task: MyTask) =>
   [
     task.dueOn && formatDay(task.dueOn),
     task.dueAt && formatTime(task.dueAt),
@@ -73,22 +82,61 @@ const whenOf = (task: ListedTask) =>
   ]
     .filter(Boolean)
     .join(", ")
-const forWhom = (task: ListedTask) => task.personName ?? "seluruh keluarga"
+const forWhom = (task: MyTask) =>
+  task.circle ? (task.personName ?? "seluruh keluarga") : "saya sahaja"
 
-type Dialog = { kind: "add" } | { kind: "edit" | "remove"; task: ListedTask }
+/** The same three things, wherever the task is kept. */
+const complete = ({ circle, id, dueOn }: MyTask) =>
+  unwrap(
+    circle
+      ? completeTaskAction(circle.id, id, dueOn)
+      : completePersonalTaskAction(id, dueOn)
+  )
+const reopen = ({ circle, id }: MyTask) =>
+  unwrap(
+    circle ? reopenTaskAction(circle.id, id) : reopenPersonalTaskAction(id)
+  )
+const remove = ({ circle, id }: MyTask) =>
+  unwrap(
+    circle ? removeTaskAction(circle.id, id) : removePersonalTaskAction(id)
+  )
+
+const EMPTY = {
+  circle: {
+    title: "Belum ada tugasan",
+    description:
+      "Apa-apa yang keluarga perlu buat, sekali atau berulang, untuk seorang atau untuk semua. Yang selesai kekal di sini selama 30 hari.",
+  },
+  mine: {
+    title: "Tiada tugasan untuk anda",
+    description:
+      "Tugasan yang anda ambil dalam mana-mana circle, dan yang hanya anda boleh lihat, muncul di sini.",
+  },
+  free: {
+    title: "Semua tugasan sudah ada orang",
+    description: "Tugasan yang belum diambil sesiapa muncul di sini.",
+  },
+  summary: {
+    title: "Tiada yang perlu perhatian",
+    description:
+      "Tugasan yang lewat, untuk hari ini atau belum ada orang muncul di sini.",
+  },
+}
+
+type Dialog = { kind: "add" } | { kind: "edit" | "remove"; task: MyTask }
 
 export function TasksTable({
-  circle,
+  view = "circle",
   tasks,
-  persons,
-  members,
+  places,
   userId,
   summary,
 }: {
-  circle: Circle
-  tasks: ListedTask[]
-  persons: Person[]
-  members: CircleMember[]
+  /** One circle's, or across them: the reader's own, or those nobody has. */
+  view?: "circle" | "mine" | "free"
+  tasks: MyTask[]
+  /** Every circle the tasks are from. */
+  places: TaskPlace[]
   userId: string
   /** A heading. Set where only some records are shown, without the controls. */
   summary?: ReactNode
@@ -96,7 +144,9 @@ export function TasksTable({
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
   const [dialog, setDialog] = useState<Dialog>()
-  const isHelper = canDoTasks(circle.role)
+  const isHelper = ({ circle }: MyTask) => !circle || canDoTasks(circle.role)
+  const canAdd = places.some(({ circle }) => canDoTasks(circle.role))
+  const empty = EMPTY[summary ? "summary" : view]
   const close = () => setDialog(undefined)
   const editing = dialog?.kind === "edit" ? dialog.task : undefined
   const removing = dialog?.kind === "remove" ? dialog.task : undefined
@@ -122,95 +172,118 @@ export function TasksTable({
         ),
       }
     ),
-    helper.accessor(
-      (task) =>
-        (task.completedAt ? task.completedByName : task.assigneeName) ??
-        "Tiada",
-      {
-        id: "who",
-        header: "Siapa",
-        cell: ({ row: { original: task }, getValue }) =>
-          isHelper && !task.completedAt && !task.assigneeId ? (
-            <TableActionButton
-              isDisabled={isBusy}
-              aria-label={`Saya buat: ${task.title}`}
-              onPress={() =>
-                void run(
-                  () => unwrap(takeTaskAction(circle.id, task.id)),
-                  "Tugasan ini kini milik anda."
-                )
-              }
-            >
-              Saya buat
-            </TableActionButton>
-          ) : (
-            <CellText>{getValue()}</CellText>
+    ...(view === "mine"
+      ? []
+      : [
+          helper.accessor(
+            (task) =>
+              (task.completedAt ? task.completedByName : task.assigneeName) ??
+              "Tiada",
+            {
+              id: "who",
+              header: "Siapa",
+              cell: ({ row: { original: task }, getValue }) =>
+                isHelper(task) &&
+                task.circle &&
+                !task.completedAt &&
+                !task.assigneeId ? (
+                  <TableActionButton
+                    isDisabled={isBusy}
+                    aria-label={`Saya buat: ${task.title}`}
+                    onPress={() =>
+                      void run(
+                        () => unwrap(takeTaskAction(task.circle!.id, task.id)),
+                        "Tugasan ini kini milik anda."
+                      )
+                    }
+                  >
+                    Saya buat
+                  </TableActionButton>
+                ) : (
+                  <CellText>{getValue()}</CellText>
+                ),
+            }
           ),
-      }
-    ),
+        ]),
+    ...(view === "circle"
+      ? []
+      : [
+          helper.accessor(({ circle }) => circle?.name ?? "Saya sahaja", {
+            id: "circle",
+            header: "Circle",
+            cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+          }),
+        ]),
     helper.accessor("status", {
       header: "Status",
       filterFn: "equalsString",
-      cell: ({ row }) => <StatusChip {...STATUS[row.original.status]} />,
+      cell: ({
+        row: {
+          original: { status },
+        },
+      }) => (
+        <StatusChip
+          {...STATUS[status]}
+          // Everything there is theirs, so whose it is says nothing.
+          {...(view === "mine" && status === "assigned"
+            ? { label: "Belum selesai" }
+            : {})}
+        />
+      ),
     }),
-    ...(isHelper
+    ...(canAdd || view === "mine"
       ? [
           helper.display({
             id: "action",
             header: () => <span className="flex justify-end">Tindakan</span>,
             enableSorting: false,
-            cell: ({ row: { original: task } }) => (
-              <TableActions
-                about={task.title}
-                actions={[
-                  task.completedAt
-                    ? {
-                        label: "Buka semula",
-                        icon: RotateCcwIcon,
-                        isDisabled: isBusy,
-                        onPress: () =>
-                          void run(
-                            () => unwrap(reopenTaskAction(circle.id, task.id)),
-                            "Tugasan dibuka semula."
-                          ),
-                      }
-                    : {
-                        label: "Selesai",
-                        icon: CheckIcon,
-                        isDisabled: isBusy,
-                        onPress: () =>
-                          void run(
-                            () =>
-                              unwrap(
-                                completeTaskAction(
-                                  circle.id,
-                                  task.id,
-                                  task.dueOn
-                                )
-                              ),
-                            (next) =>
-                              next
-                                ? `Selesai. Seterusnya: ${formatDay(next)}.`
-                                : "Tugasan selesai."
-                          ),
-                      },
-                  !task.completedAt && {
-                    label: "Sunting",
-                    icon: PencilIcon,
-                    isDisabled: isBusy,
-                    onPress: () => setDialog({ kind: "edit", task }),
-                  },
-                  (task.createdBy === userId ||
-                    canManagePersons(circle.role)) && {
-                    label: "Buang",
-                    icon: Trash2Icon,
-                    tone: "danger",
-                    isDisabled: isBusy,
-                    onPress: () => setDialog({ kind: "remove", task }),
-                  },
-                ]}
-              />
-            ),
+            cell: ({ row: { original: task } }) =>
+              isHelper(task) ? (
+                <TableActions
+                  about={task.title}
+                  actions={[
+                    task.completedAt
+                      ? {
+                          label: "Buka semula",
+                          icon: RotateCcwIcon,
+                          isDisabled: isBusy,
+                          onPress: () =>
+                            void run(
+                              () => reopen(task),
+                              "Tugasan dibuka semula."
+                            ),
+                        }
+                      : {
+                          label: "Selesai",
+                          icon: CheckIcon,
+                          isDisabled: isBusy,
+                          onPress: () =>
+                            void run(
+                              () => complete(task),
+                              (next) =>
+                                next
+                                  ? `Selesai. Seterusnya: ${formatDay(next)}.`
+                                  : "Tugasan selesai."
+                            ),
+                        },
+                    !task.completedAt && {
+                      label: "Sunting",
+                      icon: PencilIcon,
+                      isDisabled: isBusy,
+                      onPress: () => setDialog({ kind: "edit", task }),
+                    },
+                    (!task.circle ||
+                      task.createdBy === userId ||
+                      canManagePersons(task.circle.role)) && {
+                      label: "Buang",
+                      icon: Trash2Icon,
+                      tone: "danger",
+                      isDisabled: isBusy,
+                      onPress: () => setDialog({ kind: "remove", task }),
+                    },
+                  ]}
+                />
+              ) : null,
           }),
         ]
       : []),
@@ -228,67 +301,49 @@ export function TasksTable({
         paginate={!summary}
         searchable={!summary}
         searchPlaceholder="Cari tugasan..."
-        filter={summary ? undefined : STATUS_FILTER}
+        filter={
+          summary || view === "free"
+            ? undefined
+            : view === "mine"
+              ? MINE_FILTER
+              : STATUS_FILTER
+        }
         onAdd={
-          isHelper && !summary ? () => setDialog({ kind: "add" }) : undefined
+          (canAdd || view === "mine") && view !== "free" && !summary
+            ? () => setDialog({ kind: "add" })
+            : undefined
         }
         addLabel="Tambah tugasan"
         showColumnToggle={false}
         emptyIcon={<ListChecksIcon />}
-        emptyTitle={
-          summary ? "Tiada yang perlu perhatian" : "Belum ada tugasan"
-        }
-        emptyDescription={
-          summary
-            ? "Tugasan yang lewat, untuk hari ini atau belum ada orang muncul di sini."
-            : "Apa-apa yang keluarga perlu buat, sekali atau berulang, untuk seorang atau untuk semua. Yang selesai kekal di sini selama 30 hari."
-        }
+        emptyTitle={empty.title}
+        emptyDescription={empty.description}
       />
       <DialogPresence>
         {dialog?.kind === "add" || editing ? (
-          <FormDialog
-            title={editing ? "Sunting tugasan" : "Tambah tugasan"}
-            description="Semua ahli circle boleh melihatnya."
-            submitLabel={editing ? "Simpan" : "Tambah"}
-            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-            sheet={{ id: "task", width: 460, min: 380, max: 720 }}
+          <TaskForm
+            editing={editing}
+            places={places}
+            canBeOwn={view === "mine"}
+            userId={userId}
             onClose={close}
-            onSubmit={async (form) => {
-              const input = readTaskFields(form)
-              await unwrap(
-                editing
-                  ? editTaskAction(circle.id, editing.id, input, {
-                      assigneeId: editing.assigneeId,
-                      dueOn: editing.dueOn,
-                    })
-                  : addTaskAction(circle.id, input)
-              )
+            onSaved={() => {
               close()
               router.refresh()
             }}
-          >
-            <TaskFields
-              task={editing}
-              persons={persons}
-              members={members}
-              userId={userId}
-            />
-          </FormDialog>
+          />
         ) : null}
       </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}
         title="Buang tugasan?"
-        description={`"${removing?.title}"${removing?.repeat ? " dan semua ulangannya" : ""} dibuang untuk semua ahli dan tidak boleh dipulihkan.`}
+        description={`"${removing?.title}"${removing?.repeat ? " dan semua ulangannya" : ""} dibuang ${removing?.circle ? "untuk semua ahli " : ""}dan tidak boleh dipulihkan.`}
         confirmLabel="Buang"
         variant="destructive"
         onConfirm={() => {
           if (removing) {
-            void run(
-              () => unwrap(removeTaskAction(circle.id, removing.id)),
-              "Tugasan dibuang."
-            )
+            void run(() => remove(removing), "Tugasan dibuang.")
           }
         }}
       />

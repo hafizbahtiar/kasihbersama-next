@@ -74,14 +74,17 @@ export function PrivacyArticle() {
             <span className="text-foreground">Tugasan:</span> tajuk, tarikh,
             masa, ulangan, untuk siapa, dan siapa yang menambah, membuat dan
             menyelesaikannya. Semua ahli circle boleh melihatnya. Tajuk tugasan
-            yang dibuang kekal dalam sejarah circle.
+            yang dibuang kekal dalam sejarah circle. Tugasan untuk anda sahaja
+            tidak dilihat ahli lain. Ia dipadam terus apabila dibuang, atau
+            selepas anda menyelesaikan tugasan lain apabila ia sudah selesai
+            lebih 30 hari.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
-            tempat, label, nota dan siapa yang menambahnya. Semua ahli circle
-            yang anda pilih boleh melihatnya. Nama, tarikh, masa dan tempat
-            acara yang dibuang kekal dalam sejarah circle itu, tetapi bukan
-            notanya. Acara untuk anda sahaja tidak dilihat ahli lain, dan
+            ulangan, tempat, label, nota dan siapa yang menambahnya. Semua ahli
+            circle yang anda pilih boleh melihatnya. Nama, tarikh, masa dan
+            tempat acara yang dibuang kekal dalam sejarah circle itu, tetapi
+            bukan notanya. Acara untuk anda sahaja tidak dilihat ahli lain, dan
             dipadam terus apabila dibuang.
           </li>
           <li>

@@ -14,6 +14,8 @@ export const EVENT_LABELS = [
   "travel",
 ] as const
 
+export const EVENT_REPEATS = ["yearly"] as const
+
 const eventColumns = () => ({
   title: text().notNull(),
   /** A day in Malaysia as `YYYY-MM-DD`, not a moment. */
@@ -27,6 +29,8 @@ const eventColumns = () => ({
   place: text(),
   label: text({ enum: EVENT_LABELS }),
   notes: text(),
+  /** On the same date every year, from `day` on. Null for once. */
+  repeat: text({ enum: EVENT_REPEATS }),
 })
 
 const eventChecks = (
@@ -60,6 +64,12 @@ const eventChecks = (
   check(
     `${table}_notes_length`,
     sql`length(trim(${t.notes})) between 1 and 1000`
+  ),
+  check(`${table}_repeat_valid`, isOneOf(t.repeat, EVENT_REPEATS)),
+  // Over before it comes again.
+  check(
+    `${table}_repeat_apart`,
+    sql`${t.repeat} is null or ${t.endsOn} is null or ${t.endsOn} < date(${t.day}, '+1 year', '-1 day')`
   ),
 ]
 

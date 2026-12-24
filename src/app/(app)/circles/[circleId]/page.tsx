@@ -23,6 +23,7 @@ import { isDueOn } from "@/features/tasks/lib/repeat"
 import { needsAttention } from "@/features/tasks/lib/status"
 import { getTaskService } from "@/features/tasks/services"
 import { TableHeading } from "@/shared/components/data-table/table-heading"
+import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
 import { LinkButton } from "@/shared/components/ui/button"
 import {
   Empty,
@@ -54,7 +55,6 @@ export default async function CirclePage({
   const late = open.filter((task) => task.status === "late").length
   const today = open.filter((task) => isDueOn(task, day, day))
   const free = today.filter((task) => !task.assigneeId).length
-  const shared = { circle, persons, members, userId: user.id }
 
   return (
     <>
@@ -101,37 +101,58 @@ export default async function CirclePage({
               },
             ]}
           />
-          <TasksTable
-            {...shared}
-            tasks={open.filter((task) => needsAttention(task, now)).slice(0, 5)}
-            summary={
-              <TableHeading
-                title="Tugasan yang perlu perhatian"
-                href={circlePath(circle.id, "tasks")}
-              />
-            }
-          />
-          <UpcomingEvents
-            userId={user.id}
-            items={listItems(
-              buildCalendar({
-                days,
-                today: day,
-                sources: [{ circle, events, vehicles: [], tasks: [] }],
-              }),
-              days
-            ).slice(0, 5)}
-            summary={
-              <TableHeading
-                title="Acara akan datang"
-                href={calendarPath({
-                  day,
-                  range: "month",
-                  view: "grid",
-                  circleId: circle.id,
-                })}
-              />
-            }
+          <SettingsTabs
+            label="Ringkasan"
+            tabs={[
+              {
+                id: "tasks",
+                title: "Tugasan",
+                content: (
+                  <TasksTable
+                    places={[{ circle, persons, members }]}
+                    userId={user.id}
+                    tasks={open
+                      .filter((task) => needsAttention(task, now))
+                      .slice(0, 5)
+                      .map((task) => ({ ...task, circle }))}
+                    summary={
+                      <TableHeading
+                        title="Tugasan yang perlu perhatian"
+                        href={circlePath(circle.id, "tasks")}
+                      />
+                    }
+                  />
+                ),
+              },
+              {
+                id: "events",
+                title: "Acara",
+                content: (
+                  <UpcomingEvents
+                    userId={user.id}
+                    items={listItems(
+                      buildCalendar({
+                        days,
+                        today: day,
+                        sources: [{ circle, events, vehicles: [], tasks: [] }],
+                      }),
+                      days
+                    ).slice(0, 5)}
+                    summary={
+                      <TableHeading
+                        title="Acara akan datang"
+                        href={calendarPath({
+                          day,
+                          range: "month",
+                          view: "grid",
+                          circleId: circle.id,
+                        })}
+                      />
+                    }
+                  />
+                ),
+              },
+            ]}
           />
         </>
       ) : (

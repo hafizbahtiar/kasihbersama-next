@@ -71,6 +71,12 @@ test("up, down, reset and restore, never without a backup or on the live one", (
   assert.deepEqual(schema(), full)
   assert.equal(names()[0].display_name, "Along")
 
+  // One at a time, newest first. Only undoing the first one empties it.
+  const applied = read("SELECT name FROM d1_migrations")
+  for (let left = applied.length; left > 1; left--) {
+    assert.equal(db("down", "--yes").status, 0)
+    assert.equal(names()[0].display_name, "Along")
+  }
   assert.equal(db("down", "--yes").status, 0)
   assert.equal(schema().length, 0)
   assert.equal(db("up").status, 0)

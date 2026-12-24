@@ -59,7 +59,7 @@ export function CalendarTable({
 
   const columns = helper.columns([
     // When it began, which may be before this month.
-    helper.accessor(({ refs, day }) => refs?.[0].event.day ?? day, {
+    helper.accessor(({ startsOn, day }) => startsOn ?? day, {
       id: "day",
       header: "Tarikh",
       cell: ({ getValue }) => formatShortDay(getValue()),

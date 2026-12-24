@@ -24,6 +24,7 @@ export class D1PersonalEventRepository implements PersonalEventRepository {
         place: personalEvents.place,
         label: personalEvents.label,
         notes: personalEvents.notes,
+        repeat: personalEvents.repeat,
         createdBy: personalEvents.ownerId,
       })
       .from(personalEvents)
@@ -31,7 +32,7 @@ export class D1PersonalEventRepository implements PersonalEventRepository {
         and(
           eq(personalEvents.ownerId, ownerId),
           lte(personalEvents.day, to),
-          sql`coalesce(${personalEvents.endsOn}, ${personalEvents.day}) >= ${from}`
+          sql`(${personalEvents.repeat} is not null or coalesce(${personalEvents.endsOn}, ${personalEvents.day}) >= ${from})`
         )
       )
       .orderBy(

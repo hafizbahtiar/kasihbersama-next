@@ -51,6 +51,7 @@ const KENDURI: FamilyEventInput = {
   place: "Dewan",
   label: null,
   notes: null,
+  repeat: null,
 }
 const list = (user = owner, month = "2026-12") =>
   service.list(user, circleId, `${month}-01`, `${month}-31`)
@@ -119,6 +120,7 @@ test("add, edit and remove; each step is recorded", async () => {
     place: null,
     label: null,
     notes: null,
+    repeat: null,
     createdBy: caregiver.id,
   })
   // Any member who does tasks may correct it.
@@ -354,6 +356,8 @@ test("only sound events are kept", async () => {
     { endsAt: "20:00" },
     { endsAt: "21:00", startsAt: null },
     { place: "x".repeat(201) },
+    { repeat: "daily" },
+    { repeat: "yearly", endsOn: "2027-12-23" },
   ]) {
     await assert.rejects(
       service.add(owner, [circleId], { ...KENDURI, ...change }),
@@ -371,6 +375,8 @@ test("only sound events are kept", async () => {
     { endsAt: "19:00" },
     { endsAt: "21:00", startsAt: null },
     { place: "" },
+    { repeat: "daily" as "yearly" },
+    { repeat: "yearly" as const, endsOn: "2027-12-23" },
   ]) {
     await assert.rejects(async () =>
       db.insert(calendarEvents).values({ circleId, ...KENDURI, ...change })
@@ -404,4 +410,23 @@ test("labels and notes: cleaned, limited, and never copied to the history", asyn
     add(helper, { notes: "a".repeat(1001) }),
     code("event.notes.invalid")
   )
+})
+
+test("a yearly event is found in every later year, not before", async () => {
+  const yearly = { ...KENDURI, title: "Hari jadi Mak", repeat: "yearly" }
+  await service.add(owner, [circleId], yearly)
+  await service.add(owner, [], yearly)
+  const own = (month: string) =>
+    service.listOwn(owner, `${month}-01`, `${month}-31`)
+  assert.equal((await list(owner, "2026-11")).length, 0)
+  assert.equal((await own("2026-11")).length, 0)
+  assert.equal((await list(owner, "2031-12"))[0].repeat, "yearly")
+  assert.equal((await own("2031-12"))[0].repeat, "yearly")
+  const [{ id }] = await list()
+  await service.edit(owner, at(id), { ...yearly, repeat: null })
+  assert.equal((await list(owner, "2031-12")).length, 0)
+  assert.deepEqual(await history(), [
+    "event_added: Hari jadi Mak, 24 Dis 2026, 8 malam, di Dewan, setiap tahun",
+    "event_updated: Hari jadi Mak, 24 Dis 2026, 8 malam, di Dewan, setiap tahun, kepada Hari jadi Mak, 24 Dis 2026, 8 malam, di Dewan",
+  ])
 })

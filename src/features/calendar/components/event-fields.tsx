@@ -12,6 +12,7 @@ import type {
 } from "../types/calendar"
 
 const NO_LABEL = "none"
+const ONCE = "once"
 
 export function EventFields({
   event,
@@ -59,6 +60,15 @@ export function EventFields({
           defaultValue={event?.endsAt ?? undefined}
         />
       </div>
+      <ChoiceField
+        label="Ulang"
+        name="repeat"
+        defaultValue={event?.repeat ?? ONCE}
+        options={[
+          { value: ONCE, label: "Tidak berulang" },
+          { value: "yearly", label: "Setiap tahun" },
+        ]}
+      />
       <TextField
         label="Tempat (pilihan)"
         name="place"
@@ -101,5 +111,6 @@ export function readEventFields(form: FormData): FamilyEventInput {
     place: text("place") || null,
     label: label === NO_LABEL ? null : (label as EventLabel),
     notes: text("notes") || null,
+    repeat: text("repeat") === "yearly" ? "yearly" : null,
   }
 }

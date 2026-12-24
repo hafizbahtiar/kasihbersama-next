@@ -6,12 +6,10 @@ import {
   HelperField,
   readHelperField,
 } from "@/features/circles/components/helper-field"
-import type { CircleMember } from "@/features/circles/types/circle"
 import {
   ForWhomField,
   readForWhomField,
 } from "@/features/persons/components/for-whom-field"
-import type { Person } from "@/features/persons/types/person"
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { TextField } from "@/shared/components/form/text-field"
@@ -26,7 +24,7 @@ import {
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 import { WEEKDAYS } from "@/shared/lib/days"
 
-import type { Repeat, Task, TaskInput } from "../types/task"
+import type { Repeat, Task, TaskInput, TaskPlace } from "../types/task"
 
 const ONCE = "once"
 const REPEATS = [
@@ -38,13 +36,15 @@ const REPEATS = [
 
 export function TaskFields({
   task,
-  persons,
-  members,
+  place,
+  defaultAssigneeId,
   userId,
 }: {
   task?: Task
-  persons: Person[]
-  members: CircleMember[]
+  /** Undefined for one only its owner sees: nobody else to pick. */
+  place?: TaskPlace
+  /** For a new one. */
+  defaultAssigneeId: string | null
   userId: string
 }) {
   const id = useId()
@@ -67,7 +67,13 @@ export function TaskFields({
         autoFocus={!isMobile}
         required
       />
-      <ForWhomField defaultValue={task?.personId} persons={persons} />
+      {place ? (
+        <ForWhomField
+          key={place.circle.id}
+          defaultValue={task?.personId}
+          persons={place.persons}
+        />
+      ) : null}
       <ChoiceField
         label="Ulang"
         name="repeat"
@@ -107,12 +113,15 @@ export function TaskFields({
           Apabila ditanda selesai, tarikh seterusnya muncul sendiri.
         </FieldDescription>
       )}
-      <HelperField
-        label="Siapa yang buat"
-        defaultValue={task?.assigneeId}
-        members={members}
-        userId={userId}
-      />
+      {place ? (
+        <HelperField
+          key={place.circle.id}
+          label="Siapa yang buat"
+          defaultValue={task ? task.assigneeId : defaultAssigneeId}
+          members={place.members}
+          userId={userId}
+        />
+      ) : null}
     </>
   )
 }
@@ -121,11 +130,11 @@ export function readTaskFields(form: FormData): TaskInput {
   const repeat = String(form.get("repeat"))
   return {
     title: String(form.get("title")),
-    personId: readForWhomField(form),
+    personId: form.has("person") ? readForWhomField(form) : null,
     dueOn: String(form.get("date")) || null,
     dueAt: String(form.get("time")) || null,
     repeat: repeat === ONCE ? null : (repeat as Repeat),
     weekdays: form.getAll("weekday").join("") || null,
-    assigneeId: readHelperField(form),
+    assigneeId: form.has("assignee") ? readHelperField(form) : null,
   }
 }

@@ -9,10 +9,10 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/shared/components/ui/breadcrumb"
-import { cn } from "@/shared/lib/utils"
 
 import {
   circlePath,
+  OVERVIEW_TITLE,
   pageOf,
   sectionsFor,
 } from "@/features/circles/lib/sections"
@@ -23,41 +23,43 @@ type Crumb = { title: string; href?: string }
 
 const CATALOG = { title: "Katalog kenderaan", href: "/system/vehicles" }
 
-/** The last one is the page itself, so it has no link. */
+/**
+ * Where a page is, not how the reader got there: only what it belongs to comes
+ * before it. The last one is the page itself, so it has no link.
+ */
 function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
-  const home = { title: "Laman utama", href: "/home" }
   if (pathname === "/home") {
-    return [{ title: home.title }]
+    return [{ title: "Laman utama" }]
   }
   if (pathname.startsWith("/security")) {
-    return [home, { title: "Keselamatan" }]
+    return [{ title: "Keselamatan" }]
   }
   if (pathname === "/calendar") {
-    return [home, { title: "Kalendar saya" }]
+    return [{ title: "Kalendar saya" }]
   }
   if (pathname === "/profile") {
-    return [home, { title: "Profil saya" }]
+    return [{ title: "Profil saya" }]
   }
   if (pathname.startsWith("/vehicles")) {
     // One vehicle may be someone else's, so it is not under "saya".
     const isList = pathname === "/vehicles"
-    return [home, { title: isList ? "Kenderaan saya" : "Kenderaan" }]
+    return [{ title: isList ? "Kenderaan saya" : "Kenderaan" }]
   }
   if (pathname === "/system/postcodes") {
-    return [home, { title: "Poskod" }]
+    return [{ title: "Poskod" }]
   }
   if (pathname.startsWith(CATALOG.href)) {
     // The brand, then the model, are in the address.
     const depth = pathname.split("/").length - CATALOG.href.split("/").length
     return depth === 0
-      ? [home, { title: CATALOG.title }]
-      : [home, CATALOG, { title: depth === 1 ? "Model" : "Varian" }]
+      ? [{ title: CATALOG.title }]
+      : [CATALOG, { title: depth === 1 ? "Model" : "Varian" }]
   }
   const circle = circles.find(({ id }) =>
     `${pathname}/`.startsWith(`${circlePath(id)}/`)
   )
   if (circle && pathname === circlePath(circle.id)) {
-    return [home, { title: circle.name }]
+    return [{ title: circle.name, href: pathname }, { title: OVERVIEW_TITLE }]
   }
   const section =
     circle &&
@@ -66,11 +68,10 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
     )
   return circle && section
     ? [
-        home,
         { title: circle.name, href: circlePath(circle.id) },
         { title: pageOf(section.slug).title },
       ]
-    : [home, { title: "Circle" }]
+    : [{ title: "Circle" }]
 }
 
 export function AppBreadcrumb({ circles }: { circles: ShellCircle[] }) {
@@ -82,12 +83,8 @@ export function AppBreadcrumb({ circles }: { circles: ShellCircle[] }) {
         {crumbs.map(({ title, href }, index) => (
           <BreadcrumbItem
             key={href ?? title}
-            className={cn(
-              // Only a circle's name can be long.
-              index === 1 ? "min-w-0" : "shrink-0",
-              // No room for all three on a phone.
-              crumbs.length > 2 && index === 0 && "max-sm:hidden"
-            )}
+            // Only a circle's name, which is first, can be long.
+            className={index === 0 ? "min-w-0" : "shrink-0"}
           >
             {href ? (
               <BreadcrumbLink href={href} className="max-w-64 truncate">

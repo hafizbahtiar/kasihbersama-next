@@ -21,6 +21,7 @@ const COLUMNS = {
   place: calendarEvents.place,
   label: calendarEvents.label,
   notes: calendarEvents.notes,
+  repeat: calendarEvents.repeat,
   createdBy: calendarEvents.createdBy,
 }
 
@@ -39,7 +40,7 @@ export class D1EventRepository implements EventRepository {
         and(
           eq(calendarEvents.circleId, circleId),
           lte(calendarEvents.day, to),
-          sql`coalesce(${calendarEvents.endsOn}, ${calendarEvents.day}) >= ${from}`
+          sql`(${calendarEvents.repeat} is not null or coalesce(${calendarEvents.endsOn}, ${calendarEvents.day}) >= ${from})`
         )
       )
       .orderBy(
@@ -59,7 +60,17 @@ export class D1EventRepository implements EventRepository {
   }
 
   async add(actors: MemberRef[], input: FamilyEventInput, subject: string) {
-    const { title, day, startsAt, endsOn, endsAt, place, label, notes } = input
+    const {
+      title,
+      day,
+      startsAt,
+      endsOn,
+      endsAt,
+      place,
+      label,
+      notes,
+      repeat,
+    } = input
     const rows = actors.map(({ circleId, userId }) => ({
       id: crypto.randomUUID(),
       circleId,
@@ -77,7 +88,7 @@ export class D1EventRepository implements EventRepository {
       (recorded) => [
         this.db.insert(calendarEvents).select(sql`
           select r.value->>'id', r.value->>'circleId', ${title}, ${day},
-            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${label}, ${notes},
+            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${label}, ${notes}, ${repeat},
             r.value->>'userId', ${Date.now()}
           from json_each(${JSON.stringify(rows)}) r where ${recorded}`),
       ]

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import type { ListedTask } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 import type { CalendarSource, FamilyEvent } from "../types/calendar.ts"
 import {
@@ -82,6 +83,7 @@ test("a month gathers everything with a date", () => {
         place: "Dewan",
         label: null,
         notes: null,
+        repeat: null,
         createdBy: null,
       },
     ],
@@ -173,6 +175,7 @@ test("one event in several circles shows once, until they differ", () => {
     place: null,
     label: null,
     notes: null,
+    repeat: null,
     createdBy: "along",
     ...change,
   })
@@ -221,6 +224,7 @@ test("a trip is on each of its days, a late night only on its first", () => {
     place: null,
     label: null,
     notes: null,
+    repeat: null,
     createdBy: null,
   }
   // The week from Monday 21 December, with the night before it.
@@ -267,4 +271,66 @@ test("a trip is on each of its days, a late night only on its first", () => {
   // Past a full day it is spread again, and so are two days without times.
   assert.equal(build({ ...night, endsAt: "21:00" }).length, 2)
   assert.equal(build({ ...night, startsAt: null, endsAt: null }).length, 2)
+})
+
+test("a private task says so, and is not shown once done", () => {
+  const task = {
+    id: "t",
+    title: "Bayar cukai",
+    dueOn: TODAY,
+    dueAt: null,
+    repeat: null,
+    status: "assigned",
+  } as ListedTask
+  const items = buildCalendar({
+    days: [TODAY],
+    today: TODAY,
+    sources: [],
+    ownTasks: [task, { ...task, id: "done", status: "done" }],
+  })
+  assert.deepEqual(
+    items.map((item) => [item.title, item.note, ownerLabel(item), item.href]),
+    [["Bayar cukai", "", "Saya sahaja", "/home?tab=tasks"]]
+  )
+})
+
+test("a yearly event comes back each year, also on 29 February and past New Year", () => {
+  const event: FamilyEvent = {
+    id: "e",
+    title: "Hari jadi",
+    day: "2028-02-29",
+    startsAt: null,
+    endsOn: null,
+    endsAt: null,
+    place: null,
+    label: "birthday",
+    notes: null,
+    repeat: "yearly",
+    createdBy: null,
+  }
+  const show = (ownEvents: FamilyEvent[], month: string) =>
+    buildCalendar({
+      days: daysOf(`${month}-01`, "month"),
+      today: TODAY,
+      sources: [],
+      ownEvents,
+    })
+  const on = (ownEvents: FamilyEvent[], month: string) =>
+    show(ownEvents, month).map(({ day }) => day)
+  assert.deepEqual(on([event], "2027-02"), [])
+  assert.deepEqual(on([event], "2028-02"), ["2028-02-29"])
+  assert.deepEqual(on([event], "2029-02"), ["2029-02-28"])
+  assert.deepEqual(on([event], "2032-02"), ["2032-02-29"])
+  assert.deepEqual(on([event], "2029-03"), [])
+
+  const trip = { ...event, day: "2026-12-30", endsOn: "2027-01-02" }
+  assert.deepEqual(on([trip], "2027-01"), ["2027-01-01", "2027-01-02"])
+  assert.deepEqual(on([trip], "2030-12"), ["2030-12-30", "2030-12-31"])
+  const items = show([trip], "2031-01")
+  const [row, ...rest] = listItems(items, daysOf("2031-01-01", "month"))
+  assert.deepEqual(rest, [])
+  assert.deepEqual(
+    [row.startsOn, row.note, row.refs?.[0].event.day],
+    ["2030-12-30", "30 Dis 2030 hingga 2 Jan 2031, setiap tahun", "2026-12-30"]
+  )
 })

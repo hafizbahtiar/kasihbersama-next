@@ -3,6 +3,7 @@ import { cookies } from "next/headers"
 
 import { getCurrentUser } from "@/features/auth/services/session"
 import { getCircleService } from "@/features/circles/services"
+import { planOf } from "@/features/plans/lib/plan"
 import { AppShell } from "@/features/shell/components/app-shell"
 import {
   parseSidebarWidth,
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         isSuperAdmin: user.isSuperAdmin,
       }}
       circles={circles.map(({ id, name, role }) => ({ id, name, role }))}
+      canCreateCircle={circles.length < planOf(user).circles}
       defaultOpen={jar.get("sidebar_state")?.value !== "false"}
       defaultWidth={parseSidebarWidth(jar.get(SIDEBAR_WIDTH_COOKIE)?.value)}
     >

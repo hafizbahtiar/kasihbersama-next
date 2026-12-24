@@ -1,6 +1,6 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { formatTime } from "../../../shared/lib/days.ts"
-import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
+import { inMalaysia } from "../../../shared/lib/format-date.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
@@ -14,10 +14,11 @@ import {
   requireHelper,
 } from "../../circles/services/access.ts"
 import type { PersonRepository } from "../../persons/repositories/person-repository.ts"
-import { describeRepeat, firstOn, nextDueOn } from "../lib/repeat.ts"
+import { parseTitle, parseWhen } from "../lib/input.ts"
+import { describeRepeat, nextDueOn } from "../lib/repeat.ts"
 import { statusOf } from "../lib/status.ts"
 import type { TaskRepository } from "../repositories/task-repository.ts"
-import type { ListedTask, Repeat, SeenTask, Task } from "../types/task.ts"
+import type { ListedTask, SeenTask, Task } from "../types/task.ts"
 
 const DAY = 24 * 60 * 60_000
 /** Finished tasks stay on the list this long. */
@@ -252,89 +253,4 @@ export class TaskService {
     }
     return { input, person, assignee }
   }
-}
-
-function parseTitle(value: unknown) {
-  // Invisible and direction-changing characters go; emoji and symbols stay.
-  const title = asId(value)
-    .replace(/[\s\p{C}]+/gu, " ")
-    .trim()
-  if (!title || title.length > 200) {
-    throw new AppError(
-      "task.title.invalid",
-      "Isi tajuk tugasan, tidak lebih 200 aksara."
-    )
-  }
-  return title
-}
-
-/** The date, time and repeat, which only make sense together. */
-function parseWhen(fields: Record<string, unknown>, before?: Task) {
-  const repeat = parseRepeat(fields.repeat)
-  const weekdays = repeat === "weekly" ? parseWeekdays(fields.weekdays) : null
-  const dueAt = parseTime(fields.dueAt)
-  let dueOn = parseDay(fields.dueOn)
-  if (repeat === "weekly") {
-    const from = dueOn ?? inMalaysia(new Date()).day
-    dueOn = firstOn({ repeat, weekdays, repeatFrom: from }, from)
-  }
-  if (!dueOn && (repeat || dueAt)) {
-    throw new AppError(
-      "task.date.required",
-      repeat ? "Pilih tarikh pertama." : "Pilih tarikh untuk masa itu."
-    )
-  }
-  const isSameRule = repeat === before?.repeat && dueOn === before?.dueOn
-  return {
-    dueOn,
-    dueAt,
-    repeat,
-    weekdays,
-    // Kept, or a bill of the 31st would become one of 28 February.
-    repeatFrom: repeat && (isSameRule ? before.repeatFrom : dueOn),
-  }
-}
-
-function parseRepeat(value: unknown): Repeat | null {
-  if (
-    value === null ||
-    value === "weekly" ||
-    value === "monthly" ||
-    value === "yearly"
-  ) {
-    return value
-  }
-  throw new AppError("task.repeat.invalid", "Pilih ulangan yang betul.")
-}
-
-function parseWeekdays(value: unknown) {
-  const weekdays = [...new Set(asId(value))].sort().join("")
-  if (!/^[1-7]+$/.test(weekdays)) {
-    throw new AppError(
-      "task.weekdays.invalid",
-      "Pilih sekurang-kurangnya satu hari."
-    )
-  }
-  return weekdays
-}
-
-function parseTime(value: unknown) {
-  if (value === null) {
-    return null
-  }
-  const time = asId(value)
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-    throw new AppError("task.time.invalid", "Isi masa yang betul.")
-  }
-  return time
-}
-
-function parseDay(value: unknown) {
-  if (value === null) {
-    return null
-  }
-  if (!isDay(value) || value < "2000") {
-    throw new AppError("task.date.invalid", "Pilih tarikh yang betul.")
-  }
-  return value
 }

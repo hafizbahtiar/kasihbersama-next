@@ -127,7 +127,7 @@ export function Calendar(props: CalendarProps) {
             onSaved={(saved) => {
               if (
                 saved.day <= days[days.length - 1] &&
-                (saved.endsOn ?? saved.day) >= days[0]
+                (saved.repeat || (saved.endsOn ?? saved.day) >= days[0])
               ) {
                 router.refresh()
               } else {

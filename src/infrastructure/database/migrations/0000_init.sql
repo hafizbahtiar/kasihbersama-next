@@ -210,6 +210,27 @@ CREATE TABLE `provider_keys` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `provider_keys_name_key` ON `provider_keys` (`circle_id`,`provider`,`name`);--> statement-breakpoint
 CREATE INDEX `provider_keys_created_by_idx` ON `provider_keys` (`created_by`);--> statement-breakpoint
+CREATE TABLE `personal_tasks` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_id` text NOT NULL,
+	`title` text NOT NULL,
+	`due_on` text,
+	`due_at` text,
+	`repeat` text,
+	`weekdays` text,
+	`repeat_from` text,
+	`created_at` integer NOT NULL,
+	`completed_at` integer,
+	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "personal_tasks_title_length" CHECK(length(trim("personal_tasks"."title")) between 1 and 200),
+	CONSTRAINT "personal_tasks_due_on_date" CHECK("personal_tasks"."due_on" is null or "personal_tasks"."due_on" is date("personal_tasks"."due_on")),
+	CONSTRAINT "personal_tasks_due_at_time" CHECK("personal_tasks"."due_at" is null or ("personal_tasks"."due_on" is not null and "personal_tasks"."due_at" is strftime('%H:%M', "personal_tasks"."due_at"))),
+	CONSTRAINT "personal_tasks_repeat_valid" CHECK("personal_tasks"."repeat" is null or ("personal_tasks"."repeat" in ('weekly', 'monthly', 'yearly') and "personal_tasks"."due_on" is not null)),
+	CONSTRAINT "personal_tasks_weekdays_valid" CHECK(("personal_tasks"."repeat" is 'weekly') = ("personal_tasks"."weekdays" is not null) and ("personal_tasks"."weekdays" is null or (length("personal_tasks"."weekdays") between 1 and 7 and "personal_tasks"."weekdays" not glob '*[^1-7]*'))),
+	CONSTRAINT "personal_tasks_repeat_from_date" CHECK(("personal_tasks"."repeat" is null) = ("personal_tasks"."repeat_from" is null) and ("personal_tasks"."repeat_from" is null or "personal_tasks"."repeat_from" is date("personal_tasks"."repeat_from")))
+);
+--> statement-breakpoint
+CREATE INDEX `personal_tasks_owner_idx` ON `personal_tasks` (`owner_id`,`completed_at`);--> statement-breakpoint
 CREATE TABLE `tasks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,
@@ -254,6 +275,7 @@ CREATE TABLE `calendar_events` (
 	`place` text,
 	`label` text,
 	`notes` text,
+	`repeat` text,
 	`created_by` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -267,7 +289,9 @@ CREATE TABLE `calendar_events` (
         and ("calendar_events"."ends_on" is not null or "calendar_events"."ends_at" > "calendar_events"."starts_at"))),
 	CONSTRAINT "calendar_events_place_length" CHECK(length(trim("calendar_events"."place")) between 1 and 200),
 	CONSTRAINT "calendar_events_label_valid" CHECK("calendar_events"."label" in ('gathering', 'birthday', 'health', 'school', 'work', 'travel')),
-	CONSTRAINT "calendar_events_notes_length" CHECK(length(trim("calendar_events"."notes")) between 1 and 1000)
+	CONSTRAINT "calendar_events_notes_length" CHECK(length(trim("calendar_events"."notes")) between 1 and 1000),
+	CONSTRAINT "calendar_events_repeat_valid" CHECK("calendar_events"."repeat" in ('yearly')),
+	CONSTRAINT "calendar_events_repeat_apart" CHECK("calendar_events"."repeat" is null or "calendar_events"."ends_on" is null or "calendar_events"."ends_on" < date("calendar_events"."day", '+1 year', '-1 day'))
 );
 --> statement-breakpoint
 CREATE INDEX `calendar_events_circle_idx` ON `calendar_events` (`circle_id`,`day`);--> statement-breakpoint
@@ -283,6 +307,7 @@ CREATE TABLE `personal_events` (
 	`place` text,
 	`label` text,
 	`notes` text,
+	`repeat` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "personal_events_title_length" CHECK(length(trim("personal_events"."title")) between 1 and 200),
@@ -294,7 +319,9 @@ CREATE TABLE `personal_events` (
         and ("personal_events"."ends_on" is not null or "personal_events"."ends_at" > "personal_events"."starts_at"))),
 	CONSTRAINT "personal_events_place_length" CHECK(length(trim("personal_events"."place")) between 1 and 200),
 	CONSTRAINT "personal_events_label_valid" CHECK("personal_events"."label" in ('gathering', 'birthday', 'health', 'school', 'work', 'travel')),
-	CONSTRAINT "personal_events_notes_length" CHECK(length(trim("personal_events"."notes")) between 1 and 1000)
+	CONSTRAINT "personal_events_notes_length" CHECK(length(trim("personal_events"."notes")) between 1 and 1000),
+	CONSTRAINT "personal_events_repeat_valid" CHECK("personal_events"."repeat" in ('yearly')),
+	CONSTRAINT "personal_events_repeat_apart" CHECK("personal_events"."repeat" is null or "personal_events"."ends_on" is null or "personal_events"."ends_on" < date("personal_events"."day", '+1 year', '-1 day'))
 );
 --> statement-breakpoint
 CREATE INDEX `personal_events_owner_idx` ON `personal_events` (`owner_id`,`day`);--> statement-breakpoint

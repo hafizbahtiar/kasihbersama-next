@@ -1,3 +1,6 @@
+import type { Circle, CircleMember } from "../../circles/types/circle.ts"
+import type { Person } from "../../persons/types/person.ts"
+
 export type Repeat = "weekly" | "monthly" | "yearly"
 
 export type Task = {
@@ -40,3 +43,10 @@ export type TaskInput = Pick<
 
 /** What a form showed, so saving it cannot undo what someone did meanwhile. */
 export type SeenTask = Pick<Task, "assigneeId" | "dueOn">
+
+/** A circle a task can be in, with who it can be for and who can do it. */
+export type TaskPlace = {
+  circle: Circle
+  persons: Person[]
+  members: CircleMember[]
+}

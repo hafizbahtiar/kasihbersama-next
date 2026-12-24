@@ -8,6 +8,7 @@ import { isDay } from "../../../shared/lib/format-date.ts"
 import { circlePath } from "../../circles/lib/sections.ts"
 import type { Circle } from "../../circles/types/circle.ts"
 import { describeRepeat, isDueOn } from "../../tasks/lib/repeat.ts"
+import type { ListedTask } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 import type {
   CalendarItem,
@@ -18,7 +19,7 @@ import type {
   EventRef,
   FamilyEvent,
 } from "../types/calendar.ts"
-import { formatEventTime, isSpread } from "./event-time.ts"
+import { datesOf, formatEventTime, isSpread } from "./event-time.ts"
 
 export const CALENDAR_PATH = "/calendar"
 
@@ -132,6 +133,7 @@ export function buildCalendar({
   sources,
   ownVehicles = [],
   ownEvents = [],
+  ownTasks = [],
   holidays = [],
 }: {
   days: string[]
@@ -140,6 +142,7 @@ export function buildCalendar({
   ownVehicles?: Vehicle[]
   /** Those only the reader sees. */
   ownEvents?: FamilyEvent[]
+  ownTasks?: ListedTask[]
   holidays?: CalendarItem[]
 }): CalendarItem[] {
   const items = [
@@ -147,7 +150,11 @@ export function buildCalendar({
     ...groupEvents(sources, ownEvents).flatMap((refs) =>
       eventItems(refs, days)
     ),
-    ...sources.flatMap((source) => sourceItems(source, days, today)),
+    ...sources.flatMap(({ circle, vehicles, tasks }) => [
+      ...vehicles.flatMap((vehicle) => vehicleItems(vehicle, circle)),
+      ...taskItems(tasks, days, today, circle),
+    ]),
+    ...taskItems(ownTasks, days, today),
     // Last, so that it replaces the same vehicle shared with a circle.
     ...ownVehicles.flatMap((vehicle) => vehicleItems(vehicle)),
   ].filter(({ day }) => days.includes(day))
@@ -234,28 +241,37 @@ function groupEvents(sources: CalendarSource[], ownEvents: FamilyEvent[]) {
 
 function eventItems(refs: EventRef[], days: string[]): CalendarItem[] {
   const [{ circle, event }] = refs
-  const { id, day, endsOn, startsAt, endsAt, title, place } = event
-  const item = {
-    id,
-    kind: "event" as const,
-    day,
-    title,
-    note: join(formatEventTime(event) ?? "Sepanjang hari", place),
-    circle,
-    refs,
-  }
-  return isSpread(event)
-    ? // On each of its days, as a whole day.
-      days
-        .filter((on) => on >= day && on <= (endsOn ?? day))
-        .map((on) => ({ ...item, id: `${id} ${on}`, day: on }))
-    : [
-        {
-          ...item,
-          startsAt: startsAt ?? undefined,
-          endsAt: endsAt ?? undefined,
-        },
-      ]
+  return datesOf(event, days).flatMap((date) => {
+    const { day, endsOn, startsAt, endsAt, title, place, repeat } = date
+    const id = repeat ? `${event.id} ${day}` : event.id
+    const item = {
+      id,
+      kind: "event" as const,
+      day,
+      startsOn: day,
+      title,
+      note: join(
+        formatEventTime(date) ?? "Sepanjang hari",
+        place,
+        repeat && "setiap tahun"
+      ),
+      circle,
+      // As it was saved, which is what the form changes.
+      refs,
+    }
+    return isSpread(date)
+      ? // On each of its days, as a whole day.
+        days
+          .filter((on) => on >= day && on <= (endsOn ?? day))
+          .map((on) => ({ ...item, id: `${id} ${on}`, day: on }))
+      : [
+          {
+            ...item,
+            startsAt: startsAt ?? undefined,
+            endsAt: endsAt ?? undefined,
+          },
+        ]
+  })
 }
 
 /** Whose it is: its circles, or the reader's own. */
@@ -264,39 +280,38 @@ export const ownerLabel = ({ kind, refs, circle }: CalendarItem) =>
     ? "Malaysia"
     : refs && circle
       ? refs.map((ref) => ref.circle?.name).join(", ")
-      : (circle?.name ?? (refs ? "Saya sahaja" : "Milik saya"))
+      : (circle?.name ?? (kind === "vehicle" ? "Milik saya" : "Saya sahaja"))
 
-function sourceItems(
-  { circle, vehicles, tasks }: CalendarSource,
+/** Without a circle, those only the reader sees. */
+const taskItems = (
+  tasks: ListedTask[],
   days: string[],
-  today: string
-): CalendarItem[] {
-  return [
-    ...vehicles.flatMap((vehicle) => vehicleItems(vehicle, circle)),
-    ...tasks
-      .filter((task) => task.status !== "done")
-      .flatMap((task) =>
-        days
-          .filter((day) => isDueOn(task, day, today))
-          .map((day) => ({
-            id: `${task.id} ${day}`,
-            kind: "task" as const,
-            day,
-            startsAt: task.dueAt ?? undefined,
-            title: task.title,
-            note: join(
-              // The later dates of one that repeats are not.
-              task.status === "late" && day === task.dueOn && "Lewat",
-              task.dueAt && formatTime(task.dueAt),
-              describeRepeat(task),
-              `untuk ${task.personName ?? "seluruh keluarga"}`,
-              task.assigneeName
+  today: string,
+  circle?: Circle
+): CalendarItem[] =>
+  tasks
+    .filter((task) => task.status !== "done")
+    .flatMap((task) =>
+      days
+        .filter((day) => isDueOn(task, day, today))
+        .map((day) => ({
+          id: `${task.id} ${day}`,
+          kind: "task" as const,
+          day,
+          startsAt: task.dueAt ?? undefined,
+          title: task.title,
+          note: join(
+            // The later dates of one that repeats are not.
+            task.status === "late" && day === task.dueOn && "Lewat",
+            task.dueAt && formatTime(task.dueAt),
+            describeRepeat(task),
+            circle && `untuk ${task.personName ?? "seluruh keluarga"}`,
+            circle &&
+              (task.assigneeName
                 ? `dibuat oleh ${task.assigneeName}`
-                : "belum ada orang"
-            ),
-            circle,
-            href: circlePath(circle.id, "tasks"),
-          }))
-      ),
-  ]
-}
+                : "belum ada orang")
+          ),
+          circle,
+          href: circle ? circlePath(circle.id, "tasks") : "/home?tab=tasks",
+        }))
+    )

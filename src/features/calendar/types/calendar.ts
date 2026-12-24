@@ -1,5 +1,8 @@
 import type { Circle } from "../../circles/types/circle.ts"
-import type { EVENT_LABELS } from "../../../infrastructure/database/schema/index.ts"
+import type {
+  EVENT_LABELS,
+  EVENT_REPEATS,
+} from "../../../infrastructure/database/schema/index.ts"
 import type { ListedTask } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 
@@ -19,6 +22,8 @@ export type FamilyEvent = {
   place: string | null
   label: EventLabel | null
   notes: string | null
+  /** The same date every year, from `day` on. Null for once. */
+  repeat: (typeof EVENT_REPEATS)[number] | null
   createdBy: string | null
 }
 
@@ -46,6 +51,8 @@ export type CalendarItem = {
   note: string
   /** Set for a festival that is no day off where they are. */
   isWorkday?: boolean
+  /** The first day of an event, which may be before `day`. */
+  startsOn?: string
   /** Undefined for a holiday and the reader's own. The first, for an event in several. */
   circle?: Circle
   /** Set for an event, which is changed here: one for each circle it is in. */

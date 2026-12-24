@@ -9,7 +9,10 @@ export type EventChange = { actor: MemberRef; id: string; subject: string }
  * circle they name, or in none.
  */
 export interface EventRepository {
-  /** Those with a day from one to another, both included, by first day and time. */
+  /**
+   * Those with a day from one to another, both included, by first day and time.
+   * With every one that repeats and began by then: the calendar finds its dates.
+   */
   list(circleId: string, from: string, to: string): Promise<FamilyEvent[]>
   find(circleId: string, id: string): Promise<FamilyEvent | undefined>
   /** One in each circle. */

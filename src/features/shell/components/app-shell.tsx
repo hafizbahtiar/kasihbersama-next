@@ -23,6 +23,8 @@ import { AppSidebar } from "./app-sidebar"
 type AppShellProps = {
   user: ShellUser
   circles: ShellCircle[]
+  /** False once their plan has no room for another. */
+  canCreateCircle: boolean
   defaultOpen: boolean
   defaultWidth: number
   children: ReactNode
@@ -32,6 +34,7 @@ type AppShellProps = {
 export function AppShell({
   user,
   circles,
+  canCreateCircle,
   defaultOpen,
   defaultWidth,
   children,
@@ -59,6 +62,7 @@ export function AppShell({
       <AppSidebar
         user={user}
         circles={circles}
+        canCreateCircle={canCreateCircle}
         handle={<SidebarHandle {...handleProps} />}
       />
       <SidebarInset className="min-w-0 overflow-hidden">

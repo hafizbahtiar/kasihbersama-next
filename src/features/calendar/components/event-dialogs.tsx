@@ -43,6 +43,7 @@ export function EventForm({
   onClose: () => void
 }) {
   const names = editing && circleNames(editing)
+  const repeats = editing?.[0].event.repeat
   return (
     <FormDialog
       title={editing ? "Sunting acara" : "Tambah acara"}
@@ -50,8 +51,8 @@ export function EventForm({
         !editing
           ? "Simpan untuk diri sendiri, satu circle atau semuanya."
           : names
-            ? `Berubah untuk semua ahli ${names}.`
-            : "Hanya anda yang melihatnya."
+            ? `Berubah untuk semua ahli ${names}${repeats ? ", pada setiap tahun" : ""}.`
+            : `Hanya anda yang melihatnya.${repeats ? " Berubah pada setiap tahun." : ""}`
       }
       sheet={{ id: "event", width: 480, min: 400, max: 720 }}
       submitLabel={editing ? "Simpan" : "Tambah"}
@@ -91,7 +92,7 @@ export function RemoveEvent({
       isOpen
       onOpenChange={onClose}
       title={`Buang ${removing[0].event.title}?`}
-      description={`Acara ini dibuang${
+      description={`Acara ini${removing[0].event.repeat ? " dan semua ulangannya" : ""} dibuang${
         names ? ` untuk semua ahli ${names}` : ""
       } dan tidak boleh dipulihkan.`}
       confirmLabel="Buang"

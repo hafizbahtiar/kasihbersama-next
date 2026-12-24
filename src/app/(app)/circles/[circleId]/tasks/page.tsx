@@ -22,10 +22,8 @@ export default async function TasksPage({
     <>
       <SectionHeading circle={circle} slug="tasks" />
       <TasksTable
-        circle={circle}
-        tasks={tasks}
-        persons={persons}
-        members={members}
+        tasks={tasks.map((task) => ({ ...task, circle }))}
+        places={[{ circle, persons, members }]}
         userId={user.id}
       />
     </>

@@ -1,5 +1,9 @@
-import { EVENT_LABELS } from "../../../infrastructure/database/schema/index.ts"
+import {
+  EVENT_LABELS,
+  EVENT_REPEATS,
+} from "../../../infrastructure/database/schema/index.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { addDays } from "../../../shared/lib/days.ts"
 import { formatDay, isDay } from "../../../shared/lib/format-date.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
@@ -15,7 +19,7 @@ import {
   requireHelper,
 } from "../../circles/services/access.ts"
 import { cleanLines, cleanText } from "../../system/lib/address.ts"
-import { formatEventTime, isSpread } from "../lib/event-time.ts"
+import { dateInYear, formatEventTime, isSpread } from "../lib/event-time.ts"
 import type { EventRepository } from "../repositories/event-repository.ts"
 import type { PersonalEventRepository } from "../repositories/personal-event-repository.ts"
 import type { FamilyEvent, FamilyEventInput } from "../types/calendar.ts"
@@ -192,6 +196,7 @@ const describe = (event: FamilyEventInput) =>
     !isSpread(event) && formatDay(event.day),
     formatEventTime(event),
     event.place && `di ${event.place}`,
+    event.repeat && "setiap tahun",
   ]
     .filter(Boolean)
     .join(", ")
@@ -222,6 +227,20 @@ function parse(raw: unknown): FamilyEventInput {
     )
   }
   const endsOn = last === day ? null : last
+  const repeat = asId(fields.repeat) || null
+  const rule = EVENT_REPEATS.find((item) => item === repeat) ?? null
+  if (repeat && !rule) {
+    throw new AppError("event.repeat.invalid", "Pilih ulangan yang betul.")
+  }
+  if (
+    rule &&
+    last >= addDays(dateInYear(day, Number(day.slice(0, 4)) + 1), -1)
+  ) {
+    throw new AppError(
+      "event.repeat.invalid",
+      "Acara yang berulang setiap tahun mesti tamat sebelum tahun berikutnya."
+    )
+  }
   const startsAt = asId(fields.startsAt) || null
   const endsAt = asId(fields.endsAt) || null
   for (const time of [startsAt, endsAt]) {
@@ -257,5 +276,15 @@ function parse(raw: unknown): FamilyEventInput {
       "Isi nota, tidak lebih 1000 aksara."
     )
   }
-  return { title, day, startsAt, endsOn, endsAt, place, label: known, notes }
+  return {
+    title,
+    day,
+    startsAt,
+    endsOn,
+    endsAt,
+    place,
+    label: known,
+    notes,
+    repeat: rule,
+  }
 }

@@ -18,7 +18,7 @@ export function OverviewCards({ cards }: { cards: OverviewCard[] }) {
     <div className="@container">
       <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
         {cards.map(({ title, count, note, href }) => (
-          <Card key={href} className="relative hover:bg-muted/50">
+          <Card key={title} className="relative hover:bg-muted/50">
             <CardHeader>
               <CardDescription>
                 {/* Stretched, so the whole card can be pressed. */}

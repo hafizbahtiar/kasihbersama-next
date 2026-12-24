@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "eb110d10-808a-492c-8903-23574bebd65d",
+  "id": "d51b145f-5662-49df-9a31-1685d4a84a40",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1398,6 +1398,134 @@
         }
       }
     },
+    "personal_tasks": {
+      "name": "personal_tasks",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "repeat": {
+          "name": "repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "repeat_from": {
+          "name": "repeat_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "personal_tasks_owner_idx": {
+          "name": "personal_tasks_owner_idx",
+          "columns": [
+            "owner_id",
+            "completed_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "personal_tasks_owner_id_users_id_fk": {
+          "name": "personal_tasks_owner_id_users_id_fk",
+          "tableFrom": "personal_tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "personal_tasks_title_length": {
+          "name": "personal_tasks_title_length",
+          "value": "length(trim(\"personal_tasks\".\"title\")) between 1 and 200"
+        },
+        "personal_tasks_due_on_date": {
+          "name": "personal_tasks_due_on_date",
+          "value": "\"personal_tasks\".\"due_on\" is null or \"personal_tasks\".\"due_on\" is date(\"personal_tasks\".\"due_on\")"
+        },
+        "personal_tasks_due_at_time": {
+          "name": "personal_tasks_due_at_time",
+          "value": "\"personal_tasks\".\"due_at\" is null or (\"personal_tasks\".\"due_on\" is not null and \"personal_tasks\".\"due_at\" is strftime('%H:%M', \"personal_tasks\".\"due_at\"))"
+        },
+        "personal_tasks_repeat_valid": {
+          "name": "personal_tasks_repeat_valid",
+          "value": "\"personal_tasks\".\"repeat\" is null or (\"personal_tasks\".\"repeat\" in ('weekly', 'monthly', 'yearly') and \"personal_tasks\".\"due_on\" is not null)"
+        },
+        "personal_tasks_weekdays_valid": {
+          "name": "personal_tasks_weekdays_valid",
+          "value": "(\"personal_tasks\".\"repeat\" is 'weekly') = (\"personal_tasks\".\"weekdays\" is not null) and (\"personal_tasks\".\"weekdays\" is null or (length(\"personal_tasks\".\"weekdays\") between 1 and 7 and \"personal_tasks\".\"weekdays\" not glob '*[^1-7]*'))"
+        },
+        "personal_tasks_repeat_from_date": {
+          "name": "personal_tasks_repeat_from_date",
+          "value": "(\"personal_tasks\".\"repeat\" is null) = (\"personal_tasks\".\"repeat_from\" is null) and (\"personal_tasks\".\"repeat_from\" is null or \"personal_tasks\".\"repeat_from\" is date(\"personal_tasks\".\"repeat_from\"))"
+        }
+      }
+    },
     "tasks": {
       "name": "tasks",
       "columns": {
@@ -1712,6 +1840,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "repeat": {
+          "name": "repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -1806,6 +1941,14 @@
         "calendar_events_notes_length": {
           "name": "calendar_events_notes_length",
           "value": "length(trim(\"calendar_events\".\"notes\")) between 1 and 1000"
+        },
+        "calendar_events_repeat_valid": {
+          "name": "calendar_events_repeat_valid",
+          "value": "\"calendar_events\".\"repeat\" in ('yearly')"
+        },
+        "calendar_events_repeat_apart": {
+          "name": "calendar_events_repeat_apart",
+          "value": "\"calendar_events\".\"repeat\" is null or \"calendar_events\".\"ends_on\" is null or \"calendar_events\".\"ends_on\" < date(\"calendar_events\".\"day\", '+1 year', '-1 day')"
         }
       }
     },
@@ -1882,6 +2025,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "repeat": {
+          "name": "repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1949,6 +2099,14 @@
         "personal_events_notes_length": {
           "name": "personal_events_notes_length",
           "value": "length(trim(\"personal_events\".\"notes\")) between 1 and 1000"
+        },
+        "personal_events_repeat_valid": {
+          "name": "personal_events_repeat_valid",
+          "value": "\"personal_events\".\"repeat\" in ('yearly')"
+        },
+        "personal_events_repeat_apart": {
+          "name": "personal_events_repeat_apart",
+          "value": "\"personal_events\".\"repeat\" is null or \"personal_events\".\"ends_on\" is null or \"personal_events\".\"ends_on\" < date(\"personal_events\".\"day\", '+1 year', '-1 day')"
         }
       }
     },
