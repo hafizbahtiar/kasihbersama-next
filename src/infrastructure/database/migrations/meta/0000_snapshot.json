@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d51b145f-5662-49df-9a31-1685d4a84a40",
+  "id": "62db7587-173a-4693-afa1-db36b31ec671",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -742,6 +742,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "avatar_id": {
+          "name": "avatar_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -749,6 +756,13 @@
           "name": "users_email_key",
           "columns": [
             "email"
+          ],
+          "isUnique": true
+        },
+        "users_avatar_id_key": {
+          "name": "users_avatar_id_key",
+          "columns": [
+            "avatar_id"
           ],
           "isUnique": true
         }
@@ -885,7 +899,7 @@
       "checkConstraints": {
         "circle_events_action_valid": {
           "name": "circle_events_action_valid",
-          "value": "\"circle_events\".\"action\" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed')"
+          "value": "\"circle_events\".\"action\" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed', 'list_added', 'list_renamed', 'list_removed')"
         }
       }
     },
@@ -1764,6 +1778,460 @@
         "tasks_repeat_from_date": {
           "name": "tasks_repeat_from_date",
           "value": "(\"tasks\".\"repeat\" is null) = (\"tasks\".\"repeat_from\" is null) and (\"tasks\".\"repeat_from\" is null or \"tasks\".\"repeat_from\" is date(\"tasks\".\"repeat_from\"))"
+        }
+      }
+    },
+    "list_items": {
+      "name": "list_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "circle_id": {
+          "name": "circle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "list_id": {
+          "name": "list_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "price_sen": {
+          "name": "price_sen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "done_at": {
+          "name": "done_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "done_by": {
+          "name": "done_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "list_items_list_idx": {
+          "name": "list_items_list_idx",
+          "columns": [
+            "circle_id",
+            "list_id"
+          ],
+          "isUnique": false
+        },
+        "list_items_done_by_idx": {
+          "name": "list_items_done_by_idx",
+          "columns": [
+            "done_by"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "list_items_done_by_users_id_fk": {
+          "name": "list_items_done_by_users_id_fk",
+          "tableFrom": "list_items",
+          "tableTo": "users",
+          "columnsFrom": [
+            "done_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "list_items_list_id_circle_id_lists_id_circle_id_fk": {
+          "name": "list_items_list_id_circle_id_lists_id_circle_id_fk",
+          "tableFrom": "list_items",
+          "tableTo": "lists",
+          "columnsFrom": [
+            "list_id",
+            "circle_id"
+          ],
+          "columnsTo": [
+            "id",
+            "circle_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "list_items_name_length": {
+          "name": "list_items_name_length",
+          "value": "length(trim(\"list_items\".\"name\")) between 1 and 200"
+        },
+        "list_items_quantity_valid": {
+          "name": "list_items_quantity_valid",
+          "value": "\"list_items\".\"quantity\" > 0 and \"list_items\".\"quantity\" <= 9999"
+        },
+        "list_items_unit_length": {
+          "name": "list_items_unit_length",
+          "value": "\"list_items\".\"unit\" is null or length(trim(\"list_items\".\"unit\")) between 1 and 20"
+        },
+        "list_items_price_valid": {
+          "name": "list_items_price_valid",
+          "value": "coalesce(\"list_items\".\"price_sen\", 0) >= 0"
+        }
+      }
+    },
+    "lists": {
+      "name": "lists",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "circle_id": {
+          "name": "circle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "lists_circle_idx": {
+          "name": "lists_circle_idx",
+          "columns": [
+            "circle_id"
+          ],
+          "isUnique": false
+        },
+        "lists_created_by_idx": {
+          "name": "lists_created_by_idx",
+          "columns": [
+            "created_by"
+          ],
+          "isUnique": false
+        },
+        "lists_id_circle_key": {
+          "name": "lists_id_circle_key",
+          "columns": [
+            "id",
+            "circle_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "lists_circle_id_circles_id_fk": {
+          "name": "lists_circle_id_circles_id_fk",
+          "tableFrom": "lists",
+          "tableTo": "circles",
+          "columnsFrom": [
+            "circle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lists_created_by_users_id_fk": {
+          "name": "lists_created_by_users_id_fk",
+          "tableFrom": "lists",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "lists_type_valid": {
+          "name": "lists_type_valid",
+          "value": "\"lists\".\"type\" in ('shopping', 'checklist')"
+        },
+        "lists_title_length": {
+          "name": "lists_title_length",
+          "value": "length(trim(\"lists\".\"title\")) between 1 and 100"
+        }
+      }
+    },
+    "personal_list_items": {
+      "name": "personal_list_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "list_id": {
+          "name": "list_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "price_sen": {
+          "name": "price_sen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "done_at": {
+          "name": "done_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "personal_list_items_list_idx": {
+          "name": "personal_list_items_list_idx",
+          "columns": [
+            "owner_id",
+            "list_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "personal_list_items_list_id_owner_id_personal_lists_id_owner_id_fk": {
+          "name": "personal_list_items_list_id_owner_id_personal_lists_id_owner_id_fk",
+          "tableFrom": "personal_list_items",
+          "tableTo": "personal_lists",
+          "columnsFrom": [
+            "list_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id",
+            "owner_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "personal_list_items_name_length": {
+          "name": "personal_list_items_name_length",
+          "value": "length(trim(\"personal_list_items\".\"name\")) between 1 and 200"
+        },
+        "personal_list_items_quantity_valid": {
+          "name": "personal_list_items_quantity_valid",
+          "value": "\"personal_list_items\".\"quantity\" > 0 and \"personal_list_items\".\"quantity\" <= 9999"
+        },
+        "personal_list_items_unit_length": {
+          "name": "personal_list_items_unit_length",
+          "value": "\"personal_list_items\".\"unit\" is null or length(trim(\"personal_list_items\".\"unit\")) between 1 and 20"
+        },
+        "personal_list_items_price_valid": {
+          "name": "personal_list_items_price_valid",
+          "value": "coalesce(\"personal_list_items\".\"price_sen\", 0) >= 0"
+        }
+      }
+    },
+    "personal_lists": {
+      "name": "personal_lists",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "personal_lists_owner_idx": {
+          "name": "personal_lists_owner_idx",
+          "columns": [
+            "owner_id"
+          ],
+          "isUnique": false
+        },
+        "personal_lists_id_owner_key": {
+          "name": "personal_lists_id_owner_key",
+          "columns": [
+            "id",
+            "owner_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "personal_lists_owner_id_users_id_fk": {
+          "name": "personal_lists_owner_id_users_id_fk",
+          "tableFrom": "personal_lists",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "personal_lists_type_valid": {
+          "name": "personal_lists_type_valid",
+          "value": "\"personal_lists\".\"type\" in ('shopping', 'checklist')"
+        },
+        "personal_lists_title_length": {
+          "name": "personal_lists_title_length",
+          "value": "length(trim(\"personal_lists\".\"title\")) between 1 and 100"
         }
       }
     },

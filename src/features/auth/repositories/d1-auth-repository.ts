@@ -28,6 +28,7 @@ const userColumns = {
   id: users.id,
   email: users.email,
   displayName: users.displayName,
+  avatarId: users.avatarId,
   platformRole: users.platformRole,
 }
 
@@ -35,11 +36,13 @@ const toAuthUser = (row: {
   id: string
   email: string
   displayName: string
+  avatarId: string | null
   platformRole: string | null
 }): AuthUser => ({
   id: row.id,
   email: row.email,
   displayName: row.displayName,
+  avatarId: row.avatarId,
   isSuperAdmin: row.platformRole === "super_admin",
 })
 

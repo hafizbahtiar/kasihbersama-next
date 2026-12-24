@@ -13,6 +13,12 @@
 Setiap penemuan di bawah disemak dalam kod. 31 dibetulkan, 12 tidak perlu dibetulkan, 2
 ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod sebelum pembetulan.
 
+**Verifikasi bebas (25 Dis 2026):** kesemua 31 pembetulan disemak semula dalam kod terkini; 12
+`Tidak perlu` diterima dengan justifikasi; 2 ditangguhkan. Branch semasa `development`. Static
+check: `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **212/212** (naik dari 184; test
+baru untuk lists, avatar, passkey, network, personal task, db script). Residu kecil dan ciri
+baharu yang masuk selepas audit dicatat selepas jadual.
+
 | ID | Keputusan | Sebab |
 | --- | --- | --- |
 | M1 | Dibetulkan | Semua circle ditulis dalam satu batch melalui `recordChanges()`: semuanya, atau tiada langsung. |
@@ -25,7 +31,7 @@ ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod seb
 | M8 | Dibetulkan | Jemputan pemilik lama ditarik balik. |
 | M11 | Dibetulkan | Model dibandingkan mengikut nama, dipilih atau ditaip. Medan kosong kekal "tidak pasti", bukan percanggahan. |
 | M12 | Dibetulkan | Entri tidak aktif tidak dipautkan kepada kenderaan baharu; kenderaan lama mengekalkan pautannya. |
-| M13 | Dibetulkan | Poskod yang tiada kini memberi ralat. Katalog sudah menyemaknya sebelum ini. |
+| M13 | Dibetulkan | Poskod pulangkan `taken`/`saved`/`missing`; katalog semak kewujudan melalui `findRow`. Race unique pada `rename` katalog masih kecil. |
 | M14 | Dibetulkan | `secrets.required` dalam `wrangler.jsonc` menghentikan deploy. `DATA_KEY` ada dalam `.env.example`. |
 | L1 | Dibetulkan | Pemilik kini diberitahu melalui e-mel. Kata laluan sengaja tidak diminta: ia mesti pantas ketika kecemasan. |
 | L2 | Dibetulkan | 30 cubaan setiap 15 minit bagi satu rangkaian. |
@@ -38,20 +44,20 @@ ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod seb
 | L12 | Dibetulkan | Hash lama kini mengambil masa sekurang-kurangnya sama. |
 | L15 | Dibetulkan | Medan yang tiada menjadi kosong. |
 | L16 | Dibetulkan | Nilai bukan teks ditolak. |
-| L17 | Dibetulkan | Kedua-dua CHECK ditambah. |
+| L17 | Dibetulkan | `circle_invitations.email` lowercase + CHECK `circle_events.action` ditambah; `from_role`/`to_role` masih tiada CHECK. |
 | L18 | Dibetulkan | Tiga index ditambah. |
-| L19 | Dibetulkan | Nama peranti unik dalam pangkalan data. Selebihnya hanya menghabiskan satu kod jika gagal di tengah jalan. |
+| L19 | Dibetulkan | Nama peranti unik + `onConflict` di DB; `renewBackupCodes` masih spend-then-replace (race kecil). |
 | L20 | Dibetulkan | Teks laman web dan dasar privasi dibetulkan. |
 | L21 | Dibetulkan | Kedua-duanya dibetulkan. |
 | L22 | Dibetulkan | `global-error.tsx` dan `(app)/error.tsx` ditambah. |
-| L25 | Dibetulkan | Nombor casis dan enjin tidak lagi dibaca untuk circle. Pemilik tetap disemak dalam service. |
+| L25 | Dibetulkan | `listShared` pilih null chassis/engine di SQL; predikat owner/circle dalam repo belum ditambah (service masih semak). |
 | I4 | Dibetulkan | Had mula dan tamat diasingkan. |
 | M9 | Tidak perlu | Bukan lubang. Cabaran diberi hanya selepas pengesahan, sekali guna, dan terikat pada orang itu (diuji). |
-| M10 | Tidak perlu | Satu migrasi `0000_init` ialah keputusan projek. Ujian sudah gagal jika trigger hilang. |
+| M10 | Tidak perlu | Satu migrasi `0000_init` ialah keputusan projek; trigger masih di hujungnya. Ujian `db.test.mjs` gagal jika trigger hilang. |
 | L8 | Tidak perlu | Tidak boleh berlaku: setiap build Cloudflare berjalan dengan `NODE_ENV=production`. |
 | L9 | Tidak perlu | Sama seperti L8. |
 | L11 | Tidak perlu | `resets_at` ada index, jadi pembersihan hanya menyentuh row yang tamat, sekali sahaja setiap satu. |
-| L13 | Tidak perlu | Disengajakan: acara malam yang tamat selepas tengah malam milik hari ia bermula. Jadual minggu menyambungnya. |
+| L13 | Tidak perlu | Disengajakan: milik hari mula; jadual minggu menyambungnya. Residu UI kecil: label/butiran blok sambungan masih guna masa & hari mula. |
 | L23 | Tidak perlu | Mesej itu betul: jemputan tamat ketika halaman terbuka, dan hilang apabila dimuat semula. |
 | L24 | Tidak perlu | D1 sentiasa menguatkuasakan foreign key, dan ujian meliputi perkongsian yang tamat. |
 | I2 | Tidak perlu | Tiada halaman yang dimuat semula secara berkala. Konfigurasi sudah menerangkannya; log ralatnya tidak menjejaskan apa-apa. |
@@ -60,6 +66,18 @@ ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod seb
 | I6 | Tidak perlu | Service sudah membuang baris kosong dan menyemak tahun. |
 | L14 | Ditangguhkan | Penting hanya apabila akaun boleh dipadam. Ciri itu belum ada; selesaikan bersama ciri itu. |
 | I1 | Ditangguhkan | Perlu keputusan: menyekat skrip sebaris bermakna setiap halaman dibina semula pada setiap lawatan. |
+
+### Residu selepas verifikasi bebas (25 Dis 2026)
+
+- **L13** — Blok sambungan week grid masih papar label masa asal (`20:00 – 01:00` dalam kotak 00:00–01:00) dan `ItemDetails` tunjuk tarikh hari mula (Ahad) bila diklik dari kolum Isnin; day dialog Isnin tak senaraikannya. UI kecil, bukan keselamatan.
+- **L17** — `circle_events.from_role`/`to_role` masih tiada CHECK SQL; `action` dan `circle_invitations.email` lowercase sudah ada.
+- **L19** — `renewBackupCodes` masih `spendCode()` kemudian `replaceBackupCodes()` (dua concurrent renew → set pertama invalid); `addAnother` boleh habiskan kod jika insert conflict.
+- **L25** — Repo kenderaan masih guna `id` sahaja untuk `find`/`update`/`remove`/services/shares; owner/circle check kekal di service.
+- **M5** — `changePassword` pulangkan `true` jika credential berubah walaupun update `session_tokens` 0 row (boleh ter-log keluar, bukan keselamatan).
+- **M13** — `catalog.rename`/`setActive` masih pre-check + update tanpa `.returning()`; race dua admin boleh lempar unique error mentah.
+- **L10** — Fallback `"unknown"` dalam `client-ip.ts` dikekalkan (didokumen).
+- **M10** — Trigger `users_suspended` masih di hujung `0000_init.sql`; mitigasi: `scripts/db.test.mjs` assert kewujudannya selepas `db:up`.
+- **Masih terbuka:** **L14** (ditangguh bersama ciri padam akaun) dan **I1** (CSP `'unsafe-inline'`, ditangguh).
 
 ---
 
@@ -533,6 +551,17 @@ ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod seb
 
 ---
 
+## Ciri baharu disemak (25 Dis 2026)
+
+Ciri yang masuk selepas audit asal turut disemak — tiada CRITICAL/HIGH.
+
+- **Lists** (`src/features/lists`): tenant/role disemak dalam SQL melalui `holds(actor)`; id item UUID + `on conflict (id) do nothing` untuk retry idempotent; personal list owner-scoped; `done_by` diisi hanya pada tick pertama. Nota kecil: `rename` dibenarkan untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
+- **Avatar** (`src/features/profile/.../avatar-*`, `src/app/avatars/[avatarId]/route.ts`, `src/infrastructure/storage`): bucket R2 `FILES` private; route semak sesi + `canSee` (diri atau ahli circle yang sama, circle belum dipadam); `Cache-Control: private, immutable`; JPEG magic + had 800 KB + rate limit 20/hari; id baharu setiap tukar, fail lama dipadam selepas DB berubah; `users.avatar_id` unique.
+- **Personal tasks** (`src/features/tasks/services/personal-task-service.ts`, `d1-personal-task-repository.ts`): owner-scoped, optimistic concurrency (`isUnchanged`), `completeOnce` dalam satu batch, cleanup selepas 30 hari.
+- **Repeat tasks/events** (`src/features/tasks/lib/repeat.ts`, `calendar/lib/event-time.ts`): diuji (212 test lulus), termasuk 29 Feb dan sempadan tahun.
+
+---
+
 ## Disahkan OK (tiada isu)
 
 - **SQL injection:** semua nilai user di-bind; `sql.raw` hanya identifier/constant dalaman (`schema/columns.ts`, `d1-vehicle-repository.ts:122-124`); sorting/filter/pagination DataTable client-side (TanStack).
@@ -542,4 +571,4 @@ ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod seb
 - **Open redirect / CSRF / XSS:** `pathAfterLogin` (`auth/lib/redirect.ts:11-24`) tolak origin luar, `//`, backslash tricks; tiada route handler/GET mutation; semua `<form>` guna `method="post"`; tiada sink user-controlled (`dangerouslySetInnerHTML` hanya tema constant), mail HTML escape `&<>"`, token tidak disimpan localStorage.
 - **Secrets & scripts:** `.env*` (kecuali `.env.example`), `CREDENTIALS.md`, `backups/` di-gitignore dan tidak tracked; `db.mjs` guna spawn arg-array, backup 0700/0600, `:remote` hanya untuk `up`/`status`.
 - **Caching:** tiada `revalidatePath`/ISR/`cacheComponents`; private pages depend `cookies()`/`requireUser` → dynamic; prerender manifest hanya public/auth pages.
-- **Tests:** 184 test lulus (auth, second-step, passkey, calendar, shifts, vehicles, schema, rate limiter, log error).
+- **Tests:** 212 test lulus (auth, second-step, passkey, calendar, shifts, vehicles, schema, rate limiter, log error, lists, avatar, personal task, network, db script).

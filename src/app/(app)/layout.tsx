@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       user={{
         displayName: user.displayName,
         email: user.email,
+        avatarId: user.avatarId,
         isSuperAdmin: user.isSuperAdmin,
       }}
       circles={circles.map(({ id, name, role }) => ({ id, name, role }))}

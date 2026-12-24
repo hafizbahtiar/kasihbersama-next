@@ -24,6 +24,7 @@ const person = (isSuperAdmin: boolean): AuthUser => ({
   id: "x",
   email: "x@example.com",
   displayName: "X",
+  avatarId: null,
   isSuperAdmin,
 })
 const admin = person(true)

@@ -3,7 +3,7 @@ import { getPlatformProxy } from "wrangler"
 
 import { createDatabase } from "./client.ts"
 
-/** A real, empty D1 with every migration applied, gone after `dispose()`. */
+/** A real, empty D1 with every migration applied, and an empty bucket. Gone after `dispose()`. */
 export async function createTestDatabase() {
   const proxy = await getPlatformProxy<CloudflareEnv>({
     persist: false,
@@ -18,5 +18,9 @@ export async function createTestDatabase() {
     )
     await d1.batch(statements.map((statement) => d1.prepare(statement)))
   }
-  return { db: createDatabase(d1), dispose: () => proxy.dispose() }
+  return {
+    db: createDatabase(d1),
+    bucket: proxy.env.FILES,
+    dispose: () => proxy.dispose(),
+  }
 }

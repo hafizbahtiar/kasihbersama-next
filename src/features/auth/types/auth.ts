@@ -2,6 +2,8 @@ export type AuthUser = {
   id: string
   email: string
   displayName: string
+  /** Null without a picture. */
+  avatarId: string | null
   isSuperAdmin: boolean
 }
 

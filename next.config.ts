@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
   // The code relies on it: nothing is memoized by hand.
   reactCompiler: true,
   poweredByHeader: false,
+  // Without it, losing the connection replaces the page with the browser's own
+  // error page. With it, what was pressed waits and is sent once back online.
+  experimental: { useOffline: true },
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   allowedDevOrigins: ["kasihbersama-next.test"],
   // `next dev` would otherwise print every action's arguments, passwords included.
@@ -53,5 +56,5 @@ const nextConfig: NextConfig = {
 
 export default nextConfig
 
-// Gives `next dev` the local D1 database described in wrangler.jsonc.
+// Gives `next dev` the local D1 database and R2 bucket described in wrangler.jsonc.
 void initOpenNextCloudflareForDev()

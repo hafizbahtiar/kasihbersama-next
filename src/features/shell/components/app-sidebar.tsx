@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 
 import { CreateCircleDialog } from "@/features/circles/components/create-circle"
+import { UserAvatar } from "@/shared/components/avatar/user-avatar"
 import { DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu"
 import {
   Sidebar,
@@ -28,7 +29,7 @@ import {
 } from "@/shared/components/ui/sidebar"
 
 import type { ShellCircle, ShellUser } from "../types/shell"
-import { AccountMenu, UserAvatar } from "./account-menu"
+import { AccountMenu } from "./account-menu"
 import { CircleNav } from "./circle-nav"
 import { NavLink } from "./nav-link"
 import { SidebarLogo } from "./sidebar-logo"
@@ -134,7 +135,10 @@ export function AppSidebar({
                   size="lg"
                   aria-label={`Menu akaun ${user.displayName}`}
                 >
-                  <UserAvatar user={user} />
+                  <UserAvatar
+                    name={user.displayName}
+                    avatarId={user.avatarId}
+                  />
                   {isCollapsed ? null : (
                     <>
                       <span className="grid min-w-0 flex-1 leading-tight">

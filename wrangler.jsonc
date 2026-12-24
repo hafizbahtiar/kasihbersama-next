@@ -17,4 +17,7 @@
       "migrations_dir": "src/infrastructure/database/migrations",
     },
   ],
+  // Private: never give the bucket a public address. Local development keeps its
+  // own copy. Before the first deploy: `npx wrangler r2 bucket create kasihbersama`.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "kasihbersama" }],
 }

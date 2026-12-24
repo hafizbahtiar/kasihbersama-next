@@ -29,9 +29,12 @@ export const users = sqliteTable(
     /** Runs the platform. Gives no access to what is inside a circle. */
     platformRole: text({ enum: ["super_admin"] }),
     createdAt: createdAt(),
+    /** Their picture in the bucket, at `avatars/<id>`. */
+    avatarId: text(),
   },
   (t) => [
     uniqueIndex("users_email_key").on(t.email),
+    uniqueIndex("users_avatar_id_key").on(t.avatarId),
     check("users_email_lowercase", sql`${t.email} = lower(${t.email})`),
     check("users_display_name_length", sql`length(${t.displayName}) <= 120`),
     check("users_status_valid", sql`${t.status} in ('active', 'suspended')`),

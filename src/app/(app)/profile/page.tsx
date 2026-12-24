@@ -4,6 +4,7 @@ import { requireUser } from "@/features/auth/services/session"
 import { getCircleService } from "@/features/circles/services"
 import { UsageList } from "@/features/plans/components/usage-list"
 import { planOf } from "@/features/plans/lib/plan"
+import { AvatarSettings } from "@/features/profile/components/avatar-settings"
 import { ProfileForm } from "@/features/profile/components/profile-form"
 import { AddressesTable } from "@/features/profile/components/addresses-table"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
@@ -43,12 +44,23 @@ export default async function ProfilePage() {
             id: "personal",
             title: "Maklumat peribadi",
             content: (
-              <SettingsSection
-                title="Maklumat peribadi"
-                description="Semua ahli circle anda melihat nama anda. Telefon dan tarikh lahir hanya jika anda kongsi."
-              >
-                <ProfileForm profile={profile} />
-              </SettingsSection>
+              <>
+                <SettingsSection
+                  title="Gambar profil"
+                  description="Semua ahli circle anda melihatnya. Bahagian tengah gambar digunakan."
+                >
+                  <AvatarSettings
+                    name={user.displayName}
+                    avatarId={user.avatarId}
+                  />
+                </SettingsSection>
+                <SettingsSection
+                  title="Maklumat peribadi"
+                  description="Semua ahli circle anda melihat nama anda. Telefon dan tarikh lahir hanya jika anda kongsi."
+                >
+                  <ProfileForm profile={profile} />
+                </SettingsSection>
+              </>
             ),
           },
           {

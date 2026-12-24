@@ -70,6 +70,7 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `circles`  | Family circles, invitations, four roles, handing over ownership, history                   |
 | `persons`  | Profiles of the family, with or without an account                                         |
 | `tasks`    | What needs doing, once or every week, month or year, for whom, by when, by whom            |
+| `lists`    | Shopping lists and checklists to tick off, in a circle or private                          |
 | `calendar` | One calendar of all that has a date, in every circle and for oneself, with public holidays |
 | `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow          |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what             |
@@ -101,7 +102,7 @@ Anything not listed can still be typed.
 src/
   app/              Routes only: a page picks feature components and lays them out
   features/<name>/  One business area, complete in one folder
-  infrastructure/   database/ (schema, migrations, client), mail/ and security/
+  infrastructure/   database/ (schema, migrations, client), storage/ (files in R2), mail/ and security/
   shared/           UI kit, hooks and helpers that know nothing about features
   config/           Environment variables
 ```
@@ -112,7 +113,7 @@ account recovery, and `(app)` needs a signed-in user. Each page inside `(app)` c
 opens `/login` or `/register` goes straight on, to their page or the second step.
 
 Each part of a circle has its own address, such as `/circles/<id>/tasks`; `/circles/<id>` is its
-overview. The sidebar lists six pages per circle and opens one circle at a time. Related parts are
+overview. The sidebar lists five pages per circle and opens one circle at a time. Related parts are
 tabs on one page, such as invitations beside members. `src/features/circles/lib/sections.ts` names them,
 groups them and says who may open them.
 Each person drags their circles into their own order, saved in `circle_members.position`.
@@ -152,6 +153,7 @@ because Node runs them without a bundler.
 ## First deploy
 
 1. `npx wrangler d1 create kasihbersama`, then add the `database_id` to `wrangler.jsonc`.
+   Then `npx wrangler r2 bucket create kasihbersama` for pictures. Leave it private.
 2. Put `APP_URL` and `MAIL_FROM` under `vars` in `wrangler.jsonc`, and run
    `npx wrangler secret put RESEND_API_KEY`.
    Then `openssl rand -base64 32 | npx wrangler secret put DATA_KEY`: it encrypts

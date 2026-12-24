@@ -152,7 +152,13 @@ const addUser = async (email: string, role: "super_admin" | null = null) => {
       emailVerifiedAt: new Date(),
     })
     .returning({ id: users.id })
-  return { id, email, displayName: "Siti", isSuperAdmin: role !== null }
+  return {
+    id,
+    email,
+    displayName: "Siti",
+    avatarId: null,
+    isSuperAdmin: role !== null,
+  }
 }
 const MAC = { device: "Mac", browser: "Chrome" }
 const add = async (user = siti, device = new Device()) => {

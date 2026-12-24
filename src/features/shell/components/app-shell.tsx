@@ -2,6 +2,8 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react"
 
+import { UserAvatar } from "@/shared/components/avatar/user-avatar"
+import { OfflineNotice } from "@/shared/components/feedback/offline-notice"
 import { Button } from "@/shared/components/ui/button"
 import { DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu"
 import { Separator } from "@/shared/components/ui/separator"
@@ -16,7 +18,7 @@ import { useResizable } from "@/shared/hooks/use-resizable"
 
 import { SIDEBAR_WIDTH, SIDEBAR_WIDTH_COOKIE } from "../lib/sidebar-width"
 import type { ShellCircle, ShellUser } from "../types/shell"
-import { AccountMenu, UserAvatar } from "./account-menu"
+import { AccountMenu } from "./account-menu"
 import { AppBreadcrumb } from "./app-breadcrumb"
 import { AppSidebar } from "./app-sidebar"
 
@@ -78,12 +80,13 @@ export function AppShell({
                 className="rounded-full"
                 aria-label={`Menu akaun ${user.displayName}`}
               >
-                <UserAvatar user={user} />
+                <UserAvatar name={user.displayName} avatarId={user.avatarId} />
               </Button>
               <AccountMenu user={user} placement="bottom end" />
             </DropdownMenuTrigger>
           </div>
         </header>
+        <OfflineNotice />
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 md:p-6">
           {children}
         </div>

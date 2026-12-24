@@ -14,6 +14,7 @@ export type CircleSummary = Circle & {
 export type CircleMember = {
   userId: string
   displayName: string
+  avatarId: string | null
   /** Left out for members who do not manage others. */
   email?: string
   role: CircleRole
@@ -60,6 +61,9 @@ export type CircleAction =
   | "event_added"
   | "event_updated"
   | "event_removed"
+  | "list_added"
+  | "list_renamed"
+  | "list_removed"
 
 export type CircleEvent = {
   id: string

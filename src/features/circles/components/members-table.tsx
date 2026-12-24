@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { CrownIcon, Trash2Icon, UserCogIcon } from "lucide-react"
 
 import type { SharedProfile } from "@/features/profile/types/profile"
+import { UserAvatar } from "@/shared/components/avatar/user-avatar"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { TextLink } from "@/shared/components/navigation/text-link"
 import { CellText } from "@/shared/components/data-table/cell-text"
@@ -74,17 +75,20 @@ export function MembersTable({
       id: "name",
       header: "Nama",
       cell: ({ row: { original: member } }) => (
-        <div>
-          <div className="flex gap-1">
-            <CellText>{member.displayName}</CellText>
-            {member.userId === userId ? "(anda)" : null}
-          </div>
-          {member.email ? (
-            <div className="text-muted-foreground">
-              <CellText>{member.email}</CellText>
+        <div className="flex items-start gap-3">
+          <UserAvatar name={member.displayName} avatarId={member.avatarId} />
+          <div className="min-w-0">
+            <div className="flex gap-1">
+              <CellText>{member.displayName}</CellText>
+              {member.userId === userId ? "(anda)" : null}
             </div>
-          ) : null}
-          <MemberProfile profile={profiles[member.userId]} />
+            {member.email ? (
+              <div className="text-muted-foreground">
+                <CellText>{member.email}</CellText>
+              </div>
+            ) : null}
+            <MemberProfile profile={profiles[member.userId]} />
+          </div>
         </div>
       ),
     }),

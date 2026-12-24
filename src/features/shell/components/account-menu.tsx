@@ -11,7 +11,6 @@ import {
 
 import { useLogout } from "@/features/auth/hooks/use-logout"
 import { useTheme } from "@/shared/components/providers/theme-provider"
-import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -20,20 +19,6 @@ import {
 } from "@/shared/components/ui/dropdown-menu"
 
 import type { ShellUser } from "../types/shell"
-
-export function UserAvatar({ user }: { user: ShellUser }) {
-  const words = user.displayName.split(/\s+/)
-  const initials = [words[0], ...words.slice(1).slice(-1)]
-    .map((word) => Array.from(word)[0])
-    .join("")
-    .toUpperCase()
-
-  return (
-    <Avatar>
-      <AvatarFallback>{initials}</AvatarFallback>
-    </Avatar>
-  )
-}
 
 /** The same menu in the header and the sidebar. Goes in a DropdownMenuTrigger. */
 export function AccountMenu({

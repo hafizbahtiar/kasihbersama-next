@@ -18,6 +18,7 @@ import { TextField } from "@/shared/components/form/text-field"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatDay, inMalaysia } from "@/shared/lib/format-date"
+import { formatSen } from "@/shared/lib/format-money"
 
 import {
   addServiceAction,
@@ -29,10 +30,6 @@ import type { VehicleService, VehicleServiceForm } from "../types/vehicle"
 
 const helper = createDataTableColumnHelper<VehicleService>()
 const NUMBER = new Intl.NumberFormat("ms-MY")
-const MONEY = new Intl.NumberFormat("ms-MY", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
 const km = (value: number) => `${NUMBER.format(value)} km`
 
 const KINDS = Object.entries(SERVICE_KIND_LABELS).map(([value, label]) => ({
@@ -96,7 +93,7 @@ export function ServicesTable({
       header: "Kos",
       cell: ({ getValue }) => {
         const sen = getValue()
-        return sen === null ? "-" : `RM ${MONEY.format(sen / 100)}`
+        return sen === null ? "-" : formatSen(sen)
       },
     }),
     helper.accessor("nextOn", {

@@ -41,7 +41,10 @@ export function PrivacyArticle() {
             <span className="text-foreground">Profil:</span> nombor telefon,
             tarikh lahir dan alamat, jika anda mengisinya. Hanya anda
             melihatnya, kecuali telefon dan tarikh lahir bagi circle yang anda
-            pilih. Alamat tidak pernah ditunjukkan kepada circle.
+            pilih. Alamat tidak pernah ditunjukkan kepada circle. Gambar profil
+            anda dilihat oleh semua ahli circle anda. Ia dikecilkan pada peranti
+            anda dahulu, tanpa lokasi yang mungkin tersimpan di dalamnya, dan
+            gambar lama dipadam apabila anda menukar atau membuangnya.
           </li>
           <li>
             <span className="text-foreground">Kenderaan:</span> nama, nombor
@@ -78,6 +81,14 @@ export function PrivacyArticle() {
             tidak dilihat ahli lain. Ia dipadam terus apabila dibuang, atau
             selepas anda menyelesaikan tugasan lain apabila ia sudah selesai
             lebih 30 hari.
+          </li>
+          <li>
+            <span className="text-foreground">Senarai:</span> nama senarai dan
+            isinya, jumlah, unit, harga, siapa yang menciptanya dan siapa yang
+            menanda setiap perkara. Semua ahli circle boleh melihatnya. Nama
+            senarai kekal dalam sejarah circle selepas dipadam, tetapi bukan
+            isinya. Senarai untuk anda sahaja tidak dilihat ahli lain, dan
+            dipadam terus.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
@@ -127,11 +138,11 @@ export function PrivacyArticle() {
           Pihak ketiga
         </h2>
         <p>
-          Kami menggunakan Cloudflare (hosting dan pangkalan data) dan Resend
-          (penghantaran e-mel). Apabila anda memilih kata laluan, kami menyemak
-          dengan Have I Been Pwned sama ada ia pernah bocor. Hanya lima aksara
-          pertama hashnya dihantar, tanpa e-mel atau nama anda. Kami tidak
-          menjual data peribadi.
+          Kami menggunakan Cloudflare (hosting, pangkalan data dan storan
+          gambar) dan Resend (penghantaran e-mel). Apabila anda memilih kata
+          laluan, kami menyemak dengan Have I Been Pwned sama ada ia pernah
+          bocor. Hanya lima aksara pertama hashnya dihantar, tanpa e-mel atau
+          nama anda. Kami tidak menjual data peribadi.
         </p>
       </section>
 

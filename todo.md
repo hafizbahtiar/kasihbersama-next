@@ -5,6 +5,8 @@ Rujukan penuh: [vulnerable.md](./vulnerable.md)
 Status: `[ ]` belum · `[x]` siap · `[-]` disemak, tidak perlu dibetulkan
 Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm test`
 
+Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **212/212**. Residu kecil dicatat di bawah item berkaitan; ciri baharu (lists, avatar, personal tasks, repeat) turut disemak — tiada CRITICAL/HIGH.
+
 ---
 
 ## P1 — Integriti Calendar
@@ -17,6 +19,7 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
   - **25 Dis 2026:** Dibetulkan. Acara yang disebut berkali-kali diubah sekali sahaja. Had 500 perubahan sehari.
 - [-] **L13** — Hasilkan continuation item untuk overnight event (day esok, 00:00 → endsAt) supaya list/day dialog/month/overview konsisten; betulkan label/day dalam week grid. Fail: `calendar/lib/calendar.ts:139,148-160,50-53`, `week-grid.tsx:117-131`, `item-chip.tsx:52-75`, `item-details.tsx:25-34`
   - **25 Dis 2026:** Tidak perlu. Disengajakan: acara malam yang tamat selepas tengah malam milik hari ia bermula. Jadual minggu menyambungnya.
+  - **Verifikasi:** Reka bentuk diterima. Residu UI kecil: blok sambungan week grid masih papar label masa asal (`20:00 – 01:00` dalam kotak 00:00–01:00) dan `ItemDetails` tunjuk tarikh hari mula (Ahad) bila diklik dari kolum Isnin; day dialog Isnin tak senaraikannya.
 - [ ] **L14** — Simpan explicit `group_id` untuk salinan multi-circle; group ikut itu (bukan `createdBy` yang boleh NULL). Fail: `calendar/lib/calendar.ts:212-229`, `schema/calendar.ts:75`
   - **25 Dis 2026:** Ditangguhkan. Penting hanya apabila akaun boleh dipadam. Ciri itu belum ada; selesaikan bersama ciri itu.
 - [x] **L15** — Betulkan `readEventFields` supaya field hilang jadi `null`, bukan string `"null"`. Fail: `calendar/components/event-fields.tsx:92-103`
@@ -30,6 +33,7 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
   - **25 Dis 2026:** Dibetulkan. Super admin tanpa aplikasi pengesah sentiasa berhutang langkah kedua.
 - [x] **M5** — Guard statement 2–4 dalam `changePassword` batch pada update credential berjaya. Fail: `auth/repositories/d1-auth-repository.ts:240-268`
   - **25 Dis 2026:** Dibetulkan. Setiap langkah selepas kata laluan hanya berlaku jika kata laluan itu benar-benar bertukar.
+  - **Verifikasi:** Residu kecil: `changePassword` pulangkan `true` jika credential berubah walaupun update `session_tokens` 0 row (boleh ter-log keluar, bukan keselamatan).
 - [x] **M6** — Condition `deleteLinks` dalam `changeEmail` pada update email berjaya. Fail: `d1-auth-repository.ts:216-238`
   - **25 Dis 2026:** Dibetulkan. Pautan dipadam hanya jika e-mel benar-benar bertukar.
 - [x] **M7** — Betulkan mesej/return `changeEmail` bila target email sudah ada akaun (jangan janji link dihantar). Fail: `auth/services/auth-service.ts:265-285`, `auth/components/email-settings.tsx:38-40`
@@ -53,16 +57,19 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
 
 - [-] **M10** — Pindahkan trigger `users_suspended` ke migration berasingan (tidak ditulis semula oleh drizzle-kit); assert kewujudannya. Fail: `migrations/0000_init.sql:474-478`
   - **25 Dis 2026:** Tidak perlu. Satu migrasi `0000_init` ialah keputusan projek. Ujian sudah gagal jika trigger hilang.
+  - **Verifikasi:** Trigger masih di hujung `0000_init.sql` (baris 552); `scripts/db.test.mjs` assert kewujudannya selepas `db:up`.
 - [x] **M11** — Betulkan `hasConflict` guna `IS NOT`/`coalesce` (NULL-safe) + banding free-text model/brand. Fail: `vehicles/repositories/d1-vehicle-repository.ts:121-141`
   - **25 Dis 2026:** Dibetulkan. Model dibandingkan mengikut nama, dipilih atau ditaip. Medan kosong kekal "tidak pasti", bukan percanggahan.
 - [x] **M12** — Tambah filter `isActive = true` dalam `catalog.findByName`. Fail: `system/repositories/d1-catalog-repository.ts:151-180`
   - **25 Dis 2026:** Dibetulkan. Entri tidak aktif tidak dipautkan kepada kenderaan baharu; kenderaan lama mengekalkan pautannya.
 - [x] **M13** — Guna `.returning()`/affected rows dalam postcode & catalog `update`/`rename`/`setActive`; map unique conflict ke domain error. Fail: `d1-postcode-repository.ts:47-72`, `d1-catalog-repository.ts:94-117`
   - **25 Dis 2026:** Dibetulkan. Poskod yang tiada kini memberi ralat. Katalog sudah menyemaknya sebelum ini.
+  - **Verifikasi:** Residu kecil: `catalog.rename`/`setActive` masih pre-check + update tanpa `.returning()`; race dua admin boleh lempar unique error mentah.
 - [x] **M14** — Preflight semak `DATA_KEY`/`RESEND_API_KEY`; tambah `DATA_KEY` dalam `.env.example`; strip trailing dot untuk `LOCAL_HOST`. Fail: `scripts/check-deploy.mjs:6-13`, `config/env.ts:13-33`, `.env.example`
   - **25 Dis 2026:** Dibetulkan. `secrets.required` dalam `wrangler.jsonc` menghentikan deploy. `DATA_KEY` ada dalam `.env.example`.
 - [x] **L17** — Tambah CHECK `email = lower(email)` untuk `circle_invitations` dan CHECK enum untuk `circle_events`. Fail: `schema/circle.ts:89-164`
   - **25 Dis 2026:** Dibetulkan. Kedua-dua CHECK ditambah.
+  - **Verifikasi:** `circle_invitations.email` lowercase + `circle_events.action` CHECK ada; `from_role`/`to_role` masih tiada CHECK SQL.
 - [x] **L18** — Tambah index `profile_shares_user_idx`, `tasks_created_by_idx`, `tasks_completed_by_idx` (migration baru). Fail: `schema/personal.ts:89-104`, `schema/task.ts:29-37`
   - **25 Dis 2026:** Dibetulkan. Tiga index ditambah.
 - [x] **L21** — Bungkus `JSON.parse` dalam `seed-superadmin` dengan try/catch; `chmodSync(CREDENTIALS.md, 0o600)` selepas tulis. Fail: `scripts/seed-superadmin.mjs:52,78-96`
@@ -84,21 +91,24 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
   - **25 Dis 2026:** Tidak perlu. Sama seperti L8.
 - [x] **L10** — Betulkan `networkOf` untuk IPv6 (hanya `::ffff:`/`::` sebenar); elak fallback `"unknown"` kongsi bucket. Fail: `auth/lib/network.ts:5-23`, `auth/services/client-ip.ts:6-7`
   - **25 Dis 2026:** Dibetulkan. IPv4 dalam IPv6 dikenali dengan betul. `"unknown"` kekal: Cloudflare sentiasa menghantar alamat.
+  - **Verifikasi:** `client-ip.ts` masih fallback `"unknown"` (didokumen); `networkOf` ada test.
 - [-] **L11** — Buang `/ hadkan` global cleanup `DELETE` dari `RateLimiter.allow()` hot path. Fail: `infrastructure/database/rate-limiter.ts:14-28`
   - **25 Dis 2026:** Tidak perlu. `resets_at` ada index, jadi pembersihan hanya menyentuh row yang tamat, sekali sahaja setiap satu.
 - [x] **L12** — Samakan kos dummy `verifyNothing` dengan hash legacy scrypt (atau migrate hash legacy). Fail: `auth/lib/password.ts:30-62`
   - **25 Dis 2026:** Dibetulkan. Hash lama kini mengambil masa sekurang-kurangnya sama.
 - [x] **L19** — Unique index nama authenticator; batch `renewBackupCodes` spend+replace; batch connect+pass. Fail: `auth/services/second-step-service.ts:77-81,119-152,182-195`
   - **25 Dis 2026:** Dibetulkan. Nama peranti unik dalam pangkalan data. Selebihnya hanya menghabiskan satu kod jika gagal di tengah jalan.
+  - **Verifikasi:** Residu kecil: `renewBackupCodes` masih `spendCode()` kemudian `replaceBackupCodes()` (dua concurrent renew → set pertama invalid); `addAnother` boleh habiskan kod jika insert conflict.
 - [x] **L25** — Tambah `ownerId`/`circleId` pada predikat repo kenderaan; pilih kolum selamat dalam `listShared`. Fail: `vehicles/repositories/d1-vehicle-repository.ts:82-99,143-208`, `vehicles/services/vehicle-service.ts:251-257`
   - **25 Dis 2026:** Dibetulkan. Nombor casis dan enjin tidak lagi dibaca untuk circle. Pemilik tetap disemak dalam service.
+  - **Verifikasi:** `listShared` pilih null chassis/engine di SQL; repo masih guna `id` sahaja, owner/circle check kekal di service.
 
 ## P2 — Produk & Kualiti
 
 - [x] **L20** — Selaraskan website copy dengan kod: password prompt, skop lockout, butiran event dalam history, e-mel penjemput, nama pemilik dalam ralat plat. Fail: `website/components/security-section.tsx:22-30`, `privacy-article.tsx:49-52,55-59,80-86`, `vehicle-service.ts:142-151`, `event-service.ts:168-177`, `circle-service.ts:172`
   - **25 Dis 2026:** Dibetulkan. Teks laman web dan dasar privasi dibetulkan.
 - [x] **L22** — Tambah `src/app/global-error.tsx` dan `src/app/(app)/error.tsx`.
-  - **25 Dis 2026:** Dibetulkan. `global-error.tsx` dan `(app)/error.tsx` ditambah.
+  - **25 Dis 2026:** Dibetulkan. `global-error.tsx` dan `(app)/error.tsx` ditambah. (`retry` sah dalam Next 16.5.)
 
 ## P3 — Info / Hardening Lanjutan
 
@@ -117,10 +127,20 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
 
 ---
 
+## Verifikasi ciri baharu (25 Dis 2026)
+
+- [x] **Lists** (`src/features/lists`) — tenant/role via `holds(actor)` SQL, `id` item UUID + `on conflict do nothing` (retry idempotent), personal owner-scoped; nota kecil: `rename` untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
+- [x] **Avatar/R2** (`src/app/avatars/[avatarId]/route.ts`, `src/infrastructure/storage`, `avatar-service.ts`) — bucket private, route semak sesi + `canSee`, JPEG magic + 800 KB + rate limit 20/hari, id baharu setiap tukar, fail lama dipadam, `avatar_id` unique.
+- [x] **Personal tasks** — owner-scoped, optimistic concurrency, `completeOnce` batch, cleanup selepas 30 hari.
+- [x] **Repeat tasks/events** — diuji termasuk 29 Feb dan sempadan tahun (212 test lulus).
+
+---
+
 ## Definisi siap
 
 - [x] Semua item P1 siap + test cover untuk setiap fix (terutama calendar multi-circle & auth batch).
 - [x] `npm run typecheck` lulus.
 - [x] `npm run lint` lulus.
-- [x] `npm test` lulus (semua test).
+- [x] `npm test` lulus (semua test, 212/212).
 - [x] `vulnerable.md` dikemas kini — tanda item yang siap/berubah.
+- [x] Verifikasi bebas (25 Dis 2026) selesai — 31 `[x]` disahkan, 12 `[-]` diterima, 2 ditangguh; residu kecil dicatat.

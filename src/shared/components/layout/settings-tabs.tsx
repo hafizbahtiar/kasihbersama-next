@@ -38,7 +38,7 @@ export function SettingsTabs({
     >
       <TabsList aria-label={label}>
         {tabs.map(({ id, title }) => (
-          <TabsTrigger key={id} id={id} className="px-3">
+          <TabsTrigger key={id} id={id} className="px-2 sm:px-3">
             {title}
           </TabsTrigger>
         ))}

@@ -90,6 +90,7 @@ export class D1CircleRepository implements CircleRepository {
       .select({
         userId: users.id,
         displayName: users.displayName,
+        avatarId: users.avatarId,
         email: users.email,
         role: circleMembers.role,
         joinedAt: circleMembers.joinedAt,
@@ -120,7 +121,8 @@ export class D1CircleRepository implements CircleRepository {
 
   async listEvents(circleId: string) {
     const isWork = sql`(${circleEvents.action} glob 'task_*'
-      or ${circleEvents.action} glob 'event_*')`
+      or ${circleEvents.action} glob 'event_*'
+      or ${circleEvents.action} glob 'list_*')`
     const latest = (kind: SQL) =>
       this.db
         .select({
