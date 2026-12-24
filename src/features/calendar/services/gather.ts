@@ -2,7 +2,6 @@ import "server-only"
 
 import type { AuthUser } from "@/features/auth/types/auth"
 import type { Circle } from "@/features/circles/types/circle"
-import { getShiftService } from "@/features/shifts/services"
 import { getTaskService } from "@/features/tasks/services"
 import { getVehicleService } from "@/features/vehicles/services"
 
@@ -22,12 +21,11 @@ export const gatherSources = (
 ): Promise<CalendarSource[]> =>
   Promise.all(
     circles.map(async (circle) => {
-      const [events, vehicles, tasks, shifts] = await Promise.all([
+      const [events, vehicles, tasks] = await Promise.all([
         getEventService().list(user, circle.id, days[0], days[days.length - 1]),
         getVehicleService().listShared(user, circle.id),
         getTaskService().list(user, circle.id),
-        getShiftService().list(user, circle.id),
       ])
-      return { circle, events, vehicles, tasks, shifts }
+      return { circle, events, vehicles, tasks }
     })
   )

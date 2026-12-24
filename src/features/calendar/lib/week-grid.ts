@@ -1,5 +1,5 @@
 import type { CalendarItem } from "../types/calendar.ts"
-import { addDays } from "./event-time.ts"
+import { addDays } from "../../../shared/lib/days.ts"
 
 const DAY = 24 * 60
 /** Shorter ones could not be read or pressed. */

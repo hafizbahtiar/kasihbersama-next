@@ -15,7 +15,7 @@ import {
   saveSessionToken,
 } from "../services/session"
 import type { AuthUser, Proof } from "../types/auth"
-import { PROOF_NEEDED } from "../types/passkey"
+import { PROOF_NEEDED, type ThisDevice } from "../types/passkey"
 
 async function confirmProof(user: AuthUser, { password, code }: Proof) {
   await getAuthService().confirmPassword(user.email, password, await clientIp())
@@ -42,12 +42,12 @@ export async function startAddingPasskeyAction(proof?: Proof) {
 }
 
 export async function finishAddingPasskeyAction(
-  name: string,
+  from: ThisDevice,
   response: unknown
 ) {
   const user = await requireUser("/security")
   return toActionResult(() =>
-    getPasskeyService().finishAdding(user, name, response)
+    getPasskeyService().finishAdding(user, from, response)
   )
 }
 

@@ -482,6 +482,29 @@ test("device names are plain, short and not repeated", async () => {
   assert.equal((await second.status(user)).backupCodesLeft, 10)
 })
 
+test("a device gets another name, but not one of its neighbours'", async () => {
+  const { user, setup } = await turnOn()
+  await addDevice(user, "Tablet", setup.backupCodes[0])
+  const phone = await idOf(user, "Telefon")
+  const taken = code("auth.second_step.name")
+  await assert.rejects(second.rename(user, phone, " TABLET "), taken)
+  await assert.rejects(second.rename(user, phone, "x".repeat(41)), taken)
+  // Its own name in another spelling is fine.
+  await second.rename(user, phone, "telefon")
+  await second.rename(user, phone, "iPhone 15")
+  assert.deepEqual(await names(user), ["iPhone 15", "Tablet"])
+
+  await addUser("lain@example.com", null)
+  const stranger = (await auth.currentUser(await login("lain@example.com")))!
+  for (const wrong of [phone, null, "tiada"]) {
+    await assert.rejects(
+      second.rename(stranger, wrong, "Dicuri"),
+      code("auth.second_step.gone")
+    )
+  }
+  assert.deepEqual(await names(user), ["iPhone 15", "Tablet"])
+})
+
 test("removing the last device takes a code, and turns it off", async () => {
   const { user, setup, token } = await turnOn()
   const id = await idOf(user, "Telefon")

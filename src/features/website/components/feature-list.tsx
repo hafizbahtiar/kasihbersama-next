@@ -10,12 +10,7 @@ const FEATURES: {
   {
     title: "Tugasan",
     description:
-      "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya.",
-  },
-  {
-    title: "Giliran",
-    description:
-      "Kerja yang berulang setiap minggu, seperti hantar anak ke sekolah: siapa buat, hari apa dan pukul berapa.",
+      "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya. Boleh berulang setiap minggu, bulan atau tahun, seperti hantar anak ke sekolah atau bayar bil.",
   },
   {
     title: "Kenderaan",

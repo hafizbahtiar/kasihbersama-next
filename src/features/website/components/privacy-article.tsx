@@ -72,15 +72,9 @@ export function PrivacyArticle() {
           </li>
           <li>
             <span className="text-foreground">Tugasan:</span> tajuk, tarikh,
-            untuk siapa, dan siapa yang menambah, membuat dan menyelesaikannya.
-            Semua ahli circle boleh melihatnya. Tajuk tugasan yang dibuang kekal
-            dalam sejarah circle.
-          </li>
-          <li>
-            <span className="text-foreground">Giliran:</span> nama, hari dan
-            masa, untuk siapa, dan siapa yang menambah dan membuatnya. Semua
-            ahli circle boleh melihatnya. Giliran yang dibuang kekal dalam
-            sejarah circle.
+            masa, ulangan, untuk siapa, dan siapa yang menambah, membuat dan
+            menyelesaikannya. Semua ahli circle boleh melihatnya. Tajuk tugasan
+            yang dibuang kekal dalam sejarah circle.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,

@@ -1,7 +1,13 @@
+import {
+  addDays,
+  formatTime,
+  moveDay,
+  weekdayOf,
+} from "../../../shared/lib/days.ts"
 import { isDay } from "../../../shared/lib/format-date.ts"
 import { circlePath } from "../../circles/lib/sections.ts"
 import type { Circle } from "../../circles/types/circle.ts"
-import { formatHours } from "../../shifts/lib/week.ts"
+import { describeRepeat, isDueOn } from "../../tasks/lib/repeat.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 import type {
   CalendarItem,
@@ -12,7 +18,7 @@ import type {
   EventRef,
   FamilyEvent,
 } from "../types/calendar.ts"
-import { addDays, formatEventTime, isSpread, moveDay } from "./event-time.ts"
+import { formatEventTime, isSpread } from "./event-time.ts"
 
 export const CALENDAR_PATH = "/calendar"
 
@@ -78,9 +84,6 @@ export function monthDay(year: number, month: number, today: string) {
   const start = `${year}-${String(month).padStart(2, "0")}`
   return today.startsWith(start) ? today : `${start}-01`
 }
-
-/** 1 is Monday, 7 is Sunday. */
-export const weekdayOf = (day: string) => new Date(day).getUTCDay() || 7
 
 const format = (options: Intl.DateTimeFormatOptions) => {
   const formatter = new Intl.DateTimeFormat("ms-MY", {
@@ -178,7 +181,7 @@ export const upcomingDays = (today: string) =>
   Array.from({ length: UPCOMING_DAYS + 1 }, (_, at) => addDays(today, at))
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-const ORDER: CalendarKind[] = ["holiday", "event", "vehicle", "task", "shift"]
+const ORDER: CalendarKind[] = ["holiday", "event", "vehicle", "task"]
 // Without a time it is the whole day, which comes before any time.
 const sortKey = ({ day, kind, startsAt }: CalendarItem) =>
   `${day} ${startsAt ?? ""} ${ORDER.indexOf(kind)}`
@@ -264,53 +267,35 @@ export const ownerLabel = ({ kind, refs, circle }: CalendarItem) =>
       : (circle?.name ?? (refs ? "Saya sahaja" : "Milik saya"))
 
 function sourceItems(
-  { circle, vehicles, tasks, shifts }: CalendarSource,
+  { circle, vehicles, tasks }: CalendarSource,
   days: string[],
   today: string
 ): CalendarItem[] {
   return [
     ...vehicles.flatMap((vehicle) => vehicleItems(vehicle, circle)),
-    ...tasks.flatMap((task) =>
-      task.dueOn && task.status !== "done"
-        ? [
-            {
-              id: task.id,
-              kind: "task" as const,
-              day: task.dueOn,
-              title: task.title,
-              note: join(
-                task.status === "late" && "Lewat",
-                `untuk ${task.personName ?? "seluruh keluarga"}`,
-                task.assigneeName
-                  ? `dibuat oleh ${task.assigneeName}`
-                  : "belum ada orang"
-              ),
-              circle,
-              href: circlePath(circle.id, "tasks"),
-            },
-          ]
-        : []
-    ),
-    // The rota is today's: it does not tell who did it in the past.
-    ...days
-      .filter((day) => day >= today)
-      .flatMap((day) =>
-        shifts
-          .filter((shift) => shift.weekday === weekdayOf(day))
-          .map((shift) => ({
-            id: `${shift.id} ${day}`,
-            kind: "shift" as const,
+    ...tasks
+      .filter((task) => task.status !== "done")
+      .flatMap((task) =>
+        days
+          .filter((day) => isDueOn(task, day, today))
+          .map((day) => ({
+            id: `${task.id} ${day}`,
+            kind: "task" as const,
             day,
-            startsAt: shift.startsAt,
-            endsAt: shift.endsAt,
-            title: shift.title,
+            startsAt: task.dueAt ?? undefined,
+            title: task.title,
             note: join(
-              formatHours(shift),
-              shift.personName && `untuk ${shift.personName}`,
-              shift.assigneeName ?? "belum ada orang"
+              // The later dates of one that repeats are not.
+              task.status === "late" && day === task.dueOn && "Lewat",
+              task.dueAt && formatTime(task.dueAt),
+              describeRepeat(task),
+              `untuk ${task.personName ?? "seluruh keluarga"}`,
+              task.assigneeName
+                ? `dibuat oleh ${task.assigneeName}`
+                : "belum ada orang"
             ),
             circle,
-            href: circlePath(circle.id, "shifts"),
+            href: circlePath(circle.id, "tasks"),
           }))
       ),
   ]

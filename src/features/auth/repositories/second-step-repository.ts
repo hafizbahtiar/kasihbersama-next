@@ -24,6 +24,12 @@ export interface SecondStepRepository {
   ): Promise<boolean>
   /** False when the person has no app, or as many as allowed. */
   createAnotherAuthenticator(authenticator: NewAuthenticator): Promise<boolean>
+  /** False when it is gone, or another of theirs has that name. */
+  renameAuthenticator(
+    userId: string,
+    id: string,
+    name: string
+  ): Promise<boolean>
   /**
    * The last one takes the backup codes with it, which turns the second step
    * off. False when it is gone already, or is a super admin's last one.

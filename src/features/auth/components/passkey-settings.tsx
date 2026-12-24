@@ -12,7 +12,6 @@ import {
 import { TableActions } from "@/shared/components/data-table/table-actions"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
-import { TextField } from "@/shared/components/form/text-field"
 import { unwrap } from "@/shared/lib/action-result"
 import { AppError, messageForError } from "@/shared/lib/app-error"
 import { formatDate } from "@/shared/lib/format-date"
@@ -21,10 +20,10 @@ import {
   removePasskeyAction,
   renamePasskeyAction,
 } from "../actions/passkey-actions"
-import { MAX_AUTHENTICATOR_NAME } from "../types/second-step"
 import { addPasskey } from "../lib/browser-passkey"
 import { MAX_PASSKEYS, PROOF_NEEDED, type Passkey } from "../types/passkey"
 import { ProofFields, readProof } from "./proof-fields"
+import { RenameDialog } from "./rename-dialog"
 
 const helper = createDataTableColumnHelper<Passkey>()
 
@@ -138,27 +137,14 @@ export function PasskeySettings({
       </DialogPresence>
       <DialogPresence>
         {dialog?.kind === "rename" ? (
-          <FormDialog
-            title="Tukar nama passkey"
-            description="Nama ini membantu anda membezakan peranti anda."
-            submitLabel="Simpan"
-            errorTitle="Nama tidak ditukar"
+          <RenameDialog
+            name={dialog.passkey.name}
             onClose={close}
-            onSubmit={async (form) => {
-              await unwrap(
-                renamePasskeyAction(dialog.passkey.id, String(form.get("name")))
-              )
+            onSave={async (name) => {
+              await unwrap(renamePasskeyAction(dialog.passkey.id, name))
               done("Nama ditukar.")
             }}
-          >
-            <TextField
-              label="Nama"
-              name="name"
-              defaultValue={dialog.passkey.name}
-              maxLength={MAX_AUTHENTICATOR_NAME}
-              required
-            />
-          </FormDialog>
+          />
         ) : null}
       </DialogPresence>
       <DialogPresence>

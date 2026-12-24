@@ -1,11 +1,11 @@
 "use client"
 
-import { WEEKDAYS } from "@/features/shifts/lib/week"
+import { weekdayOf, WEEKDAYS } from "@/shared/lib/days"
 import type { CircleColor } from "@/features/circles/types/circle"
 import { Button } from "@/shared/components/ui/button"
 import { cn } from "@/shared/lib/utils"
 
-import { formatLongDay, weekdayOf } from "../lib/calendar"
+import { formatLongDay } from "../lib/calendar"
 import type { CalendarItem } from "../types/calendar"
 import { colorOf, ItemChip } from "./item-chip"
 

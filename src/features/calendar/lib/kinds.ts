@@ -3,7 +3,6 @@ import {
   CarIcon,
   FlagIcon,
   ListChecksIcon,
-  RepeatIcon,
   type LucideIcon,
 } from "lucide-react"
 
@@ -16,7 +15,6 @@ export const KINDS: Record<CalendarKind, { label: string; icon: LucideIcon }> =
     event: { label: "Acara", icon: CalendarDaysIcon },
     vehicle: { label: "Kenderaan", icon: CarIcon },
     task: { label: "Tugasan", icon: ListChecksIcon },
-    shift: { label: "Giliran", icon: RepeatIcon },
   }
 
 /** Its label where it has one, otherwise where it comes from. */

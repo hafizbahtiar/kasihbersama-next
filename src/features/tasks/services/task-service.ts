@@ -1,5 +1,6 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
-import { isDay } from "../../../shared/lib/format-date.ts"
+import { formatTime } from "../../../shared/lib/days.ts"
+import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
@@ -13,9 +14,10 @@ import {
   requireHelper,
 } from "../../circles/services/access.ts"
 import type { PersonRepository } from "../../persons/repositories/person-repository.ts"
+import { describeRepeat, firstOn, nextDueOn } from "../lib/repeat.ts"
 import { statusOf } from "../lib/status.ts"
 import type { TaskRepository } from "../repositories/task-repository.ts"
-import type { ListedTask, Task } from "../types/task.ts"
+import type { ListedTask, Repeat, SeenTask, Task } from "../types/task.ts"
 
 const DAY = 24 * 60 * 60_000
 /** Finished tasks stay on the list this long. */
@@ -66,6 +68,7 @@ export class TaskService {
     }
     const subject = [
       input.title,
+      describeRepeat(input),
       `untuk ${person?.fullName ?? EVERYONE}`,
       assignee && `dibuat oleh ${assignee.displayName}`,
     ]
@@ -75,24 +78,26 @@ export class TaskService {
   }
 
   /**
-   * `seenAssigneeId` is who had the task when the form was opened, so saving
-   * does not quietly take it from someone who took it meanwhile.
+   * `seen` is the task as the form showed it, so saving does not quietly take
+   * it from someone who took it meanwhile, or bring back a date already done.
    */
   async edit(
     user: AuthUser,
     circleId: unknown,
     taskId: unknown,
     rawInput: unknown,
-    seenAssigneeId: unknown
+    rawSeen: unknown
   ) {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
-    if (task.assigneeId !== seenAssigneeId) {
+    const seen = (rawSeen ?? {}) as Partial<SeenTask>
+    if (task.assigneeId !== seen.assigneeId || task.dueOn !== seen.dueOn) {
       throw changed()
     }
     const { input, person, assignee } = await this.parse(
       actor.circleId,
-      rawInput
+      rawInput,
+      task
     )
     const details = [
       input.title !== task.title && `kepada ${input.title}`,
@@ -100,6 +105,10 @@ export class TaskService {
         `untuk ${person?.fullName ?? EVERYONE}`,
       input.dueOn !== task.dueOn &&
         (input.dueOn ? `tarikh ${input.dueOn}` : "tanpa tarikh"),
+      input.dueAt !== task.dueAt &&
+        (input.dueAt ? `pukul ${formatTime(input.dueAt)}` : "tanpa masa"),
+      describeRepeat(input) !== describeRepeat(task) &&
+        (describeRepeat(input) ?? "tidak berulang"),
       input.assigneeId !== task.assigneeId &&
         (assignee ? `dibuat oleh ${assignee.displayName}` : "belum ada orang"),
     ].filter(Boolean)
@@ -134,10 +143,34 @@ export class TaskService {
     )
   }
 
-  /** Anyone who does tasks may, not only whoever has it: families help out. */
-  async complete(user: AuthUser, circleId: unknown, taskId: unknown) {
+  /**
+   * Anyone who does tasks may, not only whoever has it: families help out.
+   * `seenDueOn` keeps a second press from finishing the next date as well.
+   * Answers with that next date, or null when it does not repeat.
+   */
+  async complete(
+    user: AuthUser,
+    circleId: unknown,
+    taskId: unknown,
+    seenDueOn: unknown
+  ) {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
+    if (task.dueOn !== seenDueOn) {
+      throw changed()
+    }
+    const next = nextDueOn(task, inMalaysia(new Date()).day)
+    if (next) {
+      mustApply(
+        await this.deps.repository.completeOnce(
+          actor,
+          task,
+          next,
+          `${task.title}, ${task.dueOn}`
+        )
+      )
+      return next
+    }
     mustApply(
       await this.deps.repository.update(
         actor,
@@ -147,6 +180,7 @@ export class TaskService {
         task.title
       )
     )
+    return null
   }
 
   async reopen(user: AuthUser, circleId: unknown, taskId: unknown) {
@@ -199,10 +233,10 @@ export class TaskService {
     return task
   }
 
-  private async parse(circleId: string, raw: unknown) {
+  private async parse(circleId: string, raw: unknown, before?: Task) {
     const fields = (raw ?? {}) as Record<string, unknown>
     const title = parseTitle(fields.title)
-    const dueOn = parseDay(fields.dueOn)
+    const when = parseWhen(fields, before)
     const [persons, members] = await Promise.all([
       this.deps.persons.list(circleId),
       this.deps.circles.listMembers(circleId),
@@ -212,7 +246,7 @@ export class TaskService {
     const assignee = pickHelper(members, fields.assigneeId)
     const input = {
       title,
-      dueOn,
+      ...when,
       personId: person?.id ?? null,
       assigneeId: assignee?.userId ?? null,
     }
@@ -232,6 +266,67 @@ function parseTitle(value: unknown) {
     )
   }
   return title
+}
+
+/** The date, time and repeat, which only make sense together. */
+function parseWhen(fields: Record<string, unknown>, before?: Task) {
+  const repeat = parseRepeat(fields.repeat)
+  const weekdays = repeat === "weekly" ? parseWeekdays(fields.weekdays) : null
+  const dueAt = parseTime(fields.dueAt)
+  let dueOn = parseDay(fields.dueOn)
+  if (repeat === "weekly") {
+    const from = dueOn ?? inMalaysia(new Date()).day
+    dueOn = firstOn({ repeat, weekdays, repeatFrom: from }, from)
+  }
+  if (!dueOn && (repeat || dueAt)) {
+    throw new AppError(
+      "task.date.required",
+      repeat ? "Pilih tarikh pertama." : "Pilih tarikh untuk masa itu."
+    )
+  }
+  const isSameRule = repeat === before?.repeat && dueOn === before?.dueOn
+  return {
+    dueOn,
+    dueAt,
+    repeat,
+    weekdays,
+    // Kept, or a bill of the 31st would become one of 28 February.
+    repeatFrom: repeat && (isSameRule ? before.repeatFrom : dueOn),
+  }
+}
+
+function parseRepeat(value: unknown): Repeat | null {
+  if (
+    value === null ||
+    value === "weekly" ||
+    value === "monthly" ||
+    value === "yearly"
+  ) {
+    return value
+  }
+  throw new AppError("task.repeat.invalid", "Pilih ulangan yang betul.")
+}
+
+function parseWeekdays(value: unknown) {
+  const weekdays = [...new Set(asId(value))].sort().join("")
+  if (!/^[1-7]+$/.test(weekdays)) {
+    throw new AppError(
+      "task.weekdays.invalid",
+      "Pilih sekurang-kurangnya satu hari."
+    )
+  }
+  return weekdays
+}
+
+function parseTime(value: unknown) {
+  if (value === null) {
+    return null
+  }
+  const time = asId(value)
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    throw new AppError("task.time.invalid", "Isi masa yang betul.")
+  }
+  return time
 }
 
 function parseDay(value: unknown) {

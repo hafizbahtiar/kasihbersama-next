@@ -172,7 +172,7 @@ export function CalendarTable({
       emptyDescription={
         summary
           ? `Acara dalam ${UPCOMING_DAYS} hari akan datang muncul di sini.`
-          : "Acara, tugasan bertarikh, giliran dan tarikh kenderaan yang dikongsi muncul di sini."
+          : "Acara, tugasan bertarikh dan tarikh kenderaan yang dikongsi muncul di sini."
       }
     />
   )

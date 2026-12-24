@@ -15,8 +15,12 @@ import {
   recordChange,
 } from "../../circles/repositories/record-change.ts"
 import type { CircleAction } from "../../circles/types/circle.ts"
-import type { Task, TaskInput } from "../types/task.ts"
-import type { TaskChange, TaskRepository } from "./task-repository.ts"
+import type { Task } from "../types/task.ts"
+import type {
+  TaskChange,
+  TaskFields,
+  TaskRepository,
+} from "./task-repository.ts"
 
 export class D1TaskRepository implements TaskRepository {
   private readonly db: Database
@@ -35,6 +39,10 @@ export class D1TaskRepository implements TaskRepository {
         personId: tasks.personId,
         personName: persons.fullName,
         dueOn: tasks.dueOn,
+        dueAt: tasks.dueAt,
+        repeat: tasks.repeat,
+        weekdays: tasks.weekdays,
+        repeatFrom: tasks.repeatFrom,
         assigneeId: tasks.assigneeId,
         assigneeName: assignees.displayName,
         createdBy: tasks.createdBy,
@@ -58,13 +66,15 @@ export class D1TaskRepository implements TaskRepository {
         desc(tasks.completedAt),
         sql`${tasks.dueOn} is null`,
         asc(tasks.dueOn),
+        asc(tasks.dueAt),
         asc(tasks.createdAt)
       )
   }
 
-  async add(actor: MemberRef, input: TaskInput, subject: string) {
+  async add(actor: MemberRef, input: TaskFields, subject: string) {
     const { circleId, userId: actorId } = actor
-    const { title, personId, dueOn, assigneeId } = input
+    const { title, personId, dueOn, dueAt, assigneeId } = input
+    const { repeat, weekdays, repeatFrom } = input
     return recordChange(
       this.db,
       { circleId, actorId, action: "task_added", subject },
@@ -73,7 +83,8 @@ export class D1TaskRepository implements TaskRepository {
       (recorded) => [
         this.db.insert(tasks).select(sql`
           select ${crypto.randomUUID()}, ${circleId}, ${personId}, ${title},
-            ${dueOn}, ${assigneeId}, ${actorId}, ${Date.now()}, null, null
+            ${dueOn}, ${dueAt}, ${repeat}, ${weekdays}, ${repeatFrom},
+            ${assigneeId}, ${actorId}, ${Date.now()}, null, null
           where ${recorded}`),
       ]
     )
@@ -105,6 +116,31 @@ export class D1TaskRepository implements TaskRepository {
     )
   }
 
+  async completeOnce(
+    actor: MemberRef,
+    task: Task,
+    nextDueOn: string,
+    subject: string
+  ) {
+    const { circleId, userId: actorId } = actor
+    return recordChange(
+      this.db,
+      { circleId, actorId, action: "task_completed", subject },
+      sql`${holds(actor)} and ${this.isUnchanged(circleId, task)}`,
+      (recorded) => [
+        this.db.insert(tasks).select(sql`
+          select ${crypto.randomUUID()}, circle_id, person_id, title, due_on,
+            due_at, null, null, null, assignee_id, created_by, created_at,
+            ${Date.now()}, ${actorId}
+          from tasks where ${this.isRow(circleId, task.id, recorded)}`),
+        this.db
+          .update(tasks)
+          .set({ dueOn: nextDueOn })
+          .where(this.isRow(circleId, task.id, recorded)),
+      ]
+    )
+  }
+
   async remove(actor: MemberRef, task: Task) {
     const { circleId, userId: actorId } = actor
     return recordChange(
@@ -121,10 +157,13 @@ export class D1TaskRepository implements TaskRepository {
     return and(eq(tasks.circleId, circleId), eq(tasks.id, id), recorded)
   }
 
-  private isUnchanged(circleId: string, { id, assigneeId, completedAt }: Task) {
+  private isUnchanged(
+    circleId: string,
+    { id, assigneeId, dueOn, completedAt }: Task
+  ) {
     return sql`exists (
       select 1 from tasks t where t.id = ${id} and t.circle_id = ${circleId}
-        and t.assignee_id is ${assigneeId}
+        and t.assignee_id is ${assigneeId} and t.due_on is ${dueOn}
         and t.completed_at is ${completedAt?.getTime() ?? null}
     )`
   }

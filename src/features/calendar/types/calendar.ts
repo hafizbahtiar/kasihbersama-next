@@ -1,6 +1,5 @@
 import type { Circle } from "../../circles/types/circle.ts"
 import type { EVENT_LABELS } from "../../../infrastructure/database/schema/index.ts"
-import type { Shift } from "../../shifts/types/shift.ts"
 import type { ListedTask } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 
@@ -31,7 +30,7 @@ export type EventRef = { circle?: Circle; event: FamilyEvent }
 /** What names it to the server. */
 export type EventId = { circleId: string | null; eventId: string }
 
-export type CalendarKind = "holiday" | "event" | "vehicle" | "task" | "shift"
+export type CalendarKind = "holiday" | "event" | "vehicle" | "task"
 
 /** One thing on one day, whichever feature it comes from. */
 export type CalendarItem = {
@@ -61,7 +60,6 @@ export type CalendarSource = {
   events: FamilyEvent[]
   vehicles: Vehicle[]
   tasks: ListedTask[]
-  shifts: Shift[]
 }
 
 export type CalendarRange = "month" | "week"

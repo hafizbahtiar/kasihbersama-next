@@ -1,6 +1,3 @@
-import { inMalaysia } from "../../../shared/lib/format-date.ts"
-import type { Shift } from "../types/shift.ts"
-
 export const WEEKDAYS = [
   "Isnin",
   "Selasa",
@@ -13,6 +10,19 @@ export const WEEKDAYS = [
 
 export const dayName = (weekday: number) => WEEKDAYS[weekday - 1].name
 
+/** 1 is Monday, 7 is Sunday. */
+export const weekdayOf = (day: string) => new Date(day).getUTCDay() || 7
+
+/** Days are `YYYY-MM-DD`. */
+export function moveDay(day: string, change: (date: Date) => void) {
+  const date = new Date(day)
+  change(date)
+  return date.toISOString().slice(0, 10)
+}
+export const addDays = (day: string, count: number) =>
+  moveDay(day, (date) => date.setUTCDate(date.getUTCDate() + count))
+
+/** `HH:MM`, as people say it. */
 export function formatTime(time: string) {
   const [hour, minute] = time.split(":")
   const h = Number(hour)
@@ -29,24 +39,14 @@ export function formatTime(time: string) {
   return `${h % 12 || 12}${minute === "00" ? "" : `:${minute}`} ${part}`
 }
 
+/** Ends the next day if `endsAt` is not later. */
 export const formatHours = ({
   startsAt,
   endsAt,
-}: Pick<Shift, "startsAt" | "endsAt">) =>
+}: {
+  startsAt: string
+  endsAt: string
+}) =>
   `${formatTime(startsAt)} hingga ${formatTime(endsAt)}${
     endsAt <= startsAt ? " esoknya" : ""
   }`
-
-/** Starts today, or started last night and is not over yet. */
-export function isForToday(
-  { weekday, startsAt, endsAt }: Pick<Shift, "weekday" | "startsAt" | "endsAt">,
-  now: Date
-) {
-  const { day, time } = inMalaysia(now)
-  const today = new Date(day).getUTCDay() || 7
-  const yesterday = today === 1 ? 7 : today - 1
-  return (
-    weekday === today ||
-    (weekday === yesterday && endsAt <= startsAt && time < endsAt)
-  )
-}

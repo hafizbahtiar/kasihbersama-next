@@ -128,10 +128,7 @@ export class SecondStepService {
     const { sealedSecret, lastStep } = this.checkSetup(user.id, input)
     const apps = await repository.listAuthenticators(user.id)
     if (apps.some((app) => app.name.toLowerCase() === name.toLowerCase())) {
-      throw new AppError(
-        "auth.second_step.name",
-        "Anda sudah ada peranti dengan nama itu. Pilih nama lain."
-      )
+      throw nameTaken()
     }
     // Before spending a code on something that cannot work.
     if (!apps.length || apps.length >= MAX_AUTHENTICATORS) {
@@ -151,16 +148,26 @@ export class SecondStepService {
     this.tellOwner(user, `Aplikasi pengesah "${name}" disambungkan`)
   }
 
+  async rename(user: AuthUser, id: unknown, rawName: unknown) {
+    const { repository } = this.deps
+    const name = parseAuthenticatorName(rawName)
+    const apps = await repository.listAuthenticators(user.id)
+    const app = apps.find((app) => app.id === id)
+    if (!app) {
+      throw gone()
+    }
+    if (!(await repository.renameAuthenticator(user.id, app.id, name))) {
+      throw nameTaken()
+    }
+  }
+
   /** Removing the last one turns the second step off. */
   async remove(user: AuthUser, id: unknown, rawCode: unknown) {
     const { repository } = this.deps
     const apps = await repository.listAuthenticators(user.id)
     const app = apps.find((app) => app.id === id)
     if (!app) {
-      throw new AppError(
-        "auth.second_step.gone",
-        "Peranti ini sudah dibuang. Muat semula halaman ini."
-      )
+      throw gone()
     }
     if (user.isSuperAdmin && apps.length === 1) {
       throw mustKeepOne()
@@ -360,6 +367,18 @@ const alreadySetUp = () =>
   new AppError(
     "auth.second_step.exists",
     "Aplikasi pengesah sudah disambungkan. Muat semula halaman ini."
+  )
+
+const nameTaken = () =>
+  new AppError(
+    "auth.second_step.name",
+    "Anda sudah ada peranti dengan nama itu. Pilih nama lain."
+  )
+
+const gone = () =>
+  new AppError(
+    "auth.second_step.gone",
+    "Peranti ini sudah dibuang. Muat semula halaman ini."
   )
 
 const cannotAdd = () =>

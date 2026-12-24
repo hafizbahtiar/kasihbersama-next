@@ -3,10 +3,9 @@
 import { useEffect, useRef } from "react"
 
 import type { CircleColor } from "@/features/circles/types/circle"
-import { dayName } from "@/features/shifts/lib/week"
+import { dayName, weekdayOf } from "@/shared/lib/days"
 import { Button } from "@/shared/components/ui/button"
 
-import { weekdayOf } from "../lib/calendar"
 import { blocksOf } from "../lib/week-grid"
 import type { CalendarItem } from "../types/calendar"
 import { ItemChip } from "./item-chip"

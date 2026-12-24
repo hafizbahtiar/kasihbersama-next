@@ -1,3 +1,5 @@
+export type Repeat = "weekly" | "monthly" | "yearly"
+
 export type Task = {
   id: string
   title: string
@@ -6,6 +8,14 @@ export type Task = {
   personName: string | null
   /** `YYYY-MM-DD` in Malaysia. */
   dueOn: string | null
+  /** `HH:MM` in Malaysia. */
+  dueAt: string | null
+  /** Null for once. */
+  repeat: Repeat | null
+  /** Only for weekly: "135" is Monday, Wednesday and Friday. */
+  weekdays: string | null
+  /** The date it was set to, which decides the later ones. */
+  repeatFrom: string | null
   assigneeId: string | null
   assigneeName: string | null
   createdBy: string | null
@@ -17,9 +27,16 @@ export type TaskStatus = "done" | "late" | "unassigned" | "assigned"
 export type ListedTask = Task & { status: TaskStatus }
 
 /** What the form fills in. */
-export type TaskInput = {
-  title: string
-  personId: string | null
-  dueOn: string | null
-  assigneeId: string | null
-}
+export type TaskInput = Pick<
+  Task,
+  | "title"
+  | "personId"
+  | "dueOn"
+  | "dueAt"
+  | "repeat"
+  | "weekdays"
+  | "assigneeId"
+>
+
+/** What a form showed, so saving it cannot undo what someone did meanwhile. */
+export type SeenTask = Pick<Task, "assigneeId" | "dueOn">

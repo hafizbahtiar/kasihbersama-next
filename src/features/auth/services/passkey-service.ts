@@ -12,10 +12,12 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { networkOf } from "../lib/network.ts"
 import { ownerNotice } from "../lib/owner-notice.ts"
 import { hashToken, newToken } from "../lib/token.ts"
+import { passkeyName } from "../lib/passkey-name.ts"
 import { parseAuthenticatorName } from "../lib/validation.ts"
 import type { PasskeyRepository } from "../repositories/passkey-repository.ts"
 import type { AuthUser } from "../types/auth.ts"
 import { MAX_PASSKEYS } from "../types/passkey.ts"
+import { MAX_AUTHENTICATOR_NAME } from "../types/second-step.ts"
 import { PENDING_SESSION_MS, SESSION_MS } from "./auth-service.ts"
 
 const MINUTE = 60_000
@@ -87,13 +89,16 @@ export class PasskeyService {
 
   /**
    * The challenge is the proof: only `startAdding` gives one to this person.
-   * Answers with the name, which gets a number when there is one like it.
+   * Answers with the name it got, with a number when there is one like it.
    */
-  async finishAdding(user: AuthUser, rawName: unknown, response: unknown) {
-    const wanted = parseAuthenticatorName(rawName)
+  async finishAdding(user: AuthUser, rawFrom: unknown, rawResponse: unknown) {
+    const from = (rawFrom ?? {}) as Record<string, unknown>
+    const device = parseAuthenticatorName(from.device)
+    const browser = parseAuthenticatorName(from.browser)
+    const response = rawResponse as RegistrationResponseJSON
     const { repository } = this.deps
     const { registrationInfo } = await verifyRegistrationResponse({
-      response: response as RegistrationResponseJSON,
+      response,
       expectedChallenge: (challenge) =>
         repository.spendChallenge(hashToken(challenge), user.id),
       expectedOrigin: this.site.origin,
@@ -106,17 +111,24 @@ export class PasskeyService {
         "Passkey tidak dapat disimpan. Cuba lagi dari mula."
       )
     }
-    const taken = (await repository.list(user.id)).map(({ name }) => name)
-    let name = wanted
-    for (let count = 2; taken.includes(name); count++) {
-      name = `${wanted.slice(0, 37)} ${count}`
-    }
     const {
       id,
       publicKey,
       counter,
       transports = [],
     } = registrationInfo.credential
+    const wanted = passkeyName({
+      aaguid: registrationInfo.aaguid,
+      transports,
+      isElsewhere: response.authenticatorAttachment === "cross-platform",
+      device,
+      browser,
+    }).slice(0, MAX_AUTHENTICATOR_NAME)
+    const taken = (await repository.list(user.id)).map(({ name }) => name)
+    let name = wanted
+    for (let count = 2; taken.includes(name); count++) {
+      name = `${wanted.slice(0, MAX_AUTHENTICATOR_NAME - 3)} ${count}`
+    }
     if (
       !(await repository.create({
         id,

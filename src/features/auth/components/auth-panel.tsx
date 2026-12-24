@@ -4,7 +4,7 @@ const FEATURES = [
   { icon: ListChecksIcon, text: "Tugasan keluarga, dengan nama dan tarikh" },
   {
     icon: CalendarDaysIcon,
-    text: "Giliran setiap minggu dan kalendar bersama",
+    text: "Kerja berulang dan kalendar bersama",
   },
   { icon: UsersRoundIcon, text: "Hanya ahli yang dijemput boleh melihatnya" },
 ]

@@ -63,7 +63,7 @@ const eventChecks = (
   ),
 ]
 
-/** A family event. Tasks, shifts and vehicle dates stay in their own tables. */
+/** A family event. Tasks and vehicle dates stay in their own tables. */
 export const calendarEvents = sqliteTable(
   "calendar_events",
   {

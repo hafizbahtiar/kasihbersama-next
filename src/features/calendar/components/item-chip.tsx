@@ -2,7 +2,7 @@
 
 import { COLORS } from "@/features/circles/lib/colors"
 import type { CircleColor } from "@/features/circles/types/circle"
-import { formatTime } from "@/features/shifts/lib/week"
+import { formatTime } from "@/shared/lib/days"
 import { Button } from "@/shared/components/ui/button"
 import { cn } from "@/shared/lib/utils"
 

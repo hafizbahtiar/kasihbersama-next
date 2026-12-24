@@ -131,7 +131,7 @@ CREATE TABLE `circle_events` (
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'shift_added', 'shift_updated', 'shift_taken', 'shift_removed', 'event_added', 'event_updated', 'event_removed'))
+	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed'))
 );
 --> statement-breakpoint
 CREATE INDEX `circle_events_circle_idx` ON `circle_events` (`circle_id`,`created_at`);--> statement-breakpoint
@@ -216,6 +216,10 @@ CREATE TABLE `tasks` (
 	`person_id` text,
 	`title` text NOT NULL,
 	`due_on` text,
+	`due_at` text,
+	`repeat` text,
+	`weekdays` text,
+	`repeat_from` text,
 	`assignee_id` text,
 	`created_by` text,
 	`created_at` integer NOT NULL,
@@ -227,7 +231,11 @@ CREATE TABLE `tasks` (
 	FOREIGN KEY (`person_id`,`circle_id`) REFERENCES `persons`(`id`,`circle_id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`circle_id`,`assignee_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "tasks_title_length" CHECK(length(trim("tasks"."title")) between 1 and 200),
-	CONSTRAINT "tasks_due_on_date" CHECK("tasks"."due_on" is null or "tasks"."due_on" is date("tasks"."due_on"))
+	CONSTRAINT "tasks_due_on_date" CHECK("tasks"."due_on" is null or "tasks"."due_on" is date("tasks"."due_on")),
+	CONSTRAINT "tasks_due_at_time" CHECK("tasks"."due_at" is null or ("tasks"."due_on" is not null and "tasks"."due_at" is strftime('%H:%M', "tasks"."due_at"))),
+	CONSTRAINT "tasks_repeat_valid" CHECK("tasks"."repeat" is null or ("tasks"."repeat" in ('weekly', 'monthly', 'yearly') and "tasks"."due_on" is not null)),
+	CONSTRAINT "tasks_weekdays_valid" CHECK(("tasks"."repeat" is 'weekly') = ("tasks"."weekdays" is not null) and ("tasks"."weekdays" is null or (length("tasks"."weekdays") between 1 and 7 and "tasks"."weekdays" not glob '*[^1-7]*'))),
+	CONSTRAINT "tasks_repeat_from_date" CHECK(("tasks"."repeat" is null) = ("tasks"."repeat_from" is null) and ("tasks"."repeat_from" is null or "tasks"."repeat_from" is date("tasks"."repeat_from")))
 );
 --> statement-breakpoint
 CREATE INDEX `tasks_circle_idx` ON `tasks` (`circle_id`,`completed_at`);--> statement-breakpoint
@@ -235,30 +243,6 @@ CREATE INDEX `tasks_person_idx` ON `tasks` (`person_id`);--> statement-breakpoin
 CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> statement-breakpoint
 CREATE INDEX `tasks_created_by_idx` ON `tasks` (`created_by`);--> statement-breakpoint
 CREATE INDEX `tasks_completed_by_idx` ON `tasks` (`completed_by`);--> statement-breakpoint
-CREATE TABLE `shifts` (
-	`id` text PRIMARY KEY NOT NULL,
-	`circle_id` text NOT NULL,
-	`title` text NOT NULL,
-	`person_id` text,
-	`weekday` integer NOT NULL,
-	`starts_at` text NOT NULL,
-	`ends_at` text NOT NULL,
-	`assignee_id` text,
-	`created_by` text,
-	`created_at` integer NOT NULL,
-	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`person_id`,`circle_id`) REFERENCES `persons`(`id`,`circle_id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`circle_id`,`assignee_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "shifts_title_length" CHECK(length(trim("shifts"."title")) between 1 and 100),
-	CONSTRAINT "shifts_weekday_valid" CHECK("shifts"."weekday" between 1 and 7),
-	CONSTRAINT "shifts_starts_at_time" CHECK("shifts"."starts_at" is strftime('%H:%M', "shifts"."starts_at")),
-	CONSTRAINT "shifts_ends_at_time" CHECK("shifts"."ends_at" is strftime('%H:%M', "shifts"."ends_at"))
-);
---> statement-breakpoint
-CREATE INDEX `shifts_person_idx` ON `shifts` (`person_id`);--> statement-breakpoint
-CREATE INDEX `shifts_assignee_idx` ON `shifts` (`circle_id`,`assignee_id`);--> statement-breakpoint
-CREATE INDEX `shifts_created_by_idx` ON `shifts` (`created_by`);--> statement-breakpoint
 CREATE TABLE `calendar_events` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,

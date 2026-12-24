@@ -10,7 +10,6 @@ export const ROLE_LABELS: Record<CircleRole, string> = {
 export const ROLE_DESCRIPTIONS: Record<CircleRole, string> = {
   owner: "Mengurus semuanya, termasuk memadam circle.",
   admin: "Mengurus profil keluarga, ahli biasa dan pemerhati.",
-  caregiver:
-    "Menambah acara, serta menambah dan mengambil tugasan dan giliran.",
+  caregiver: "Menambah acara, serta menambah dan mengambil tugasan.",
   viewer: "Melihat sahaja.",
 }

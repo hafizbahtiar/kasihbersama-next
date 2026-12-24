@@ -7,7 +7,6 @@ import {
   circleMembers,
   circles,
   persons,
-  shifts,
   tasks,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
@@ -121,7 +120,6 @@ export class D1CircleRepository implements CircleRepository {
 
   async listEvents(circleId: string) {
     const isWork = sql`(${circleEvents.action} glob 'task_*'
-      or ${circleEvents.action} glob 'shift_*'
       or ${circleEvents.action} glob 'event_*')`
     const latest = (kind: SQL) =>
       this.db
@@ -384,7 +382,7 @@ export class D1CircleRepository implements CircleRepository {
       (recorded) => [
         this.withdrawInvitationsBy(target, recorded),
         // Viewers do no tasks: see `canDoTasks`.
-        ...(role === "viewer" ? this.releaseWork(target, recorded) : []),
+        ...(role === "viewer" ? [this.releaseTasks(target, recorded)] : []),
         this.setRole(target, role, recorded),
       ]
     )
@@ -497,25 +495,23 @@ export class D1CircleRepository implements CircleRepository {
   }
 
   /** Theirs become nobody's. Finished ones still say who finished them. */
-  private releaseWork(member: MemberRef, recorded: SQL) {
-    return [tasks, shifts].map((table) =>
-      this.db
-        .update(table)
-        .set({ assigneeId: null })
-        .where(
-          and(
-            eq(table.circleId, member.circleId),
-            eq(table.assigneeId, member.userId),
-            recorded
-          )
+  private releaseTasks(member: MemberRef, recorded: SQL) {
+    return this.db
+      .update(tasks)
+      .set({ assigneeId: null })
+      .where(
+        and(
+          eq(tasks.circleId, member.circleId),
+          eq(tasks.assigneeId, member.userId),
+          recorded
         )
-    )
+      )
   }
 
   private dropMember(member: MemberRef, recorded: SQL) {
     return [
       this.withdrawInvitationsBy(member, recorded),
-      ...this.releaseWork(member, recorded),
+      this.releaseTasks(member, recorded),
       this.db
         .update(persons)
         .set({ linkedUserId: null })

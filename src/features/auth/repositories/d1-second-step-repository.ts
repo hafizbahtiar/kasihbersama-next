@@ -76,6 +76,24 @@ export class D1SecondStepRepository implements SecondStepRepository {
     return created.length > 0
   }
 
+  async renameAuthenticator(userId: string, id: string, name: string) {
+    const renamed = await this.db
+      .update(authenticators)
+      .set({ name })
+      .where(
+        and(
+          eq(authenticators.id, id),
+          eq(authenticators.userId, userId),
+          sql`not exists (
+            select 1 from authenticators other where other.user_id = ${userId}
+              and other.id <> ${id} and lower(other.name) = lower(${name})
+          )`
+        )
+      )
+      .returning({ id: authenticators.id })
+    return renamed.length > 0
+  }
+
   async deleteAuthenticator(userId: string, id: string) {
     const [deleted] = await this.db.batch([
       this.db

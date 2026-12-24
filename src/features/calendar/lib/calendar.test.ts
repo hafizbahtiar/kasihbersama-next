@@ -58,6 +58,10 @@ test("a month gathers everything with a date", () => {
     personId: null,
     personName: null,
     dueOn: "2026-12-24",
+    dueAt: null,
+    repeat: null,
+    weekdays: null,
+    repeatFrom: null,
     assigneeId: null,
     assigneeName: null,
     createdBy: null,
@@ -96,20 +100,19 @@ test("a month gathers everything with a date", () => {
       task,
       { ...task, id: "done", status: "done" },
       { ...task, id: "undated", dueOn: null },
-    ],
-    shifts: [
       {
-        id: "s",
+        ...task,
+        id: "clinic",
         title: "Teman ke klinik",
         personId: "p",
         personName: "Mak",
-        // Thursday: 24 and 31 December are left, 17 is over.
-        weekday: 4,
-        startsAt: "08:00",
-        endsAt: "18:00",
-        assigneeId: null,
-        assigneeName: null,
-        createdBy: null,
+        // Thursdays. That of the 17th was missed, and is the one still open.
+        dueOn: "2026-12-17",
+        dueAt: "08:00",
+        repeat: "weekly",
+        weekdays: "4",
+        repeatFrom: "2026-12-17",
+        status: "late",
       },
     ],
   }
@@ -118,12 +121,13 @@ test("a month gathers everything with a date", () => {
   assert.deepEqual(
     items.map(({ day, title, note }) => `${day.slice(-2)} ${title} (${note})`),
     [
+      "17 Teman ke klinik (Lewat, 8 pagi, setiap Khamis, untuk Mak, belum ada orang)",
       "24 Cukai jalan tamat: Myvi (WXY 1234, milik Along)",
       "24 Insurans tamat: Myvi (WXY 1234, milik Along)",
       "24 Bayar bil (untuk seluruh keluarga, belum ada orang)",
-      "24 Teman ke klinik (8 pagi hingga 6 petang, untuk Mak, belum ada orang)",
+      "24 Teman ke klinik (8 pagi, setiap Khamis, untuk Mak, belum ada orang)",
       "24 Kenduri (8 malam, Dewan)",
-      "31 Teman ke klinik (8 pagi hingga 6 petang, untuk Mak, belum ada orang)",
+      "31 Teman ke klinik (8 pagi, setiap Khamis, untuk Mak, belum ada orang)",
     ]
   )
   assert.equal(new Set(items.map(({ id }) => id)).size, items.length)
@@ -137,7 +141,6 @@ test("a month gathers everything with a date", () => {
     ],
     vehicles: source.vehicles,
     tasks: [],
-    shifts: [],
   }
   const all = buildCalendar({
     days: [TODAY],
@@ -178,7 +181,6 @@ test("one event in several circles shows once, until they differ", () => {
     events,
     vehicles: [],
     tasks: [],
-    shifts: [],
   })
   const show = (...sources: CalendarSource[]) =>
     buildCalendar({
@@ -238,7 +240,6 @@ test("a trip is on each of its days, a late night only on its first", () => {
           events: [event],
           vehicles: [],
           tasks: [],
-          shifts: [],
         },
       ],
     })

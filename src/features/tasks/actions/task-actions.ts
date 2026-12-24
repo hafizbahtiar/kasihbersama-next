@@ -6,7 +6,7 @@ import { toActionResult } from "@/shared/lib/action-result"
 
 import { getTaskService } from "../services"
 import type { TaskService } from "../services/task-service"
-import type { TaskInput } from "../types/task"
+import type { SeenTask, TaskInput } from "../types/task"
 
 async function run<T>(
   work: (tasks: TaskService, user: AuthUser) => Promise<T>
@@ -24,19 +24,22 @@ export async function editTaskAction(
   circleId: string,
   taskId: string,
   input: TaskInput,
-  seenAssigneeId: string | null
+  seen: SeenTask
 ) {
-  return run((tasks, user) =>
-    tasks.edit(user, circleId, taskId, input, seenAssigneeId)
-  )
+  return run((tasks, user) => tasks.edit(user, circleId, taskId, input, seen))
 }
 
 export async function takeTaskAction(circleId: string, taskId: string) {
   return run((tasks, user) => tasks.take(user, circleId, taskId))
 }
 
-export async function completeTaskAction(circleId: string, taskId: string) {
-  return run((tasks, user) => tasks.complete(user, circleId, taskId))
+/** Answers with the next date of one that repeats. */
+export async function completeTaskAction(
+  circleId: string,
+  taskId: string,
+  seenDueOn: string | null
+) {
+  return run((tasks, user) => tasks.complete(user, circleId, taskId, seenDueOn))
 }
 
 export async function reopenTaskAction(circleId: string, taskId: string) {

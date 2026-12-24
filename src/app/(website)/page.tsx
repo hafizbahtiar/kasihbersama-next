@@ -9,7 +9,7 @@ import { SecuritySection } from "@/features/website/components/security-section"
 export const metadata: Metadata = {
   title: { absolute: "Kasih Bersama: urus hal keluarga bersama" },
   description:
-    "Aplikasi untuk keluarga berkongsi tugasan dan giliran, supaya semua tahu siapa buat apa dan bila.",
+    "Aplikasi untuk keluarga berkongsi tugasan dan kalendar, supaya semua tahu siapa buat apa dan bila.",
 }
 
 export default function LandingPage() {

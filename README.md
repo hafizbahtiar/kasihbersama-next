@@ -69,8 +69,7 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `auth`     | Register, log in, reset or change password, change email, two-step login, passkeys         |
 | `circles`  | Family circles, invitations, four roles, handing over ownership, history                   |
 | `persons`  | Profiles of the family, with or without an account                                         |
-| `tasks`    | What needs doing, for one person or the whole family, by when, by whom                     |
-| `shifts`   | Duties that repeat every week: what, who, on which day and at what time                    |
+| `tasks`    | What needs doing, once or every week, month or year, for whom, by when, by whom            |
 | `calendar` | One calendar of all that has a date, in every circle and for oneself, with public holidays |
 | `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow          |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what             |
@@ -114,9 +113,13 @@ opens `/login` or `/register` goes straight on, to their page or the second step
 
 Each part of a circle has its own address, such as `/circles/<id>/tasks`; `/circles/<id>` is its
 overview. The sidebar lists six pages per circle and opens one circle at a time. Related parts are
-tabs on one page, such as shifts beside tasks. `src/features/circles/lib/sections.ts` names them,
+tabs on one page, such as invitations beside members. `src/features/circles/lib/sections.ts` names them,
 groups them and says who may open them.
 Each person drags their circles into their own order, saved in `circle_members.position`.
+
+Finishing a task that repeats leaves a finished copy, which can be reopened, and moves the task to its
+next date. Weekly ones skip days already missed; a missed month or year still has to be done
+(`src/features/tasks/lib/repeat.ts`).
 
 Pressing a row of a table opens that record: its page if it has one, such as a vehicle, or a dialog
 with every column. A vehicle's page has tabs for its details, services and sharing.

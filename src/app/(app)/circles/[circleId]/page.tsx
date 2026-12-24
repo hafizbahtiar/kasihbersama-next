@@ -18,10 +18,8 @@ import {
 import { circlePath } from "@/features/circles/lib/sections"
 import { openSection } from "@/features/circles/services/open-section"
 import { getPersonService } from "@/features/persons/services"
-import { ShiftsTable } from "@/features/shifts/components/shifts-table"
-import { isForToday } from "@/features/shifts/lib/week"
-import { getShiftService } from "@/features/shifts/services"
 import { TasksTable } from "@/features/tasks/components/tasks-table"
+import { isDueOn } from "@/features/tasks/lib/repeat"
 import { needsAttention } from "@/features/tasks/lib/status"
 import { getTaskService } from "@/features/tasks/services"
 import { TableHeading } from "@/shared/components/data-table/table-heading"
@@ -47,16 +45,15 @@ export default async function CirclePage({
   const now = new Date()
   const day = inMalaysia(now).day
   const days = upcomingDays(day)
-  const [persons, tasks, shifts, events] = await Promise.all([
+  const [persons, tasks, events] = await Promise.all([
     getPersonService().list(user, circleId),
     getTaskService().list(user, circleId),
-    getShiftService().list(user, circleId),
     getEventService().list(user, circleId, day, days[days.length - 1]),
   ])
   const open = tasks.filter((task) => task.status !== "done")
   const late = open.filter((task) => task.status === "late").length
-  const today = shifts.filter((shift) => isForToday(shift, now))
-  const free = today.filter((shift) => !shift.assigneeId).length
+  const today = open.filter((task) => isDueOn(task, day, day))
+  const free = today.filter((task) => !task.assigneeId).length
   const shared = { circle, persons, members, userId: user.id }
 
   return (
@@ -70,7 +67,7 @@ export default async function CirclePage({
           {ROLE_DESCRIPTIONS[circle.role]}
         </p>
       </div>
-      {persons.length || tasks.length || shifts.length || events.length ? (
+      {persons.length || tasks.length || events.length ? (
         <>
           <OverviewCards
             cards={[
@@ -81,14 +78,14 @@ export default async function CirclePage({
                 href: circlePath(circle.id, "tasks"),
               },
               {
-                title: "Giliran hari ini",
+                title: "Tugasan hari ini",
                 count: today.length,
                 note: free
                   ? `${free} belum ada orang`
                   : today.length
                     ? "Semua ada orang"
-                    : "Tiada giliran",
-                href: circlePath(circle.id, "shifts"),
+                    : "Tiada untuk hari ini",
+                href: circlePath(circle.id, "tasks"),
               },
               {
                 title: "Profil keluarga",
@@ -120,9 +117,7 @@ export default async function CirclePage({
               buildCalendar({
                 days,
                 today: day,
-                sources: [
-                  { circle, events, vehicles: [], tasks: [], shifts: [] },
-                ],
+                sources: [{ circle, events, vehicles: [], tasks: [] }],
               }),
               days
             ).slice(0, 5)}
@@ -138,19 +133,6 @@ export default async function CirclePage({
               />
             }
           />
-          {/* Not every family has shifts. */}
-          {shifts.length ? (
-            <ShiftsTable
-              {...shared}
-              shifts={today}
-              summary={
-                <TableHeading
-                  title="Giliran hari ini"
-                  href={circlePath(circle.id, "shifts")}
-                />
-              }
-            />
-          ) : null}
         </>
       ) : (
         <Empty className="border">
@@ -160,7 +142,7 @@ export default async function CirclePage({
             </EmptyMedia>
             <EmptyTitle>Mula urus keluarga bersama</EmptyTitle>
             <EmptyDescription>
-              Tugasan, acara dan giliran hari ini akan muncul di sini.
+              Tugasan dan acara akan muncul di sini.
             </EmptyDescription>
           </EmptyHeader>
           {canDoTasks(circle.role) ? (

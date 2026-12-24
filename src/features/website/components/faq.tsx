@@ -9,7 +9,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: "Bolehkah saya menggunakannya sekarang?",
     answer:
-      "Anda boleh mendaftar akaun, mencipta circle, menjemput keluarga dan berkongsi kalendar, tugasan, giliran serta kenderaan sekarang. Rekod kesihatan belum siap.",
+      "Anda boleh mendaftar akaun, mencipta circle, menjemput keluarga dan berkongsi kalendar, tugasan serta kenderaan sekarang. Rekod kesihatan belum siap.",
   },
   {
     question: "Adakah ini hanya untuk keluarga yang menjaga orang tua?",

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { SmartphoneIcon, Trash2Icon } from "lucide-react"
+import { PencilIcon, SmartphoneIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -21,6 +21,7 @@ import { formatDate } from "@/shared/lib/format-date"
 
 import {
   removeAuthenticatorAction,
+  renameAuthenticatorAction,
   renewBackupCodesAction,
 } from "../actions/second-step-actions"
 import {
@@ -30,13 +31,14 @@ import {
 } from "../types/second-step"
 import { BackupCodes } from "./backup-codes"
 import { ProofFields } from "./proof-fields"
+import { RenameDialog } from "./rename-dialog"
 
 const SETUP_PATH = "/security/two-step"
 
 const helper = createDataTableColumnHelper<Authenticator>()
 
 type Dialog =
-  | { kind: "remove"; app: Authenticator }
+  | { kind: "remove" | "rename"; app: Authenticator }
   | { kind: "renew" }
   | { kind: "codes"; codes: string[] }
 
@@ -71,6 +73,11 @@ export function SecondStepSettings({
         <TableActions
           about={app.name}
           actions={[
+            {
+              label: "Tukar nama",
+              icon: PencilIcon,
+              onPress: () => setDialog({ kind: "rename", app }),
+            },
             {
               label: "Buang",
               icon: Trash2Icon,
@@ -141,6 +148,20 @@ export function SecondStepSettings({
           emptyIcon={<SmartphoneIcon />}
         />
       ) : null}
+      <DialogPresence>
+        {dialog?.kind === "rename" ? (
+          <RenameDialog
+            name={dialog.app.name}
+            onClose={close}
+            onSave={async (name) => {
+              await unwrap(renameAuthenticatorAction(dialog.app.id, name))
+              close()
+              toast.success("Nama ditukar.")
+              router.refresh()
+            }}
+          />
+        ) : null}
+      </DialogPresence>
       <DialogPresence>
         {dialog?.kind === "remove" ? (
           <FormDialog

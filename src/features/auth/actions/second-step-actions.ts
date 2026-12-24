@@ -37,6 +37,12 @@ export async function confirmSecondStepAction(code: string) {
   )
 }
 
+/** Only a label, so it asks for no password. */
+export async function renameAuthenticatorAction(id: string, name: string) {
+  const user = await requireUser("/security")
+  return toActionResult(() => getSecondStepService().rename(user, id, name))
+}
+
 /**
  * Every change below asks for the password. Otherwise someone at an unlocked
  * browser could connect their own phone, and lock the owner out.

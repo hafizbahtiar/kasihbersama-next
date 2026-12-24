@@ -27,6 +27,7 @@ import { hashToken } from "../lib/token.ts"
 import { D1AuthRepository } from "../repositories/d1-auth-repository.ts"
 import { D1PasskeyRepository } from "../repositories/d1-passkey-repository.ts"
 import type { AuthUser } from "../types/auth.ts"
+import { passkeyName } from "../lib/passkey-name.ts"
 import { MAX_PASSKEYS } from "../types/passkey.ts"
 import { PasskeyService } from "./passkey-service.ts"
 
@@ -153,9 +154,10 @@ const addUser = async (email: string, role: "super_admin" | null = null) => {
     .returning({ id: users.id })
   return { id, email, displayName: "Siti", isSuperAdmin: role !== null }
 }
-const add = async (user = siti, device = new Device(), name = "Telefon") => {
+const MAC = { device: "Mac", browser: "Chrome" }
+const add = async (user = siti, device = new Device()) => {
   const { challenge } = await service.startAdding(user)
-  await service.finishAdding(user, name, device.create(challenge))
+  await service.finishAdding(user, MAC, device.create(challenge))
   return device
 }
 const login = async (device: Device, lie?: Lie) => {
@@ -196,7 +198,7 @@ test("a passkey signs its owner in, and the owner is told it was added", async (
   const device = await add()
   const token = await login(device)
   assert.equal((await userOf(token))?.id, siti.id)
-  assert.match(mails[0].subject, /Passkey "Telefon" ditambah/)
+  assert.match(mails[0].subject, /Passkey "Chrome di Mac" ditambah/)
   const [listed] = await service.list(siti)
   assert.ok(listed.lastUsedAt)
   assert.ok(!("publicKey" in listed))
@@ -260,7 +262,7 @@ test("a copied passkey, whose counter goes back, is refused", async () => {
 test("a challenge for one person or purpose does not serve another", async () => {
   const { challenge } = await service.startAdding(siti)
   await assert.rejects(
-    service.finishAdding(along, "Telefon", new Device().create(challenge)),
+    service.finishAdding(along, MAC, new Device().create(challenge)),
     INVALID
   )
   const device = await add()
@@ -272,7 +274,7 @@ test("a challenge for one person or purpose does not serve another", async () =>
   // Signing in proves no password, so its challenge must not add a passkey.
   const entry = await service.startLogin(IP)
   await assert.rejects(
-    service.finishAdding(siti, "X1", new Device().create(entry.challenge)),
+    service.finishAdding(siti, MAC, new Device().create(entry.challenge)),
     INVALID
   )
 })
@@ -312,17 +314,69 @@ test("no more than allowed, also when all are added at once", async () => {
   )
   const results = await Promise.allSettled(
     started.map(({ challenge }) =>
-      service.finishAdding(siti, "Lagi", new Device().create(challenge))
+      service.finishAdding(siti, MAC, new Device().create(challenge))
     )
   )
   assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1)
+})
+
+test("the name says what keeps the passkey, and where", () => {
+  const name = (change: object) =>
+    passkeyName({
+      aaguid: "00000000-0000-0000-0000-000000000000",
+      transports: ["internal"],
+      isElsewhere: false,
+      ...MAC,
+      ...change,
+    })
+  const apple = "fbfc3007-154e-4ecc-8c0b-6e020557d7bd"
+  const google = "ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4"
+  const elsewhere = { isElsewhere: true, transports: ["hybrid", "internal"] }
+  assert.equal(name({}), "Chrome di Mac")
+  assert.equal(name({ aaguid: apple }), "Apple Passwords (Mac)")
+  assert.equal(
+    name({ aaguid: google, device: "Pixel 8" }),
+    "Google Password Manager (Pixel 8)"
+  )
+  assert.equal(
+    name({ aaguid: apple, ...elsewhere }),
+    "Apple Passwords (telefon lain)"
+  )
+  assert.equal(name(elsewhere), "Telefon lain")
+  assert.equal(
+    name({ isElsewhere: true, transports: ["usb", "nfc"] }),
+    "Kunci keselamatan"
+  )
+  assert.equal(
+    name({ aaguid: "08987058-cadc-4b81-b6e1-30de50dcbe96" }),
+    "Windows Hello"
+  )
+})
+
+test("what the browser says about itself is checked and cut", async () => {
+  const from = { device: "x".repeat(40), browser: "y".repeat(40) }
+  const { challenge } = await service.startAdding(siti)
+  const response = new Device().create(challenge)
+  for (const bad of [
+    null,
+    {},
+    { ...MAC, device: "" },
+    { ...MAC, browser: 1 },
+  ]) {
+    await assert.rejects(service.finishAdding(siti, bad, response))
+  }
+  const name = await service.finishAdding(siti, from, response)
+  assert.equal(name.length, 40)
 })
 
 test("a name is made different by itself, and only the owner changes it", async () => {
   await add()
   await add()
   const [first, second] = await service.list(siti)
-  assert.deepEqual([first.name, second.name], ["Telefon", "Telefon 2"])
+  assert.deepEqual(
+    [first.name, second.name],
+    ["Chrome di Mac", "Chrome di Mac 2"]
+  )
   await service.rename(siti, first.id, " Mac  kerja ")
   await assert.rejects(
     service.rename(along, first.id, "Dicuri"),

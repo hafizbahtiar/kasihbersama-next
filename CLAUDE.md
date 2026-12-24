@@ -39,6 +39,6 @@ npm run preview      # production build in the local Cloudflare runtime
   a change. Services check first for a clear message; the SQL is what guards.
 - Services take their repositories through the constructor, and `services/index.ts` wires them. Tests
   build the service with the real D1 repository, so they cover the SQL as well.
-- `buildCalendar` gathers events, tasks, shifts and vehicle dates for both calendars; it stores nothing.
+- `buildCalendar` gathers events, tasks and vehicle dates for both calendars; it stores nothing.
 - Runtime values come from the Cloudflare environment. In production the site address is only the
   `APP_URL` set there, never the one in `.env`.

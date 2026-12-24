@@ -11,15 +11,15 @@ export function useQuickAction() {
   const router = useRouter()
   const [isBusy, setIsBusy] = useState(false)
 
-  async function run(
-    work: () => Promise<unknown>,
-    done: string,
+  async function run<T>(
+    work: () => Promise<T>,
+    done: string | ((result: T) => string),
     goTo?: string
   ) {
     setIsBusy(true)
     try {
-      await work()
-      toast.success(done)
+      const result = await work()
+      toast.success(typeof done === "string" ? done : done(result))
       if (goTo) {
         router.replace(goTo)
       }

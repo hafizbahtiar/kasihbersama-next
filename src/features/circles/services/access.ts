@@ -26,7 +26,7 @@ export async function requireMember(
   return { circle, actor }
 }
 
-/** A member who may do tasks and shifts. */
+/** A member who may do tasks. */
 export async function requireHelper(
   circles: Pick<CircleRepository, "findForUser">,
   user: AuthUser,

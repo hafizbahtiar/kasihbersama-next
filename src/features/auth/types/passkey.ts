@@ -11,3 +11,6 @@ export const MAX_PASSKEYS = 3
 
 /** The error code that says to ask for the password, and a code if there is one. */
 export const PROOF_NEEDED = "auth.proof.needed"
+
+/** Where a passkey is added from, as the browser tells. It only makes a name. */
+export type ThisDevice = { device: string; browser: string }

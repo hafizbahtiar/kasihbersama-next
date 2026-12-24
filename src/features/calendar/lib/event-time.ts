@@ -1,16 +1,8 @@
 import { formatDay } from "../../../shared/lib/format-date.ts"
-import { formatHours, formatTime } from "../../shifts/lib/week.ts"
+import { addDays, formatHours, formatTime } from "../../../shared/lib/days.ts"
 import type { FamilyEvent } from "../types/calendar.ts"
 
 type EventTime = Pick<FamilyEvent, "day" | "startsAt" | "endsOn" | "endsAt">
-
-export function moveDay(day: string, change: (date: Date) => void) {
-  const date = new Date(day)
-  change(date)
-  return date.toISOString().slice(0, 10)
-}
-export const addDays = (day: string, count: number) =>
-  moveDay(day, (date) => date.setUTCDate(date.getUTCDate() + count))
 
 /**
  * Over several days. An evening that ends after midnight is not: it still

@@ -102,7 +102,7 @@ export function PersonsTable({
         emptyTitle="Belum ada profil"
         emptyDescription={
           isManager
-            ? "Tambah anak, ibu, ayah atau sesiapa dalam keluarga, supaya tugasan dan giliran boleh dibuat untuk mereka. Mereka tidak perlu ada akaun."
+            ? "Tambah anak, ibu, ayah atau sesiapa dalam keluarga, supaya tugasan boleh dibuat untuk mereka. Mereka tidak perlu ada akaun."
             : "Pemilik atau pentadbir circle boleh menambahnya."
         }
       />
@@ -145,7 +145,7 @@ export function PersonsTable({
         isOpen={removing !== undefined}
         onOpenChange={close}
         title={`Buang ${removing?.fullName}?`}
-        description="Nama, tugasan dan gilirannya hilang daripada senarai untuk semua ahli. Anda tidak boleh memulihkannya sendiri. Jika mereka ahli circle, keahlian itu kekal."
+        description="Nama dan tugasannya hilang daripada senarai untuk semua ahli. Anda tidak boleh memulihkannya sendiri. Jika mereka ahli circle, keahlian itu kekal."
         confirmLabel="Buang"
         variant="destructive"
         onConfirm={() => {

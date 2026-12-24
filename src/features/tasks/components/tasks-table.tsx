@@ -34,6 +34,7 @@ import {
 } from "@/shared/components/feedback/status-chip"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
+import { formatTime } from "@/shared/lib/days"
 import { formatDay } from "@/shared/lib/format-date"
 
 import {
@@ -44,6 +45,7 @@ import {
   reopenTaskAction,
   takeTaskAction,
 } from "../actions/task-actions"
+import { describeRepeat } from "../lib/repeat"
 import type { ListedTask, TaskStatus } from "../types/task"
 import { readTaskFields, TaskFields } from "./task-fields"
 
@@ -63,6 +65,14 @@ const STATUS_FILTER = {
 }
 
 const helper = createDataTableColumnHelper<ListedTask>()
+const whenOf = (task: ListedTask) =>
+  [
+    task.dueOn && formatDay(task.dueOn),
+    task.dueAt && formatTime(task.dueAt),
+    describeRepeat(task),
+  ]
+    .filter(Boolean)
+    .join(", ")
 const forWhom = (task: ListedTask) => task.personName ?? "seluruh keluarga"
 
 type Dialog = { kind: "add" } | { kind: "edit" | "remove"; task: ListedTask }
@@ -93,22 +103,25 @@ export function TasksTable({
 
   // Few columns, so taking a task needs no scrolling on a phone.
   const columns = helper.columns([
-    helper.accessor((task) => `${task.title} ${forWhom(task)}`, {
-      id: "title",
-      header: "Tugasan",
-      cell: ({ row: { original: task } }) => (
-        <div className="max-w-80 min-w-36 whitespace-normal">
-          <p className="wrap-break-word">{task.title}</p>
-          {/* The date moves to its own line when the name needs the room. */}
-          <p className="flex flex-wrap gap-x-2 text-muted-foreground">
-            <span title={forWhom(task)} className="line-clamp-1 break-all">
-              Untuk {forWhom(task)}
-            </span>
-            {task.dueOn ? <span>{formatDay(task.dueOn)}</span> : null}
-          </p>
-        </div>
-      ),
-    }),
+    helper.accessor(
+      (task) => `${task.title} ${forWhom(task)} ${whenOf(task)}`,
+      {
+        id: "title",
+        header: "Tugasan",
+        cell: ({ row: { original: task } }) => (
+          <div className="max-w-80 min-w-36 whitespace-normal">
+            <p className="wrap-break-word">{task.title}</p>
+            {/* The date moves to its own line when the name needs the room. */}
+            <p className="flex flex-wrap gap-x-2 text-muted-foreground">
+              <span title={forWhom(task)} className="line-clamp-1 break-all">
+                Untuk {forWhom(task)}
+              </span>
+              {task.dueOn ? <span>{whenOf(task)}</span> : null}
+            </p>
+          </div>
+        ),
+      }
+    ),
     helper.accessor(
       (task) =>
         (task.completedAt ? task.completedByName : task.assigneeName) ??
@@ -168,8 +181,17 @@ export function TasksTable({
                         onPress: () =>
                           void run(
                             () =>
-                              unwrap(completeTaskAction(circle.id, task.id)),
-                            "Tugasan selesai."
+                              unwrap(
+                                completeTaskAction(
+                                  circle.id,
+                                  task.id,
+                                  task.dueOn
+                                )
+                              ),
+                            (next) =>
+                              next
+                                ? `Selesai. Seterusnya: ${formatDay(next)}.`
+                                : "Tugasan selesai."
                           ),
                       },
                   !task.completedAt && {
@@ -219,7 +241,7 @@ export function TasksTable({
         emptyDescription={
           summary
             ? "Tugasan yang lewat, untuk hari ini atau belum ada orang muncul di sini."
-            : "Apa-apa yang keluarga perlu buat, untuk seorang atau untuk semua. Yang selesai kekal di sini selama 30 hari."
+            : "Apa-apa yang keluarga perlu buat, sekali atau berulang, untuk seorang atau untuk semua. Yang selesai kekal di sini selama 30 hari."
         }
       />
       <DialogPresence>
@@ -229,17 +251,16 @@ export function TasksTable({
             description="Semua ahli circle boleh melihatnya."
             submitLabel={editing ? "Simpan" : "Tambah"}
             errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            sheet={{ id: "task", width: 460, min: 380, max: 720 }}
             onClose={close}
             onSubmit={async (form) => {
               const input = readTaskFields(form)
               await unwrap(
                 editing
-                  ? editTaskAction(
-                      circle.id,
-                      editing.id,
-                      input,
-                      editing.assigneeId
-                    )
+                  ? editTaskAction(circle.id, editing.id, input, {
+                      assigneeId: editing.assigneeId,
+                      dueOn: editing.dueOn,
+                    })
                   : addTaskAction(circle.id, input)
               )
               close()
@@ -259,7 +280,7 @@ export function TasksTable({
         isOpen={removing !== undefined}
         onOpenChange={close}
         title="Buang tugasan?"
-        description={`"${removing?.title}" dibuang untuk semua ahli dan tidak boleh dipulihkan.`}
+        description={`"${removing?.title}"${removing?.repeat ? " dan semua ulangannya" : ""} dibuang untuk semua ahli dan tidak boleh dipulihkan.`}
         confirmLabel="Buang"
         variant="destructive"
         onConfirm={() => {

@@ -40,7 +40,7 @@ export const isPersonOrAll = (
     and p.circle_id = ${circleId} and p.deleted_at is null
 ))`
 
-/** Nobody, or a member who may do tasks and shifts: see `canDoTasks`. */
+/** Nobody, or a member who may do tasks: see `canDoTasks`. */
 export const canBeGiven = (
   circleId: string,
   userId: string | null

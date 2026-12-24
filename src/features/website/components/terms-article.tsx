@@ -23,7 +23,7 @@ export function TermsArticle() {
         </h2>
         <p>
           Kasih Bersama ialah alat untuk keluarga mengurus hal bersama: tugasan
-          dan giliran dalam satu tempat.
+          dan kalendar dalam satu tempat.
         </p>
         <p className="text-foreground">
           Ia bukan alat perubatan. Ia tidak mendiagnosis, merawat, atau
