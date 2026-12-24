@@ -30,6 +30,8 @@ export interface VehicleRepository {
   ): Promise<{ circleId: string; level: ShareLevel }[]>
 
   add(ownerId: string, vehicle: StoredVehicle): Promise<string>
+  /** The brand, model and variant it is linked to. */
+  listCatalogIds(id: string): Promise<string[]>
   update(id: string, vehicle: StoredVehicle): Promise<void>
   /** With its history and sharing. */
   remove(id: string): Promise<void>

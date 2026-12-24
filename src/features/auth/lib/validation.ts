@@ -4,7 +4,9 @@ import { MAX_AUTHENTICATOR_NAME } from "../types/second-step.ts"
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../types/auth.ts"
 
 // Anyone can call a server action with any value, so nothing here trusts the types.
-const asText = (value: unknown) => (typeof value === "string" ? value : "")
+// Cut far above every limit below, so a huge text is refused without the work.
+const asText = (value: unknown) =>
+  typeof value === "string" ? value.slice(0, 1000) : ""
 
 export function parseEmail(value: unknown) {
   const email = asText(value).trim().toLowerCase()

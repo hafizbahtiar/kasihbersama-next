@@ -9,7 +9,8 @@ import {
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { D1AddressRepository } from "../repositories/d1-address-repository.ts"
-import { AddressService, MAX_ADDRESSES } from "./address-service.ts"
+import { planOf } from "../../plans/lib/plan.ts"
+import { AddressService } from "./address-service.ts"
 
 let db: Database
 let dispose: () => Promise<void>
@@ -79,11 +80,13 @@ test("nobody reaches someone else's, not even a super admin", async () => {
 
 test("adding many at once cannot pass the limit", async () => {
   const tries = await Promise.allSettled(
-    Array.from({ length: MAX_ADDRESSES + 3 }, () => service.add(owner, HOME))
+    Array.from({ length: planOf(owner).addresses + 3 }, () =>
+      service.add(owner, HOME)
+    )
   )
   const refused = tries.filter(({ status }) => status === "rejected")
   assert.equal(refused.length, 3)
-  assert.equal((await service.list(owner)).length, MAX_ADDRESSES)
+  assert.equal((await service.list(owner)).length, planOf(owner).addresses)
   await assert.rejects(service.add(owner, HOME), code("address.limit"))
   await service.add(stranger, HOME)
 })

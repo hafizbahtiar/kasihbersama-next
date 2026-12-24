@@ -35,6 +35,8 @@ export const tasks = sqliteTable(
     index("tasks_circle_idx").on(t.circleId, t.completedAt),
     index("tasks_person_idx").on(t.personId),
     index("tasks_assignee_idx").on(t.circleId, t.assigneeId),
+    index("tasks_created_by_idx").on(t.createdBy),
+    index("tasks_completed_by_idx").on(t.completedBy),
     foreignKey({
       columns: [t.personId, t.circleId],
       foreignColumns: [persons.id, persons.circleId],

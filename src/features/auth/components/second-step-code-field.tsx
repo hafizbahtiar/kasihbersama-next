@@ -1,17 +1,23 @@
 import { useId } from "react"
 
-import { Field, FieldLabel } from "@/shared/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
 
 export function SecondStepCodeField({
   name = "code",
   isBackup = false,
+  description,
   label = isBackup ? "Kod sandaran" : "Kod 6 digit daripada aplikasi",
 }: {
   name?: string
   /** Takes letters too. */
   isBackup?: boolean
   label?: string
+  description?: string
 }) {
   const id = useId()
 
@@ -29,6 +35,7 @@ export function SecondStepCodeField({
         required
         size="xl"
       />
+      {description ? <FieldDescription>{description}</FieldDescription> : null}
     </Field>
   )
 }

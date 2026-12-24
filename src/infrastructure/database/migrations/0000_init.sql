@@ -9,7 +9,7 @@ CREATE TABLE `authenticators` (
 	CONSTRAINT "authenticators_name_length" CHECK(length("authenticators"."name") between 1 and 40)
 );
 --> statement-breakpoint
-CREATE INDEX `authenticators_user_idx` ON `authenticators` (`user_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `authenticators_name_key` ON `authenticators` (`user_id`,lower("name"));--> statement-breakpoint
 CREATE TABLE `backup_codes` (
 	`code_hash` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,
@@ -130,7 +130,8 @@ CREATE TABLE `circle_events` (
 	`to_role` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
+	FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'shift_added', 'shift_updated', 'shift_taken', 'shift_removed', 'event_added', 'event_updated', 'event_removed'))
 );
 --> statement-breakpoint
 CREATE INDEX `circle_events_circle_idx` ON `circle_events` (`circle_id`,`created_at`);--> statement-breakpoint
@@ -145,6 +146,7 @@ CREATE TABLE `circle_invitations` (
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`invited_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	CONSTRAINT "circle_invitations_email_lowercase" CHECK("circle_invitations"."email" = lower("circle_invitations"."email")),
 	CONSTRAINT "circle_invitations_role_valid" CHECK("circle_invitations"."role" in ('admin', 'caregiver', 'viewer'))
 );
 --> statement-breakpoint
@@ -231,6 +233,8 @@ CREATE TABLE `tasks` (
 CREATE INDEX `tasks_circle_idx` ON `tasks` (`circle_id`,`completed_at`);--> statement-breakpoint
 CREATE INDEX `tasks_person_idx` ON `tasks` (`person_id`);--> statement-breakpoint
 CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> statement-breakpoint
+CREATE INDEX `tasks_created_by_idx` ON `tasks` (`created_by`);--> statement-breakpoint
+CREATE INDEX `tasks_completed_by_idx` ON `tasks` (`completed_by`);--> statement-breakpoint
 CREATE TABLE `shifts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,
@@ -333,6 +337,7 @@ CREATE TABLE `profile_shares` (
 	FOREIGN KEY (`circle_id`,`user_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE INDEX `profile_shares_user_idx` ON `profile_shares` (`user_id`);--> statement-breakpoint
 CREATE TABLE `profiles` (
 	`user_id` text PRIMARY KEY NOT NULL,
 	`phone` text,
@@ -475,4 +480,5 @@ CREATE TRIGGER `users_suspended` AFTER UPDATE OF `status` ON `users`
 WHEN NEW.`status` = 'suspended'
 BEGIN
   DELETE FROM `sessions` WHERE `user_id` = NEW.`id`;
+  DELETE FROM `email_tokens` WHERE `user_id` = NEW.`id`;
 END;

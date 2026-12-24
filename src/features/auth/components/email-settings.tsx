@@ -36,7 +36,7 @@ export function EmailSettings({
           className="wrap-break-word text-muted-foreground not-empty:mt-3"
         >
           {sentTo
-            ? `Buka e-mel yang kami hantar ke ${sentTo} dan tekan pautannya dalam masa 1 jam. Sehingga itu, e-mel anda tidak berubah.`
+            ? `Kami menghantar e-mel ke ${sentTo}. Ikut arahan di dalamnya dalam masa 1 jam. Sehingga itu, e-mel anda tidak berubah.`
             : null}
         </p>
       </CardContent>

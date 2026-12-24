@@ -9,7 +9,8 @@ export function ProofFields({ hasSecondStep }: { hasSecondStep: boolean }) {
       {hasSecondStep ? (
         <SecondStepCodeField
           isBackup
-          label="Kod daripada aplikasi, atau kod sandaran"
+          label="Kod pengesahan dua langkah"
+          description="Buka aplikasi pengesah pada telefon anda, seperti Google Authenticator, dan isi 6 digit di bawah Kasih Bersama. Kod sandaran juga boleh digunakan."
         />
       ) : null}
     </>

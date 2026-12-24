@@ -15,5 +15,8 @@ test("addresses one household can switch between count as one", () => {
 test("IPv4 addresses stay apart", () => {
   assert.equal(networkOf("203.0.113.1"), "203.0.113.1")
   assert.equal(networkOf("::ffff:203.0.113.1"), "203.0.113.1")
+  assert.equal(networkOf("::ffff:cb00:7101"), "203.0.113.1")
+  // Someone else's IPv6 address that merely ends like it.
+  assert.equal(networkOf("2001:db8::203.0.113.1"), "2001:db8:0:0::/56")
   assert.equal(networkOf("unknown"), "unknown")
 })

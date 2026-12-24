@@ -160,6 +160,30 @@ test("becoming a super admin while signed in still asks for the second step", as
   assert.deepEqual(await second.find(session), { isSetUp: false })
 })
 
+test("a super admin without any app owes one again, whatever came before", async () => {
+  const { user, setup, token } = await turnOn()
+  await second.remove(user, await idOf(user, "Telefon"), setup.backupCodes[0])
+  assert.ok(await auth.currentUser(token))
+  await db.update(users).set({ platformRole: "super_admin" })
+  assert.equal(await auth.currentUser(token), undefined)
+  assert.deepEqual(await second.find(token), { isSetUp: false })
+})
+
+test("only a recent login counts as proof, and only once it is complete", async (t) => {
+  const waiting = await login()
+  assert.equal(await auth.isRecentLogin(waiting), false)
+  const { token } = await setUp()
+  assert.equal(await auth.isRecentLogin(token), true)
+  assert.equal(await auth.isRecentLogin("bukan-sesi"), false)
+  t.mock.timers.reset()
+  // Ten minutes and a bit ago.
+  const past = new Date(Date.now() - 11 * 60_000)
+  await db.update(sessions).set({ createdAt: past })
+  assert.equal(await auth.isRecentLogin(token), true)
+  await db.update(sessions).set({ secondStepAt: past })
+  assert.equal(await auth.isRecentLogin(token), false)
+})
+
 test("a code works once, even when sent five times at once", async () => {
   const { setup } = await setUp()
   const logins = await Promise.all([1, 2, 3, 4, 5].map(() => login()))

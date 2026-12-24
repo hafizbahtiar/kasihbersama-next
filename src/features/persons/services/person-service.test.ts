@@ -76,7 +76,7 @@ beforeEach(async () => {
   caregiver = await addUser("penjaga")
   viewer = await addUser("pemerhati")
   outsider = await addUser("orang-luar")
-  circleId = await circleRepository.create("Keluarga", owner.id)
+  circleId = (await circleRepository.create("Keluarga", owner.id, 9))!
   await addMember(admin, "admin")
   await addMember(caregiver, "caregiver")
   await addMember(viewer, "viewer")
@@ -129,7 +129,7 @@ test("everyone else changes nothing, and outsiders see nothing", async () => {
 test("a person cannot be reached through another circle", async () => {
   await service.add(owner, circleId, "Mak", null)
   const [{ id }] = await service.list(owner, circleId)
-  const own = await new D1CircleRepository(db).create("Lain", outsider.id)
+  const own = (await new D1CircleRepository(db).create("Lain", outsider.id, 9))!
   await refusedAll(
     [
       service.update(outsider, own, id, "Dicuri", null),

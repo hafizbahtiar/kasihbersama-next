@@ -1,6 +1,9 @@
 import type { Metadata } from "next"
 
 import { requireUser } from "@/features/auth/services/session"
+import { getCircleService } from "@/features/circles/services"
+import { UsageList } from "@/features/plans/components/usage-list"
+import { planOf } from "@/features/plans/lib/plan"
 import { ProfileForm } from "@/features/profile/components/profile-form"
 import { AddressesTable } from "@/features/profile/components/addresses-table"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
@@ -16,11 +19,14 @@ export const metadata: Metadata = { title: "Profil saya" }
 export default async function ProfilePage() {
   const user = await requireUser("/profile")
   const service = getProfileService()
-  const [profile, addresses, shares] = await Promise.all([
+  const [profile, addresses, shares, circles] = await Promise.all([
     service.get(user),
     getAddressService().list(user),
     service.listShares(user),
+    getCircleService().listCircles(user),
   ])
+
+  const plan = planOf(user)
 
   return (
     <>
@@ -66,6 +72,31 @@ export default async function ProfilePage() {
                 description="Pilih apa yang setiap circle boleh lihat dalam senarai ahlinya."
               >
                 <ProfileSharing shares={shares} />
+              </SettingsSection>
+            ),
+          },
+          {
+            id: "usage",
+            title: "Penggunaan",
+            content: (
+              <SettingsSection
+                title={`Pelan ${plan.name}`}
+                description="Apa yang anda sudah gunakan, dan had pelan ini."
+              >
+                <UsageList
+                  usages={[
+                    {
+                      label: "Circle keluarga",
+                      used: circles.length,
+                      limit: plan.circles,
+                    },
+                    {
+                      label: "Alamat",
+                      used: addresses.length,
+                      limit: plan.addresses,
+                    },
+                  ]}
+                />
               </SettingsSection>
             ),
           },

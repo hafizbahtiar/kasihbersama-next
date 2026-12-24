@@ -21,7 +21,7 @@ const FACTS = [
     icon: LockIcon,
     title: "Kata laluan tidak boleh dibaca",
     description:
-      "Kami hanya menyimpan bentuk yang tidak boleh dipulihkan, dan tidak akan memintanya daripada anda.",
+      "Kami hanya menyimpan bentuk yang tidak boleh dipulihkan, dan tidak akan memintanya melalui e-mel, telefon atau mesej.",
   },
   {
     icon: ShieldCheckIcon,

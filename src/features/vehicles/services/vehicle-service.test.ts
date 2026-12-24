@@ -91,7 +91,7 @@ beforeEach(async () => {
   owner = await addUser("pemilik")
   member = await addUser("ahli")
   outsider = await addUser("orang-luar")
-  circleId = await circleRepository.create("Keluarga", member.id)
+  circleId = (await circleRepository.create("Keluarga", member.id, 9))!
   await db
     .insert(circleMembers)
     .values({ circleId, userId: owner.id, role: "viewer" })
@@ -168,7 +168,7 @@ test("a circle sees nothing, then the details, then the history", async () => {
   assert.equal((await service.open(member, myvi))?.services?.length, 1)
 
   // Another circle of the same people sees nothing.
-  const other = await circleRepository.create("Lain", member.id)
+  const other = (await circleRepository.create("Lain", member.id, 9))!
   assert.deepEqual(await service.listShared(member, other), [])
 
   await service.share(owner, myvi, circleId, null)
@@ -206,7 +206,7 @@ test("nobody but the owner changes it, shared or not", async () => {
   )
   await assert.rejects(service.removeService(member, own, serviceId), NOT_FOUND)
   // And nobody shares into a circle they are not in.
-  const foreign = await circleRepository.create("Lain", outsider.id)
+  const foreign = (await circleRepository.create("Lain", outsider.id, 9))!
   await assert.rejects(
     service.share(owner, myvi, foreign, "info"),
     code("circle.not_found")
@@ -384,6 +384,31 @@ test("one vehicle is written down once, and shared from there", async () => {
   await service.add(member, car())
 })
 
+test("a brand switched off stays on its vehicles, and takes no new ones", async () => {
+  await db.delete(vehicleBrands)
+  const [brand] = await db
+    .insert(vehicleBrands)
+    .values({ type: "car", name: "Lama" })
+    .returning()
+  const brandOf = async (id: string) =>
+    (await db.select().from(vehicles).where(eq(vehicles.id, id)))[0].brandId
+  const lama = { brand: "Lama", chassisNumber: "" }
+  const old = await service.add(owner, car({ ...lama, plate: "OLD 1" }))
+  await db.update(vehicleBrands).set({ isActive: false })
+  const later = await service.add(owner, car({ ...lama, plate: "NEW 1" }))
+  assert.equal(await brandOf(later), null)
+  await service.edit(
+    owner,
+    old,
+    car({ ...lama, plate: "OLD 1", color: "Merah" })
+  )
+  assert.equal(await brandOf(old), brand.id)
+  const names = (await service.listOwn(owner)).map((vehicle) => vehicle.brand)
+  assert.deepEqual(names.slice(1), ["Lama", "Lama"])
+  await db.delete(vehicles)
+  await db.delete(vehicleBrands)
+})
+
 test("only whoever wrote the numbers down first is told of a clash", async () => {
   const clash = async (user: AuthUser, id: string) =>
     (await service.open(user, id))?.hasConflict
@@ -403,6 +428,8 @@ test("only whoever wrote the numbers down first is told of a clash", async () =>
   assert.deepEqual(await other({ chassisNumber: "XX999" }), [true, false])
   assert.deepEqual(await other({ plate: "ABC 1" }), [true, false])
   assert.deepEqual(await other({ brand: "Honda" }), [true, false])
+  assert.deepEqual(await other({ model: "Lain" }), [true, false])
+  assert.deepEqual(await other({ model: "" }), [false, false])
 
   // Putting the number on an older record does not make it the first.
   const old = await service.add(

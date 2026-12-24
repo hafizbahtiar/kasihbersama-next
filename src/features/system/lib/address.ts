@@ -23,10 +23,14 @@ export const STATES = [
 
 export const isPostcode = (text: string) => /^\d{5}$/.test(text)
 
+/** Far above every limit, so a huge text is refused without the work. */
+const MAX_RAW = 10_000
+
 /** One line, without invisible or direction-changing characters. */
 export const cleanText = (value: unknown) =>
   typeof value === "string"
     ? value
+        .slice(0, MAX_RAW)
         .normalize("NFKC")
         .replace(/[\s\p{C}]+/gu, " ")
         .trim()
@@ -36,6 +40,7 @@ export const cleanText = (value: unknown) =>
 export const cleanLines = (value: unknown) =>
   typeof value === "string"
     ? value
+        .slice(0, MAX_RAW)
         .split(/\r\n|\r|\n/)
         .map(cleanText)
         .join("\n")

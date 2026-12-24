@@ -40,6 +40,8 @@ export interface AuthRepository {
   createSession(session: NewSession): Promise<boolean>
   /** Nobody, while the session still owes the second step. */
   findSessionUser(tokenHash: string): Promise<AuthUser | undefined>
+  /** Whether this session gave a password, passkey or code after `since`. */
+  provedSince(tokenHash: string, since: Date): Promise<boolean>
   deleteSession(tokenHash: string): Promise<void>
   /** Every live login of this person except the one with this token. */
   countOtherSessions(userId: string, tokenHash: string): Promise<number>

@@ -5,7 +5,12 @@ import { asId } from "../../circles/services/access.ts"
 import { cleanText } from "../lib/address.ts"
 import type { CatalogRepository } from "../repositories/catalog-repository.ts"
 import type { CatalogLevel } from "../types/system.ts"
-import { alreadyListed, parseActive, requireSuperAdmin } from "./access.ts"
+import {
+  alreadyListed,
+  notListed,
+  parseActive,
+  requireSuperAdmin,
+} from "./access.ts"
 
 const PARENTS = { model: "brand", variant: "model" } as const
 const MAX_LENGTH = { brand: 40, model: 60, variant: 60 }
@@ -52,7 +57,7 @@ export class CatalogService {
         throw new AppError("system.choice.invalid", "Pilih jenis kenderaan.")
       }
     } else if (!(await this.repository.find(PARENTS[into], asId(parent)))) {
-      throw notFound()
+      throw notListed()
     }
     if (
       !(await this.repository.add(into, asId(parent), parseName(into, name)))
@@ -89,14 +94,11 @@ export class CatalogService {
     const level = parseLevel(rawLevel)
     const row = await this.repository.find(level, asId(id))
     if (!row) {
-      throw notFound()
+      throw notListed()
     }
     return { level, id: row.id }
   }
 }
-
-const notFound = () =>
-  new AppError("system.not_found", "Rekod ini tidak dijumpai.")
 
 function parseLevel(value: unknown): CatalogLevel {
   if (value !== "brand" && value !== "model" && value !== "variant") {

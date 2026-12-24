@@ -31,7 +31,14 @@ const columns = helper.columns([
   helper.accessor("memberCount", { header: "Ahli" }),
 ])
 
-export function CircleList({ circles }: { circles: CircleSummary[] }) {
+export function CircleList({
+  circles,
+  limit,
+}: {
+  circles: CircleSummary[]
+  /** How many they may be in. */
+  limit: number
+}) {
   const router = useRouter()
   const [isCreating, setIsCreating] = useState(false)
 
@@ -43,9 +50,18 @@ export function CircleList({ circles }: { circles: CircleSummary[] }) {
         getRowId={(circle) => circle.id}
         rowHref={(circle) => `/circles/${circle.id}`}
         toolbarStart={
-          <h2 className="text-lg font-semibold">Circle keluarga</h2>
+          <div>
+            <h2 className="text-lg font-semibold">Circle keluarga</h2>
+            <p className="text-sm text-muted-foreground">
+              {circles.length} daripada {limit} digunakan
+              {circles.length < limit
+                ? null
+                : ". Untuk menambah, keluar dari satu atau padamkannya dahulu"}
+              .
+            </p>
+          </div>
         }
-        onAdd={() => setIsCreating(true)}
+        onAdd={circles.length < limit ? () => setIsCreating(true) : undefined}
         addLabel="Cipta circle"
         showColumnToggle={false}
         emptyIcon={<UsersRoundIcon />}

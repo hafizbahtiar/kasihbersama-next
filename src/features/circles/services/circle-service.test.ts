@@ -16,6 +16,7 @@ import {
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import type { Mail } from "../../../infrastructure/mail/mailer.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
+import { planOf } from "../../plans/lib/plan.ts"
 import { D1CircleRepository } from "../repositories/d1-circle-repository.ts"
 import type { InvitableRole } from "../types/circle.ts"
 import { CircleService } from "./circle-service.ts"
@@ -189,6 +190,43 @@ test("a circle always has exactly one owner", async () => {
   assert.equal(now.pemilik, "admin")
   await service.leave(owner, circleId)
   assert.equal((await roles()).pemilik, undefined)
+})
+
+test("handing over a circle takes back what the old owner promised", async () => {
+  await join(admin, "admin")
+  await service.invite(owner, circleId, outsider.email, "admin")
+  await service.transferOwnership(owner, circleId, admin.id)
+  assert.equal(await receive(outsider), undefined)
+})
+
+test("nobody is in more circles than their plan has, even all at once", async () => {
+  const FULL = code("circle.limit")
+  const { circles: limit } = planOf(caregiver)
+  const other = await service.create(admin, "Lain")
+  await service.invite(owner, circleId, caregiver.email, "viewer")
+  await service.invite(admin, other, caregiver.email, "viewer")
+  for (let count = 0; count < limit - 1; count++) {
+    await service.create(caregiver, `Circle ${count}`)
+  }
+  const [one, two] = await service.listReceivedInvitations(caregiver)
+  const results = await Promise.allSettled([
+    service.create(caregiver, "Lebih"),
+    service.create(caregiver, "Lebih"),
+    service.acceptInvitation(caregiver, one.id),
+    service.acceptInvitation(caregiver, two.id),
+  ])
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1)
+  const mine = await service.listCircles(caregiver)
+  assert.equal(mine.length, limit)
+  await assert.rejects(service.create(caregiver, "Lebih"), FULL)
+
+  // The invitation is still there once there is room again.
+  const [waiting] = await service.listReceivedInvitations(caregiver)
+  await assert.rejects(service.acceptInvitation(caregiver, waiting.id), FULL)
+  const own = mine.find(({ role }) => role === "owner")!
+  await service.delete(caregiver, own.id)
+  await service.acceptInvitation(caregiver, waiting.id)
+  assert.equal((await service.listCircles(caregiver)).length, limit)
 })
 
 test("only the invited email can answer an invitation, and in time", async () => {

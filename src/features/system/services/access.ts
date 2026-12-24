@@ -14,6 +14,9 @@ export function requireSuperAdmin(user: AuthUser) {
 export const alreadyListed = () =>
   new AppError("system.duplicate", "Ini sudah ada dalam senarai.")
 
+export const notListed = () =>
+  new AppError("system.not_found", "Rekod ini tidak dijumpai.")
+
 export function parseActive(value: unknown) {
   if (typeof value !== "boolean") {
     throw new AppError("system.choice.invalid", "Pilihan ini tidak sah.")

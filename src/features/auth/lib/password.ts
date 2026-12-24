@@ -29,6 +29,8 @@ export async function hashPassword(password: string) {
 
 export async function verifyPassword(password: string, encoded: string) {
   if (encoded.startsWith("scrypt$")) {
+    // As slow as the rest, or it would show that this account exists.
+    await verifyNothing(password)
     return verifyScrypt(password, encoded)
   }
   const [, , , settings, salt, key] = encoded.split("$")

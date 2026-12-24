@@ -10,24 +10,31 @@ import { loginPath, pathAfterLogin, secondStepPath } from "../lib/redirect"
 import { SESSION_MS } from "./auth-service"
 import { getAuthService, getSecondStepService } from "."
 
-const COOKIE = "kb_session"
+/**
+ * Browsers refuse a `__Host-` cookie set by a neighbouring subdomain, which
+ * could otherwise sign someone in to a stranger's account. It needs https.
+ */
+function sessionCookie() {
+  const secure = new URL(getAppUrl()).protocol === "https:"
+  return {
+    name: secure ? "__Host-kb_session" : "kb_session",
+    options: { httpOnly: true, secure, sameSite: "lax", path: "/" },
+  } as const
+}
 
 export async function readSessionToken() {
-  return (await cookies()).get(COOKIE)?.value
+  return (await cookies()).get(sessionCookie().name)?.value
 }
 
 export async function saveSessionToken(token: string) {
-  ;(await cookies()).set(COOKIE, token, {
-    httpOnly: true,
-    secure: getAppUrl().startsWith("https:"),
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MS / 1000,
-  })
+  const { name, options } = sessionCookie()
+  ;(await cookies()).set(name, token, { ...options, maxAge: SESSION_MS / 1000 })
 }
 
 export async function clearSessionToken() {
-  ;(await cookies()).delete(COOKIE)
+  // Not `delete`, whose cookie lacks what `__Host-` asks for.
+  const { name, options } = sessionCookie()
+  ;(await cookies()).set(name, "", { ...options, maxAge: 0 })
 }
 
 /** Asks the database once per request, however many components need the user. */

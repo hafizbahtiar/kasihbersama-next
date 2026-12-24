@@ -21,7 +21,7 @@ export function deployProblems(vars: Record<string, unknown>) {
   if (
     !URL.canParse(url) ||
     new URL(url).protocol !== "https:" ||
-    LOCAL_HOST.test(new URL(url).hostname)
+    LOCAL_HOST.test(new URL(url).hostname.replace(/\.$/, ""))
   ) {
     problems.push(`APP_URL must be the public https address, not "${url}".`)
   }

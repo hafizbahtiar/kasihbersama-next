@@ -4,7 +4,6 @@ import type { ReactNode } from "react"
 import {
   CalendarDaysIcon,
   CarIcon,
-  CircleUserRoundIcon,
   ChevronsUpDownIcon,
   HouseIcon,
   ListTreeIcon,
@@ -69,11 +68,6 @@ export function AppSidebar({ user, circles, handle }: AppSidebarProps) {
                 href="/calendar"
                 icon={CalendarDaysIcon}
                 title="Kalendar saya"
-              />
-              <NavLink
-                href="/profile"
-                icon={CircleUserRoundIcon}
-                title="Profil saya"
               />
               <NavLink href="/vehicles" icon={CarIcon} title="Kenderaan saya" />
             </SidebarMenu>

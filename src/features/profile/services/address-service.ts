@@ -2,10 +2,9 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
 import { cleanText, parsePlace } from "../../system/lib/address.ts"
+import { planOf } from "../../plans/lib/plan.ts"
 import type { AddressRepository } from "../repositories/address-repository.ts"
 import type { AddressInput } from "../types/profile.ts"
-
-export const MAX_ADDRESSES = 10
 
 /** Everyone sees and changes only their own. Only `user` can be trusted. */
 export class AddressService {
@@ -21,10 +20,11 @@ export class AddressService {
 
   async add(user: AuthUser, raw: unknown) {
     const address = parseAddress(raw)
-    if (!(await this.repository.add(user.id, address, MAX_ADDRESSES))) {
+    const { addresses } = planOf(user)
+    if (!(await this.repository.add(user.id, address, addresses))) {
       throw new AppError(
         "address.limit",
-        `Anda boleh menyimpan hingga ${MAX_ADDRESSES} alamat. Padam satu dahulu.`
+        `Anda boleh menyimpan hingga ${addresses} alamat. Padam satu dahulu.`
       )
     }
   }

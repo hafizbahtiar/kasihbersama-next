@@ -51,14 +51,17 @@ export function PrivacyArticle() {
             ditunjukkan kepada circle. Kami membandingkan nombor plat dan casis
             antara akaun. Jika nombor yang sama digunakan untuk kenderaan yang
             berbeza, orang yang merekodkannya dahulu diberitahu, tanpa nama atau
-            butiran akaun lain. Apabila anda memadamnya, semuanya dipadam terus.
+            butiran akaun lain. Jika anda menambah nombor plat yang sudah
+            dikongsi dalam circle anda, nama ahli yang mengongsinya dipaparkan.
+            Apabila anda memadamnya, semuanya dipadam terus.
           </li>
           <li>
             <span className="text-foreground">Circle keluarga:</span> nama
             circle, ahli dan peranan mereka, e-mel orang yang dijemput, dan
             sejarah siapa menukar apa. Pemilik dan pentadbir circle boleh
-            melihat e-mel ahli serta sejarah itu. Circle yang dipadam tidak lagi
-            boleh dibuka sesiapa; hubungi kami untuk memadam datanya terus.
+            melihat e-mel ahli serta sejarah itu, dan orang yang dijemput
+            melihat e-mel penjemputnya. Circle yang dipadam tidak lagi boleh
+            dibuka sesiapa; hubungi kami untuk memadam datanya terus.
           </li>
           <li>
             <span className="text-foreground">Profil keluarga:</span> nama, dan
@@ -82,9 +85,10 @@ export function PrivacyArticle() {
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
             tempat, label, nota dan siapa yang menambahnya. Semua ahli circle
-            yang anda pilih boleh melihatnya. Butiran acara yang dibuang kekal
-            dalam sejarah circle itu. Acara untuk anda sahaja tidak dilihat ahli
-            lain, dan dipadam terus apabila dibuang.
+            yang anda pilih boleh melihatnya. Nama, tarikh, masa dan tempat
+            acara yang dibuang kekal dalam sejarah circle itu, tetapi bukan
+            notanya. Acara untuk anda sahaja tidak dilihat ahli lain, dan
+            dipadam terus apabila dibuang.
           </li>
           <li>
             <span className="text-foreground">Rekod kesihatan:</span> apabila

@@ -15,11 +15,21 @@ import {
 } from "../actions/passkey-actions"
 import type { Proof } from "../types/auth"
 
-export async function addPasskey(name: string, proof: Proof) {
+/** The name it got. Fails with `PROOF_NEEDED` when it takes a password first. */
+export async function addPasskey(proof?: Proof) {
   const optionsJSON = await unwrap(startAddingPasskeyAction(proof))
   const response = await ask(() => startRegistration({ optionsJSON }))
-  await unwrap(finishAddingPasskeyAction(name, response))
+  const name =
+    response.authenticatorAttachment === "cross-platform"
+      ? "Telefon atau kunci keselamatan"
+      : deviceName(navigator.userAgent)
+  return unwrap(finishAddingPasskeyAction(name, response))
 }
+
+const deviceName = (userAgent: string) =>
+  ["iPhone", "iPad", "Android", "Windows", "Mac", "Linux"].find((name) =>
+    userAgent.includes(name)
+  ) ?? "Peranti saya"
 
 export async function loginWithPasskey() {
   const optionsJSON = await unwrap(startPasskeyLoginAction())

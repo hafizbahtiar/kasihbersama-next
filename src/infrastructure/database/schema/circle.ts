@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/sqlite-core"
 
 import { users } from "./auth.ts"
-import { createdAt, id, timestamp } from "./columns.ts"
+import { createdAt, id, isOneOf, timestamp } from "./columns.ts"
 
 /**
  * A circle is the tenant. Every table holding family data carries `circle_id`,
@@ -105,11 +105,45 @@ export const circleInvitations = sqliteTable(
     index("circle_invitations_email_idx").on(t.email),
     index("circle_invitations_invited_by_idx").on(t.invitedBy),
     check(
+      "circle_invitations_email_lowercase",
+      sql`${t.email} = lower(${t.email})`
+    ),
+    check(
       "circle_invitations_role_valid",
       sql`${t.role} in ('admin', 'caregiver', 'viewer')`
     ),
   ]
 )
+
+const CIRCLE_ACTIONS = [
+  "created",
+  "renamed",
+  "deleted",
+  "invited",
+  "invitation_revoked",
+  "invitation_declined",
+  "joined",
+  "role_changed",
+  "removed",
+  "left",
+  "ownership_transferred",
+  "person_added",
+  "person_updated",
+  "person_removed",
+  "task_added",
+  "task_updated",
+  "task_taken",
+  "task_completed",
+  "task_reopened",
+  "task_removed",
+  "shift_added",
+  "shift_updated",
+  "shift_taken",
+  "shift_removed",
+  "event_added",
+  "event_updated",
+  "event_removed",
+] as const
 
 /** Who changed what in a circle. Only ever added to. */
 export const circleEvents = sqliteTable(
@@ -120,37 +154,7 @@ export const circleEvents = sqliteTable(
       .notNull()
       .references(() => circles.id, { onDelete: "cascade" }),
     actorId: text().references(() => users.id, { onDelete: "set null" }),
-    action: text({
-      enum: [
-        "created",
-        "renamed",
-        "deleted",
-        "invited",
-        "invitation_revoked",
-        "invitation_declined",
-        "joined",
-        "role_changed",
-        "removed",
-        "left",
-        "ownership_transferred",
-        "person_added",
-        "person_updated",
-        "person_removed",
-        "task_added",
-        "task_updated",
-        "task_taken",
-        "task_completed",
-        "task_reopened",
-        "task_removed",
-        "shift_added",
-        "shift_updated",
-        "shift_taken",
-        "shift_removed",
-        "event_added",
-        "event_updated",
-        "event_removed",
-      ],
-    }).notNull(),
+    action: text({ enum: CIRCLE_ACTIONS }).notNull(),
     /** The name or email it was about, as it was then. */
     subject: text().notNull(),
     fromRole: text(),
@@ -160,6 +164,7 @@ export const circleEvents = sqliteTable(
   (t) => [
     index("circle_events_circle_idx").on(t.circleId, t.createdAt),
     index("circle_events_actor_idx").on(t.actorId),
+    check("circle_events_action_valid", isOneOf(t.action, CIRCLE_ACTIONS)),
   ]
 )
 

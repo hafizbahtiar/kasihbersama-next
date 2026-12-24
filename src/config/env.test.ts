@@ -21,6 +21,7 @@ test("a deploy needs a public address and a real sender", () => {
     "http://keluarga.my",
     "https://kasihbersama-next.test",
     "https://localhost:3000",
+    "https://localhost.",
     "https://127.0.0.1",
     "https://[::1]",
   ]) {

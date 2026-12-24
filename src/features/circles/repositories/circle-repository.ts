@@ -38,7 +38,12 @@ export interface CircleRepository {
   listEvents(circleId: string): Promise<CircleEvent[]>
   listInvitationsFor(email: string): Promise<ReceivedInvitation[]>
 
-  create(name: string, ownerId: string): Promise<string>
+  /** Undefined when they are in `maxCircles` already. */
+  create(
+    name: string,
+    ownerId: string,
+    maxCircles: number
+  ): Promise<string | undefined>
   rename(actor: MemberRef, name: string): Promise<boolean>
   /** Keeps the rows, out of everyone's reach. */
   delete(actor: MemberRef, name: string): Promise<boolean>
@@ -51,8 +56,15 @@ export interface CircleRepository {
     actor: MemberRef,
     invitation: CircleInvitation
   ): Promise<boolean>
-  /** The circle joined, or undefined when the invitation is not theirs or over. */
-  acceptInvitation(id: string, user: Invitee): Promise<string | undefined>
+  /**
+   * The circle joined, or undefined when the invitation is not theirs or over,
+   * or they are in `maxCircles` already.
+   */
+  acceptInvitation(
+    id: string,
+    user: Invitee,
+    maxCircles: number
+  ): Promise<string | undefined>
   declineInvitation(id: string, user: Invitee): Promise<boolean>
 
   changeRole(

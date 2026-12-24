@@ -318,6 +318,40 @@ test("no more than allowed, also when all are added at once", async () => {
   assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1)
 })
 
+test("a name is made different by itself, and only the owner changes it", async () => {
+  await add()
+  await add()
+  const [first, second] = await service.list(siti)
+  assert.deepEqual([first.name, second.name], ["Telefon", "Telefon 2"])
+  await service.rename(siti, first.id, " Mac  kerja ")
+  await assert.rejects(
+    service.rename(along, first.id, "Dicuri"),
+    code("auth.passkey.gone")
+  )
+  await assert.rejects(service.rename(siti, first.id, ""))
+  assert.equal((await service.list(siti))[0].name, "Mac kerja")
+})
+
+test("a session suspended or unconfirmed meanwhile does not start", async () => {
+  const device = await add()
+  const passkey = (await new D1PasskeyRepository(db).find(
+    base64url(device.id)
+  ))!
+  const start = () =>
+    new D1PasskeyRepository(db).createSession(passkey, {
+      tokenHash: "x",
+      userId: siti.id,
+      newSignCount: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+  await db.update(users).set({ status: "suspended" })
+  assert.equal(await start(), false)
+  await db.update(users).set({ status: "active", emailVerifiedAt: null })
+  assert.equal(await start(), false)
+  await db.update(users).set({ emailVerifiedAt: new Date() })
+  assert.equal(await start(), true)
+})
+
 test("resetting the password removes passkeys someone else may have added", async () => {
   const device = await add()
   const others = await add(along)

@@ -58,16 +58,22 @@ export class D1PostcodeRepository implements PostcodeRepository {
       )
       .get()
     if (taken) {
-      return false
+      return "taken"
     }
-    await this.db.update(postcodes).set(place).where(eq(postcodes.id, id))
-    return true
+    const saved = await this.db
+      .update(postcodes)
+      .set(place)
+      .where(eq(postcodes.id, id))
+      .returning({ id: postcodes.id })
+    return saved.length ? "saved" : "missing"
   }
 
   async setActive(id: string, isActive: boolean) {
-    await this.db
+    const saved = await this.db
       .update(postcodes)
       .set({ isActive })
       .where(eq(postcodes.id, id))
+      .returning({ id: postcodes.id })
+    return saved.length > 0
   }
 }

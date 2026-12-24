@@ -7,6 +7,10 @@ export interface PostcodeRepository {
   findPlaces(postcode: string): Promise<Place[]>
   /** False when it is there already. */
   add(place: PostcodeInput): Promise<boolean>
-  update(id: string, place: PostcodeInput): Promise<boolean>
-  setActive(id: string, isActive: boolean): Promise<void>
+  update(
+    id: string,
+    place: PostcodeInput
+  ): Promise<"saved" | "taken" | "missing">
+  /** False when there is no such row. */
+  setActive(id: string, isActive: boolean): Promise<boolean>
 }

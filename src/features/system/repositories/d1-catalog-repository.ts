@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm"
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
@@ -148,10 +148,19 @@ export class D1CatalogRepository implements CatalogRepository {
     }))
   }
 
-  async resolve(type: BrandType, names: CatalogNames): Promise<CatalogPick> {
-    const brandId = await this.findByName("brand", type, names.brand)
-    const modelId = await this.findByName("model", brandId, names.model)
-    const variantId = await this.findByName("variant", modelId, names.variant)
+  async resolve(
+    type: BrandType,
+    names: CatalogNames,
+    kept: string[] = []
+  ): Promise<CatalogPick> {
+    const brandId = await this.findByName("brand", type, names.brand, kept)
+    const modelId = await this.findByName("model", brandId, names.model, kept)
+    const variantId = await this.findByName(
+      "variant",
+      modelId,
+      names.variant,
+      kept
+    )
     return {
       brandId,
       modelId,
@@ -165,7 +174,8 @@ export class D1CatalogRepository implements CatalogRepository {
   private async findByName(
     level: CatalogLevel,
     parentId: string | null,
-    name: string | null
+    name: string | null,
+    kept: string[]
   ) {
     if (!parentId || !name) {
       return null
@@ -174,7 +184,13 @@ export class D1CatalogRepository implements CatalogRepository {
     const row = await this.db
       .select({ id: table.id })
       .from(table)
-      .where(and(eq(parent, parentId), isNamed(table.name, name)))
+      .where(
+        and(
+          eq(parent, parentId),
+          isNamed(table.name, name),
+          or(eq(table.isActive, true), inArray(table.id, kept))
+        )
+      )
       .get()
     return row?.id ?? null
   }

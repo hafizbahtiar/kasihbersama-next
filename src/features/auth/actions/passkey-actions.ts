@@ -1,6 +1,7 @@
 "use server"
 
 import { toActionResult } from "@/shared/lib/action-result"
+import { AppError } from "@/shared/lib/app-error"
 
 import {
   getAuthService,
@@ -8,29 +9,36 @@ import {
   getSecondStepService,
 } from "../services"
 import { clientIp } from "../services/client-ip"
-import { requireUser, saveSessionToken } from "../services/session"
+import {
+  readSessionToken,
+  requireUser,
+  saveSessionToken,
+} from "../services/session"
 import type { AuthUser, Proof } from "../types/auth"
+import { PROOF_NEEDED } from "../types/passkey"
 
-/** Or someone at an unlocked browser could give themselves a way back in. */
-async function withProof<T>(
-  { password, code }: Proof,
-  work: (user: AuthUser) => Promise<T>
-) {
-  const user = await requireUser("/security")
-  return toActionResult(async () => {
-    await getAuthService().confirmPassword(
-      user.email,
-      password,
-      await clientIp()
-    )
-    // Last, because a code works once.
-    await getSecondStepService().confirmIfOn(user.id, code)
-    return work(user)
-  })
+async function confirmProof(user: AuthUser, { password, code }: Proof) {
+  await getAuthService().confirmPassword(user.email, password, await clientIp())
+  // Last, because a code works once.
+  await getSecondStepService().confirmIfOn(user.id, code)
 }
 
-export async function startAddingPasskeyAction(proof: Proof) {
-  return withProof(proof, (user) => getPasskeyService().startAdding(user))
+/**
+ * Asks for proof only when signing in is a while ago. Otherwise someone at an
+ * unlocked browser could give themselves a way back in.
+ */
+export async function startAddingPasskeyAction(proof?: Proof) {
+  const user = await requireUser("/security")
+  return toActionResult(async () => {
+    if (proof) {
+      await confirmProof(user, proof)
+    } else if (
+      !(await getAuthService().isRecentLogin((await readSessionToken()) ?? ""))
+    ) {
+      throw new AppError(PROOF_NEEDED, "Sahkan bahawa ini anda dahulu.")
+    }
+    return getPasskeyService().startAdding(user)
+  })
 }
 
 export async function finishAddingPasskeyAction(
@@ -43,8 +51,17 @@ export async function finishAddingPasskeyAction(
   )
 }
 
+export async function renamePasskeyAction(id: string, name: string) {
+  const user = await requireUser("/security")
+  return toActionResult(() => getPasskeyService().rename(user, id, name))
+}
+
 export async function removePasskeyAction(id: string, proof: Proof) {
-  return withProof(proof, (user) => getPasskeyService().remove(user, id))
+  const user = await requireUser("/security")
+  return toActionResult(async () => {
+    await confirmProof(user, proof)
+    await getPasskeyService().remove(user, id)
+  })
 }
 
 export async function startPasskeyLoginAction() {

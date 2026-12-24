@@ -1,14 +1,15 @@
 import { and, asc, eq, lte, sql, type SQL } from "drizzle-orm"
+import type { BatchItem } from "drizzle-orm/batch"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { calendarEvents } from "../../../infrastructure/database/schema/index.ts"
 import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import {
-  holds,
-  recordChange,
+  allHold,
+  recordChanges,
 } from "../../circles/repositories/record-change.ts"
 import type { FamilyEventInput } from "../types/calendar.ts"
-import type { EventRepository } from "./event-repository.ts"
+import type { EventChange, EventRepository } from "./event-repository.ts"
 
 const COLUMNS = {
   id: calendarEvents.id,
@@ -57,52 +58,71 @@ export class D1EventRepository implements EventRepository {
       .get()
   }
 
-  async add(actor: MemberRef, input: FamilyEventInput, subject: string) {
-    const { circleId, userId: actorId } = actor
+  async add(actors: MemberRef[], input: FamilyEventInput, subject: string) {
     const { title, day, startsAt, endsOn, endsAt, place, label, notes } = input
-    return recordChange(
+    const rows = actors.map(({ circleId, userId }) => ({
+      id: crypto.randomUUID(),
+      circleId,
+      userId,
+    }))
+    return recordChanges(
       this.db,
-      { circleId, actorId, action: "event_added", subject },
-      holds(actor),
+      actors.map(({ circleId, userId: actorId }) => ({
+        circleId,
+        actorId,
+        action: "event_added",
+        subject,
+      })),
+      allHold(actors),
       (recorded) => [
         this.db.insert(calendarEvents).select(sql`
-          select ${crypto.randomUUID()}, ${circleId}, ${title}, ${day},
-            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${label}, ${notes}, ${actorId}, ${Date.now()}
-          where ${recorded}`),
+          select r.value->>'id', r.value->>'circleId', ${title}, ${day},
+            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${label}, ${notes},
+            r.value->>'userId', ${Date.now()}
+          from json_each(${JSON.stringify(rows)}) r where ${recorded}`),
       ]
     )
   }
 
-  async update(
-    actor: MemberRef,
-    id: string,
-    input: FamilyEventInput,
-    subject: string
+  async update(changes: EventChange[], input: FamilyEventInput) {
+    return this.change(changes, "event_updated", (isChanged) =>
+      this.db.update(calendarEvents).set(input).where(isChanged)
+    )
+  }
+
+  async remove(changes: EventChange[]) {
+    return this.change(changes, "event_removed", (isChanged) =>
+      this.db.delete(calendarEvents).where(isChanged)
+    )
+  }
+
+  private change(
+    changes: EventChange[],
+    action: "event_updated" | "event_removed",
+    apply: (isChanged: SQL) => BatchItem<"sqlite">
   ) {
-    const { circleId, userId: actorId } = actor
-    return recordChange(
-      this.db,
-      { circleId, actorId, action: "event_updated", subject },
-      canChange(actor, id),
-      (recorded) => [
-        this.db
-          .update(calendarEvents)
-          .set(input)
-          .where(and(isEvent(circleId, id), recorded)),
-      ]
+    const refs = JSON.stringify(
+      changes.map(({ actor, id }) => ({ id, circleId: actor.circleId }))
     )
-  }
-
-  async remove(actor: MemberRef, id: string, subject: string) {
-    const { circleId, userId: actorId } = actor
-    return recordChange(
+    return recordChanges(
       this.db,
-      { circleId, actorId, action: "event_removed", subject },
-      canChange(actor, id),
+      changes.map(({ actor, subject }) => ({
+        circleId: actor.circleId,
+        actorId: actor.userId,
+        action,
+        subject,
+      })),
+      sql`${allHold(changes.map(({ actor }) => actor))} and not exists (
+        select 1 from json_each(${refs}) r where not exists (
+          select 1 from calendar_events v where v.id = r.value->>'id'
+            and v.circle_id = r.value->>'circleId'
+        )
+      )`,
       (recorded) => [
-        this.db
-          .delete(calendarEvents)
-          .where(and(isEvent(circleId, id), recorded)),
+        // Each pair was checked by the condition above.
+        apply(sql`${recorded}
+          and ${calendarEvents.id} in (select value->>'id' from json_each(${refs}))
+          and ${calendarEvents.circleId} in (select value->>'circleId' from json_each(${refs}))`),
       ]
     )
   }
@@ -110,9 +130,3 @@ export class D1EventRepository implements EventRepository {
 
 const isEvent = (circleId: string, id: string) =>
   and(eq(calendarEvents.circleId, circleId), eq(calendarEvents.id, id))
-
-const canChange = (actor: MemberRef, id: string): SQL =>
-  sql`${holds(actor)} and exists (
-    select 1 from calendar_events v
-    where v.id = ${id} and v.circle_id = ${actor.circleId}
-  )`

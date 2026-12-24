@@ -6,11 +6,12 @@ export function networkOf(ip: string) {
   if (!ip.includes(":")) {
     return ip
   }
-  if (ip.includes(".")) {
-    // IPv4 written as IPv6, such as ::ffff:203.0.113.1.
-    return ip.slice(ip.lastIndexOf(":") + 1)
-  }
-  const [head, tail] = ip.split("::")
+  // The last four bytes may be written as IPv4, such as ::ffff:203.0.113.1.
+  const plain = ip.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_, ...bytes) => {
+    const [a, b, c, d] = bytes.map(Number)
+    return `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`
+  })
+  const [head, tail] = plain.split("::")
   const start = head ? head.split(":") : []
   const end = tail ? tail.split(":") : []
   const gap =
@@ -18,6 +19,12 @@ export function networkOf(ip: string) {
   const groups = [...start, ...Array<string>(gap).fill("0"), ...end].map(
     (group) => parseInt(group, 16)
   )
+  if (groups.slice(0, 5).every((group) => !group) && groups[5] === 0xffff) {
+    return groups
+      .slice(6)
+      .flatMap((group) => [group >> 8, group & 0xff])
+      .join(".")
+  }
   const [a, b, c, d] = groups
   return `${[a, b, c, d & 0xff00].map((group) => group.toString(16)).join(":")}::/56`
 }

@@ -25,6 +25,10 @@ export interface CatalogRepository {
   setActive(level: CatalogLevel, id: string, isActive: boolean): Promise<void>
   /** Only what is switched on. */
   listChoices(): Promise<BrandChoice[]>
-  /** Finds rows switched off too, so an old vehicle keeps its link. */
-  resolve(type: BrandType, names: CatalogNames): Promise<CatalogPick>
+  /** Finds rows switched off only when in `kept`, so an old vehicle keeps its link. */
+  resolve(
+    type: BrandType,
+    names: CatalogNames,
+    kept?: string[]
+  ): Promise<CatalogPick>
 }

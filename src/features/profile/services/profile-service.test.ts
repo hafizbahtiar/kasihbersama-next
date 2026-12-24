@@ -54,14 +54,14 @@ beforeEach(async () => {
   owner = await addUser("pemilik")
   member = await addUser("ahli")
   outsider = await addUser("orang-luar")
-  circleId = await circleRepository.create("Keluarga", owner.id)
+  circleId = (await circleRepository.create("Keluarga", owner.id, 9))!
   await db
     .insert(circleMembers)
     .values({ circleId, userId: member.id, role: "viewer" })
 })
 
 test("a circle sees only what was shared with it", async () => {
-  const other = await circleRepository.create("Lain", member.id)
+  const other = (await circleRepository.create("Lain", member.id, 9))!
   await service.save(member, FULL)
   assert.deepEqual(await service.listShared(owner, circleId), {})
 

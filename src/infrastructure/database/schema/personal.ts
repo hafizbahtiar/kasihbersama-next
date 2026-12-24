@@ -96,6 +96,7 @@ export const profileShares = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.circleId, t.userId] }),
+    index("profile_shares_user_idx").on(t.userId),
     foreignKey({
       columns: [t.circleId, t.userId],
       foreignColumns: [circleMembers.circleId, circleMembers.userId],

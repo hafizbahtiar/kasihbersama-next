@@ -6,5 +6,7 @@ declare global {
     DB: D1Database
     APP_URL?: string
     DATA_KEY?: string
+    MAIL_FROM?: string
+    RESEND_API_KEY?: string
   }
 }

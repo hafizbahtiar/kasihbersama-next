@@ -239,11 +239,14 @@ function CircleTree({
   )
 }
 
-/** Dashed while a later page, or this one, is pointed at or focused. */
+/**
+ * Dashed while a later page, or this one, is pointed at or focused. Only with a
+ * mouse: a phone focuses a link by itself when the sidebar opens.
+ */
 const LATER_HINT =
-  "group-has-[~*_:focus-visible]/branch:stroke-brand group-has-[~*_:focus-visible]/branch:[stroke-dasharray:5_3] pointer-fine:group-has-[~*:hover]/branch:stroke-brand pointer-fine:group-has-[~*:hover]/branch:[stroke-dasharray:5_3]"
+  "pointer-fine:group-has-[~*_:focus-visible]/branch:stroke-brand pointer-fine:group-has-[~*_:focus-visible]/branch:[stroke-dasharray:5_3] pointer-fine:group-has-[~*:hover]/branch:stroke-brand pointer-fine:group-has-[~*:hover]/branch:[stroke-dasharray:5_3]"
 const OWN_HINT =
-  "group-has-focus-visible/branch:stroke-brand group-has-focus-visible/branch:[stroke-dasharray:5_3] pointer-fine:group-hover/branch:stroke-brand pointer-fine:group-hover/branch:[stroke-dasharray:5_3]"
+  "pointer-fine:group-has-focus-visible/branch:stroke-brand pointer-fine:group-has-focus-visible/branch:[stroke-dasharray:5_3] pointer-fine:group-hover/branch:stroke-brand pointer-fine:group-hover/branch:[stroke-dasharray:5_3]"
 
 /**
  * One page's piece of the tree: solid down to the current page. The three parts

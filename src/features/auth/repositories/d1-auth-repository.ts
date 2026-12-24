@@ -1,4 +1,14 @@
-import { and, eq, gt, inArray, lt, not, notInArray, sql } from "drizzle-orm"
+import {
+  and,
+  eq,
+  gt,
+  inArray,
+  lt,
+  not,
+  notInArray,
+  sql,
+  type SQL,
+} from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
@@ -118,6 +128,23 @@ export class D1AuthRepository implements AuthRepository {
     return row && toAuthUser(row)
   }
 
+  async provedSince(tokenHash: string, since: Date) {
+    const row = await this.db
+      .select({ id: sessions.id })
+      .from(sessionTokens)
+      .innerJoin(sessions, eq(sessions.id, sessionTokens.sessionId))
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(
+        and(
+          liveCookie(tokenHash),
+          not(owesSecondStep),
+          sql`coalesce(${sessions.secondStepAt}, ${sessions.createdAt}) > ${since.getTime()}`
+        )
+      )
+      .get()
+    return row !== undefined
+  }
+
   async deleteSession(tokenHash: string) {
     await this.db
       .delete(sessions)
@@ -232,7 +259,10 @@ export class D1AuthRepository implements AuthRepository {
         )
         .returning({ id: users.id }),
       // A reset link in the old inbox must not open the account any more.
-      this.deleteLinks(owner),
+      this.deleteLinks(
+        owner,
+        sql`exists (select 1 from users u where u.id in ${owner} and u.email = ${newEmail})`
+      ),
     ])
     return changed.length > 0
   }
@@ -244,6 +274,9 @@ export class D1AuthRepository implements AuthRepository {
     sessionTokenHash,
     newSessionTokenHash,
   }: Parameters<AuthRepository["changePassword"]>[0]) {
+    // When two changes meet, the one that lost must not end anything. The new
+    // hash is salted, so only this change can have written it.
+    const isChanged = sql`exists (select 1 from ${userCredentials} where ${userCredentials.userId} = ${userId} and ${userCredentials.passwordHash} = ${newHash})`
     const [changed] = await this.db.batch([
       this.db
         .update(userCredentials)
@@ -257,21 +290,26 @@ export class D1AuthRepository implements AuthRepository {
         .returning({ userId: userCredentials.userId }),
       this.db
         .delete(sessions)
-        .where(this.otherSessions(userId, sessionTokenHash)),
-      this.db.delete(emailTokens).where(eq(emailTokens.userId, userId)),
+        .where(and(this.otherSessions(userId, sessionTokenHash), isChanged)),
+      this.db
+        .delete(emailTokens)
+        .where(and(eq(emailTokens.userId, userId), isChanged)),
       this.db
         .update(sessionTokens)
         .set({ tokenHash: newSessionTokenHash })
-        .where(eq(sessionTokens.tokenHash, sessionTokenHash)),
+        .where(and(eq(sessionTokens.tokenHash, sessionTokenHash), isChanged)),
     ])
     return changed.length > 0
   }
 
   /** Every unused link of this person, whatever it is for. */
-  private deleteLinks(owner: ReturnType<D1AuthRepository["tokenOwner"]>) {
+  private deleteLinks(
+    owner: ReturnType<D1AuthRepository["tokenOwner"]>,
+    when?: SQL
+  ) {
     return this.db
       .delete(emailTokens)
-      .where(sql`${emailTokens.userId} in ${owner}`)
+      .where(and(sql`${emailTokens.userId} in ${owner}`, when))
       .returning({ userId: emailTokens.userId })
   }
 
@@ -291,7 +329,9 @@ export class D1AuthRepository implements AuthRepository {
     return and(
       eq(emailTokens.tokenHash, tokenHash),
       eq(emailTokens.purpose, purpose),
-      gt(emailTokens.expiresAt, new Date())
+      gt(emailTokens.expiresAt, new Date()),
+      // Links sent before a suspension change nothing during it.
+      sql`exists (select 1 from users u where u.id = ${emailTokens.userId} and u.status = 'active')`
     )
   }
 

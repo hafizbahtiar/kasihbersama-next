@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "88044936-cb2b-4034-94b1-50a89e9d9d7a",
+  "id": "03eebfd0-3873-459d-af0d-bb25f9492ee1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -51,12 +51,13 @@
         }
       },
       "indexes": {
-        "authenticators_user_idx": {
-          "name": "authenticators_user_idx",
+        "authenticators_name_key": {
+          "name": "authenticators_name_key",
           "columns": [
-            "user_id"
+            "user_id",
+            "lower(\"name\")"
           ],
-          "isUnique": false
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -881,7 +882,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "circle_events_action_valid": {
+          "name": "circle_events_action_valid",
+          "value": "\"circle_events\".\"action\" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'shift_added', 'shift_updated', 'shift_taken', 'shift_removed', 'event_added', 'event_updated', 'event_removed')"
+        }
+      }
     },
     "circle_invitations": {
       "name": "circle_invitations",
@@ -991,6 +997,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "circle_invitations_email_lowercase": {
+          "name": "circle_invitations_email_lowercase",
+          "value": "\"circle_invitations\".\"email\" = lower(\"circle_invitations\".\"email\")"
+        },
         "circle_invitations_role_valid": {
           "name": "circle_invitations_role_valid",
           "value": "\"circle_invitations\".\"role\" in ('admin', 'caregiver', 'viewer')"
@@ -1483,6 +1493,20 @@
           "columns": [
             "circle_id",
             "assignee_id"
+          ],
+          "isUnique": false
+        },
+        "tasks_created_by_idx": {
+          "name": "tasks_created_by_idx",
+          "columns": [
+            "created_by"
+          ],
+          "isUnique": false
+        },
+        "tasks_completed_by_idx": {
+          "name": "tasks_completed_by_idx",
+          "columns": [
+            "completed_by"
           ],
           "isUnique": false
         }
@@ -2188,7 +2212,15 @@
           "default": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "profile_shares_user_idx": {
+          "name": "profile_shares_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {
         "profile_shares_circle_id_user_id_circle_members_circle_id_user_id_fk": {
           "name": "profile_shares_circle_id_user_id_circle_members_circle_id_user_id_fk",
@@ -3096,6 +3128,13 @@
   },
   "internal": {
     "indexes": {
+      "authenticators_name_key": {
+        "columns": {
+          "lower(\"name\")": {
+            "isExpression": true
+          }
+        }
+      },
       "postcodes_place_key": {
         "columns": {
           "lower(\"city\")": {

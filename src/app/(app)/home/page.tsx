@@ -5,6 +5,7 @@ import { requireUser } from "@/features/auth/services/session"
 import { CircleList } from "@/features/circles/components/circle-list"
 import { ReceivedInvitations } from "@/features/circles/components/received-invitations"
 import { getCircleService } from "@/features/circles/services"
+import { planOf } from "@/features/plans/lib/plan"
 
 export const metadata: Metadata = { title: "Laman utama" }
 
@@ -22,7 +23,7 @@ export default async function HomePage() {
       {invitations.length ? (
         <ReceivedInvitations invitations={invitations} />
       ) : null}
-      <CircleList circles={circles} />
+      <CircleList circles={circles} limit={planOf(user).circles} />
     </div>
   )
 }

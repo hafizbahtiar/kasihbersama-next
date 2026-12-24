@@ -90,15 +90,16 @@ export function EventFields({
 }
 
 export function readEventFields(form: FormData): FamilyEventInput {
-  const label = String(form.get("label"))
+  const text = (name: string) => String(form.get(name) ?? "")
+  const label = text("label") || NO_LABEL
   return {
-    title: String(form.get("title")),
-    day: String(form.get("day")),
-    startsAt: String(form.get("startsAt")) || null,
-    endsOn: String(form.get("endsOn")) || null,
-    endsAt: String(form.get("endsAt")) || null,
-    place: String(form.get("place")) || null,
+    title: text("title"),
+    day: text("day"),
+    startsAt: text("startsAt") || null,
+    endsOn: text("endsOn") || null,
+    endsAt: text("endsAt") || null,
+    place: text("place") || null,
     label: label === NO_LABEL ? null : (label as EventLabel),
-    notes: String(form.get("notes")) || null,
+    notes: text("notes") || null,
   }
 }

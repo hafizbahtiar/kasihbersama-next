@@ -36,6 +36,8 @@ const DAY = 24 * HOUR
 export const SESSION_MS = 30 * DAY
 /** How long there is to pass the second step. */
 export const PENDING_SESSION_MS = 15 * MINUTE
+/** How long signing in counts as proof that it is still the same person. */
+const PROOF_MS = 10 * MINUTE
 const PASSWORD_WINDOW = 15 * MINUTE
 const TRIES_PER_NETWORK = 5
 /** Across all networks. High, or a few strangers could lock the owner out. */
@@ -312,6 +314,14 @@ export class AuthService {
     return this.deps.repository.findSessionUser(hashToken(sessionToken))
   }
 
+  /** They signed in so recently that asking again would only annoy. */
+  isRecentLogin(sessionToken: string) {
+    return this.deps.repository.provedSince(
+      hashToken(sessionToken),
+      new Date(Date.now() - PROOF_MS)
+    )
+  }
+
   logout(sessionToken: string) {
     return this.deps.repository.deleteSession(hashToken(sessionToken))
   }
@@ -324,11 +334,10 @@ export class AuthService {
     )
   }
 
-  endOtherSessions(userId: string, sessionToken: string) {
-    return this.deps.repository.deleteOtherSessions(
-      userId,
-      hashToken(sessionToken)
-    )
+  /** Asks for no password: it must be quick when something is wrong. */
+  async endOtherSessions({ id, email }: AuthUser, sessionToken: string) {
+    await this.deps.repository.deleteOtherSessions(id, hashToken(sessionToken))
+    this.tellOwner(email, "Semua log masuk anda di tempat lain ditamatkan")
   }
 
   /** Answers the same whether or not the account exists. */
@@ -373,8 +382,9 @@ export class AuthService {
    * Also ends every session and removes every passkey, in case someone else had
    * the old password.
    */
-  async resetPassword(rawToken: string, rawPassword: string) {
+  async resetPassword(rawToken: string, rawPassword: string, ip: string) {
     const tokenHash = hashToken(parseToken(rawToken))
+    await this.limitByIp("use_reset_link", ip, 30, 15 * MINUTE)
     const { repository } = this.deps
     // Checked first because hashing is slow, and again when the link is spent.
     const email = await repository.findEmailTokenOwner(

@@ -135,6 +135,15 @@ export class D1PasskeyRepository implements PasskeyRepository {
     return created.length > 0
   }
 
+  async rename(userId: string, id: string, name: string) {
+    const renamed = await this.db
+      .update(passkeys)
+      .set({ name })
+      .where(and(eq(passkeys.userId, userId), eq(passkeys.credentialId, id)))
+      .returning({ id: passkeys.credentialId })
+    return renamed.length > 0
+  }
+
   async delete(userId: string, id: string) {
     const deleted = await this.db
       .delete(passkeys)

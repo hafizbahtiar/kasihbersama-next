@@ -5,7 +5,7 @@
 // laluan", which also proves the inbox is theirs.
 import { spawnSync } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
-import { writeFileSync } from "node:fs"
+import { chmodSync, writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 
 import { hashPassword } from "../src/features/auth/lib/password.ts"
@@ -49,7 +49,13 @@ function execute(sql) {
     console.error(stdout)
     process.exit(status ?? 1)
   }
-  return JSON.parse(stdout).at(-1).results
+  try {
+    return JSON.parse(stdout).at(-1).results
+  } catch {
+    console.error(`Wrangler answered something else than JSON:\n${stdout}`)
+    console.error("It is safe to run this again.")
+    process.exit(1)
+  }
 }
 
 execute(`INSERT INTO users (id, email, display_name, platform_role, created_at)
@@ -94,4 +100,6 @@ If you change the password in the app, this file is out of date.
 `,
   { mode: 0o600 }
 )
+// `mode` counts only for a new file.
+chmodSync("CREDENTIALS.md", 0o600)
 console.log("Super admin ready. The login details are in CREDENTIALS.md.")

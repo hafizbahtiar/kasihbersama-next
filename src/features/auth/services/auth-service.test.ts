@@ -251,9 +251,10 @@ test("ending other logins keeps this one, and nobody else's change", async () =>
     expiresAt: new Date(Date.now() + 60_000),
   })
 
-  const { id } = (await auth.currentUser(here))!
+  const user = (await auth.currentUser(here))!
+  const { id } = user
   assert.equal(await auth.countOtherSessions(id, here), 1)
-  await auth.endOtherSessions(id, here)
+  await auth.endOtherSessions(user, here)
   assert.equal(await auth.countOtherSessions(id, here), 0)
   assert.ok(await auth.currentUser(here))
   assert.equal(await auth.currentUser(there), undefined)
@@ -283,14 +284,14 @@ test("a leaked password is refused, and the reset link survives it", async () =>
   await settle()
   const link = lastToken()
   await assert.rejects(
-    auth.resetPassword(link, LEAKED),
+    auth.resetPassword(link, LEAKED, IP),
     code("auth.password.breached")
   )
   await assert.rejects(
-    auth.resetPassword(link, EMAIL),
+    auth.resetPassword(link, EMAIL, IP),
     code("auth.password.weak")
   )
-  await auth.resetPassword(link, "kata-baharu-1")
+  await auth.resetPassword(link, "kata-baharu-1", IP)
 })
 
 test("five wrong passwords stop that network, even all at once", async () => {
@@ -338,7 +339,7 @@ test("guesses spread over many networks stop, and a reset link lets the owner in
   )
   await auth.forgotPassword(EMAIL, IP)
   await settle()
-  await auth.resetPassword(lastToken(), "kata-baharu-1")
+  await auth.resetPassword(lastToken(), "kata-baharu-1", IP)
   await auth.login(EMAIL, "kata-baharu-1", IP)
 })
 
@@ -373,7 +374,7 @@ test("registering someone else's email does not get their account", async () => 
   // Choosing a password through their inbox gives the owner the account.
   await auth.forgotPassword(EMAIL, IP)
   await settle()
-  await auth.resetPassword(lastToken(), PASSWORD)
+  await auth.resetPassword(lastToken(), PASSWORD, IP)
   await auth.login(EMAIL, PASSWORD, IP)
   await assert.rejects(
     auth.login(EMAIL, attackerPassword, STRANGER),
@@ -390,10 +391,10 @@ test("a stranger's requests leave the owner's reset link working", async () => {
   await settle()
   const newest = lastToken()
   assert.notEqual(newest, mine)
-  await auth.resetPassword(mine, "kata-baharu-1")
+  await auth.resetPassword(mine, "kata-baharu-1", IP)
   // Using one ends the others.
   await assert.rejects(
-    auth.resetPassword(newest, "kata-baharu-2"),
+    auth.resetPassword(newest, "kata-baharu-2", IP),
     code("auth.token.invalid")
   )
 })
@@ -405,7 +406,7 @@ test("a reset link works once and signs everyone out", async () => {
   await settle()
   const link = lastToken()
   assert.equal(
-    passed(await times(3, () => auth.resetPassword(link, "kata-baharu-1"))),
+    passed(await times(3, () => auth.resetPassword(link, "kata-baharu-1", IP))),
     1
   )
   assert.equal(await auth.currentUser(session), undefined)
@@ -420,7 +421,7 @@ test("a link for one purpose, or one that expired, does nothing", async () => {
   await register()
   const verifyLink = lastToken()
   await assert.rejects(
-    auth.resetPassword(verifyLink, "kata-baharu-1"),
+    auth.resetPassword(verifyLink, "kata-baharu-1", IP),
     code("auth.token.invalid")
   )
   await db.update(emailTokens).set({ expiresAt: new Date(1) })
@@ -474,7 +475,7 @@ test("a seeded super admin has no password until they choose one", async () => {
   )
   await auth.forgotPassword(EMAIL, IP)
   await settle()
-  await auth.resetPassword(lastToken(), PASSWORD)
+  await auth.resetPassword(lastToken(), PASSWORD, IP)
   // Signed in only after the second step: see second-step-service.test.ts.
   const session = await auth.login(EMAIL, PASSWORD, IP)
   assert.equal(await auth.currentUser(session), undefined)
@@ -498,6 +499,80 @@ test("suspended people and expired sessions are signed out", async () => {
   const later = await auth.login(EMAIL, PASSWORD, IP)
   await db.update(sessions).set({ expiresAt: new Date(1) })
   assert.equal(await auth.currentUser(later), undefined)
+})
+
+test("a suspension ends the links sent before it, and starts no session", async () => {
+  await registerVerified()
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const reset = lastToken()
+  const repository = new D1AuthRepository(db)
+  const { id, passwordHash } = (await repository.findAccount(EMAIL))!
+  await db.update(users).set({ status: "suspended" })
+  assert.equal(await db.$count(emailTokens), 0)
+  assert.equal(
+    await repository.createSession({
+      tokenHash: "x",
+      userId: id,
+      passwordHash: passwordHash!,
+      expiresAt: new Date(Date.now() + 60_000),
+    }),
+    false
+  )
+  // Nor one that slipped in during it.
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  await assert.rejects(
+    auth.resetPassword(lastToken(), "payung-merah-besar", IP),
+    code("auth.token.invalid")
+  )
+  await db.update(users).set({ status: "active" })
+  await assert.rejects(
+    auth.resetPassword(reset, "payung-merah-besar", IP),
+    code("auth.token.invalid")
+  )
+})
+
+test("a change that comes too late undoes nothing", async () => {
+  const { session, user } = await signIn()
+  const other = await auth.login(EMAIL, PASSWORD, STRANGER)
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const repository = new D1AuthRepository(db)
+  assert.equal(
+    await repository.changePassword({
+      userId: user.id,
+      oldHash: "not-any-more",
+      newHash: "x",
+      sessionTokenHash: hashToken(session),
+      newSessionTokenHash: "y",
+    }),
+    false
+  )
+  assert.ok(await auth.currentUser(session))
+  assert.ok(await auth.currentUser(other))
+
+  await repository.saveEmailToken({
+    tokenHash: "change",
+    userId: user.id,
+    purpose: "change_email",
+    expiresAt: new Date(Date.now() + 60_000),
+    newEmail: "ali@example.com",
+  })
+  await db
+    .insert(users)
+    .values({ email: "ali@example.com", displayName: "Ali" })
+  assert.equal(await repository.changeEmail("change"), false)
+  await auth.resetPassword(lastToken(), "payung-merah-besar", IP)
+})
+
+test("trying reset links is limited by network", async () => {
+  const attempt = (ip: string) => auth.resetPassword("x".repeat(43), "y", ip)
+  for (let count = 0; count < 30; count++) {
+    await assert.rejects(attempt(IP), code("auth.token.invalid"))
+  }
+  await assert.rejects(attempt(IP), code("rate_limit.exceeded"))
+  await assert.rejects(attempt(STRANGER), code("auth.token.invalid"))
 })
 
 const NEW_EMAIL = "siti.baharu@example.com"
@@ -537,7 +612,7 @@ test("changing the password ends every other way in", async () => {
     assert.equal(await auth.currentUser(token), undefined)
   }
   await assert.rejects(
-    auth.resetPassword(reset, "payung-merah-besar"),
+    auth.resetPassword(reset, "payung-merah-besar", IP),
     code("auth.token.invalid")
   )
   await assert.rejects(
@@ -577,7 +652,7 @@ test("the email changes only once its inbox and the password agree", async () =>
   )
   // One kind of link is no good as another.
   await assert.rejects(
-    auth.resetPassword(link, "payung-merah-besar"),
+    auth.resetPassword(link, "payung-merah-besar", IP),
     code("auth.token.invalid")
   )
   await auth.confirmEmail(link, PASSWORD, STRANGER)
@@ -590,7 +665,7 @@ test("the email changes only once its inbox and the password agree", async () =>
   // The old inbox is told, and its links no longer open the account.
   assert.equal(mails.at(-1)?.to, EMAIL)
   await assert.rejects(
-    auth.resetPassword(oldReset, "payung-merah-besar"),
+    auth.resetPassword(oldReset, "payung-merah-besar", IP),
     code("auth.token.invalid")
   )
   await auth.login(NEW_EMAIL, PASSWORD, IP)
@@ -642,7 +717,7 @@ test("a new password stops an email change that someone else asked for", async (
   const link = linkTo(NEW_EMAIL)!
   await auth.forgotPassword(EMAIL, IP)
   await settle()
-  await auth.resetPassword(linkTo(EMAIL)!, "payung-merah-besar")
+  await auth.resetPassword(linkTo(EMAIL)!, "payung-merah-besar", IP)
   await assert.rejects(
     auth.confirmEmail(link, "payung-merah-besar", STRANGER),
     code("auth.token.invalid")

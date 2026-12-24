@@ -32,7 +32,8 @@ export interface PasskeyRepository {
   find(id: string): Promise<StoredPasskey | undefined>
   /** False when it is known already, or there are as many as allowed. */
   create(passkey: NewPasskey): Promise<boolean>
-  /** False when it is gone already. */
+  /** Both false when it is gone already. */
+  rename(userId: string, id: string, name: string): Promise<boolean>
   delete(userId: string, id: string): Promise<boolean>
   /** False when it was removed, or used elsewhere, since it was read. */
   createSession(

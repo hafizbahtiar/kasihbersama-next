@@ -172,21 +172,29 @@ export class D1CircleRepository implements CircleRepository {
       .orderBy(desc(circleInvitations.createdAt))
   }
 
-  async create(name: string, ownerId: string) {
+  async create(name: string, ownerId: string, maxCircles: number) {
     const id = crypto.randomUUID()
-    await this.db.batch([
-      this.db.insert(circles).values({ id, name }),
+    const now = Date.now()
+    const isCreated = sql`exists (select 1 from circles c where c.id = ${id})`
+    const [created] = await this.db.batch([
+      this.db
+        .insert(circles)
+        .select(
+          sql`select ${id}, ${name}, ${now}, null where ${this.hasRoom(ownerId, maxCircles)}`
+        )
+        .returning({ id: circles.id }),
       this.db
         .insert(circleMembers)
-        .values({ circleId: id, userId: ownerId, role: "owner" }),
-      this.db.insert(circleEvents).values({
-        circleId: id,
-        actorId: ownerId,
-        action: "created",
-        subject: name,
-      }),
+        .select(
+          sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null where ${isCreated}`
+        ),
+      this.db
+        .insert(circleEvents)
+        .select(
+          sql`select ${crypto.randomUUID()}, ${id}, ${ownerId}, 'created', ${name}, null, null, ${now} where ${isCreated}`
+        ),
     ])
-    return id
+    return created[0]?.id
   }
 
   async rename(actor: MemberRef, name: string) {
@@ -297,7 +305,8 @@ export class D1CircleRepository implements CircleRepository {
 
   async acceptInvitation(
     id: string,
-    user: Parameters<CircleRepository["acceptInvitation"]>[1]
+    user: Parameters<CircleRepository["acceptInvitation"]>[1],
+    maxCircles: number
   ) {
     const invitation = await this.findReceived(id, user.email)
     if (!invitation) {
@@ -313,7 +322,8 @@ export class D1CircleRepository implements CircleRepository {
         subject: user.displayName,
         toRole: role,
       },
-      sql`${this.isOpen(id, user.email, role)} and not exists (
+      sql`${this.isOpen(id, user.email, role)}
+        and ${this.hasRoom(user.id, maxCircles)} and not exists (
         select 1 from circle_members m
         where m.circle_id = ${circleId} and m.user_id = ${user.id}
       )`,
@@ -424,6 +434,7 @@ export class D1CircleRepository implements CircleRepository {
       sql`${holds(owner)} and ${holds(target)}`,
       // In this order: the database allows one owner at a time.
       (recorded) => [
+        this.withdrawInvitationsBy(owner, recorded),
         this.setRole(owner, "admin", recorded),
         this.setRole(target, "owner", recorded),
       ]
@@ -441,6 +452,14 @@ export class D1CircleRepository implements CircleRepository {
         and(eq(circleInvitations.id, id), eq(circleInvitations.email, email))
       )
       .get()
+  }
+
+  /** Counted inside the statement, so two requests at once cannot both pass. */
+  private hasRoom(userId: string, maxCircles: number) {
+    return sql`(
+      select count(*) from circle_members m join circles c on c.id = m.circle_id
+      where m.user_id = ${userId} and c.deleted_at is null
+    ) < ${maxCircles}`
   }
 
   private isOpen(id: string, email: string, role: CircleRole) {

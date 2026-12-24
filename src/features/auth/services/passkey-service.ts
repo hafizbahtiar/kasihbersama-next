@@ -50,6 +50,17 @@ export class PasskeyService {
     return this.deps.repository.list(user.id)
   }
 
+  /** Only a label, so it takes no proof. */
+  async rename(user: AuthUser, id: unknown, rawName: unknown) {
+    const name = parseAuthenticatorName(rawName)
+    if (
+      typeof id !== "string" ||
+      !(await this.deps.repository.rename(user.id, id, name))
+    ) {
+      throw gone()
+    }
+  }
+
   /** What the browser needs to make one. The caller asks for proof first. */
   async startAdding(user: AuthUser) {
     const existing = await this.deps.repository.list(user.id)
@@ -74,9 +85,12 @@ export class PasskeyService {
     return options
   }
 
-  /** The challenge is the proof: only `startAdding` gives one to this person. */
+  /**
+   * The challenge is the proof: only `startAdding` gives one to this person.
+   * Answers with the name, which gets a number when there is one like it.
+   */
   async finishAdding(user: AuthUser, rawName: unknown, response: unknown) {
-    const name = parseAuthenticatorName(rawName)
+    const wanted = parseAuthenticatorName(rawName)
     const { repository } = this.deps
     const { registrationInfo } = await verifyRegistrationResponse({
       response: response as RegistrationResponseJSON,
@@ -91,6 +105,11 @@ export class PasskeyService {
         "auth.passkey.invalid",
         "Passkey tidak dapat disimpan. Cuba lagi dari mula."
       )
+    }
+    const taken = (await repository.list(user.id)).map(({ name }) => name)
+    let name = wanted
+    for (let count = 2; taken.includes(name); count++) {
+      name = `${wanted.slice(0, 37)} ${count}`
     }
     const {
       id,
@@ -111,6 +130,7 @@ export class PasskeyService {
       throw cannotAdd()
     }
     this.tellOwner(user, `Passkey "${name}" ditambah`)
+    return name
   }
 
   /** The caller asks for proof first. */
@@ -120,17 +140,14 @@ export class PasskeyService {
       (passkey) => passkey.id === id
     )
     if (!passkey || !(await repository.delete(user.id, passkey.id))) {
-      throw new AppError(
-        "auth.passkey.gone",
-        "Passkey ini sudah dibuang. Muat semula halaman ini."
-      )
+      throw gone()
     }
     this.tellOwner(user, `Passkey "${passkey.name}" dibuang`)
   }
 
   /** Asks for no email, so it cannot reveal who has an account. */
   async startLogin(ip: string) {
-    await this.limitTries(ip)
+    await this.limitTries("start", ip)
     const options = await generateAuthenticationOptions({
       rpID: this.site.hostname,
       userVerification: "required",
@@ -141,7 +158,7 @@ export class PasskeyService {
 
   /** The new session's token, as `AuthService.login` answers with. */
   async finishLogin(rawResponse: unknown, ip: string) {
-    await this.limitTries(ip)
+    await this.limitTries("finish", ip)
     const { repository } = this.deps
     const response = rawResponse as AuthenticationResponseJSON | undefined
     const passkey =
@@ -198,10 +215,10 @@ export class PasskeyService {
     })
   }
 
-  private async limitTries(ip: string) {
+  private async limitTries(step: "start" | "finish", ip: string) {
     if (
       !(await this.deps.limiter.allow(
-        `passkey:ip:${networkOf(ip)}`,
+        `passkey_${step}:ip:${networkOf(ip)}`,
         60,
         15 * MINUTE
       ))
@@ -222,6 +239,12 @@ export class PasskeyService {
     )
   }
 }
+
+const gone = () =>
+  new AppError(
+    "auth.passkey.gone",
+    "Passkey ini sudah dibuang. Muat semula halaman ini."
+  )
 
 const refused = () =>
   new AppError(

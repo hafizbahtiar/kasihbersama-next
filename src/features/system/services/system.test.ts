@@ -146,6 +146,16 @@ test("a postcode answers with its towns, unless switched off", async () => {
     places.edit(admin, bangi.id, KAJANG),
     code("system.duplicate")
   )
+  for (const missing of ["tiada", null]) {
+    await assert.rejects(
+      places.edit(admin, missing, { ...KAJANG, city: "Semenyih" }),
+      code("system.not_found")
+    )
+    await assert.rejects(
+      places.setActive(admin, missing, false),
+      code("system.not_found")
+    )
+  }
   await places.setActive(admin, kajang.id, false)
   assert.deepEqual(await places.findPlaces("43000"), [
     { city: "Bangi", state: "Selangor" },

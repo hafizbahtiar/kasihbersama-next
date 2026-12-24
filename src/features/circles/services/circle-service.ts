@@ -5,6 +5,7 @@ import { logError } from "../../../shared/lib/log-error.ts"
 import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
 import { hashToken } from "../../auth/lib/token.ts"
 import { parseEmail } from "../../auth/lib/validation.ts"
+import { planOf } from "../../plans/lib/plan.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManage, managedRoles } from "../lib/permissions.ts"
 import type {
@@ -109,7 +110,15 @@ export class CircleService {
   async create(user: AuthUser, rawName: unknown) {
     const name = parseCircleName(rawName)
     await this.limit(`circle:create:${user.id}`, 10)
-    return this.deps.repository.create(name, user.id)
+    const id = await this.deps.repository.create(
+      name,
+      user.id,
+      planOf(user).circles
+    )
+    if (!id) {
+      throw noRoom(user)
+    }
+    return id
   }
 
   async rename(user: AuthUser, circleId: unknown, rawName: unknown) {
@@ -198,12 +207,17 @@ export class CircleService {
 
   /** The id of the circle joined. */
   async acceptInvitation(user: AuthUser, invitationId: unknown) {
-    const circleId = await this.deps.repository.acceptInvitation(
+    const { repository } = this.deps
+    const { circles } = planOf(user)
+    const circleId = await repository.acceptInvitation(
       asId(invitationId),
-      user
+      user,
+      circles
     )
     if (!circleId) {
-      throw invitationOver()
+      throw (await repository.listForUser(user.id)).length >= circles
+        ? noRoom(user)
+        : invitationOver()
     }
     return circleId
   }
@@ -314,6 +328,14 @@ function parseCircleName(value: unknown) {
     )
   }
   return name
+}
+
+const noRoom = (user: AuthUser) => {
+  const { name, circles } = planOf(user)
+  return new AppError(
+    "circle.limit",
+    `Pelan ${name} membenarkan hingga ${circles} circle. Keluar dari satu, atau padamkannya, dahulu.`
+  )
 }
 
 const invitationOver = () =>

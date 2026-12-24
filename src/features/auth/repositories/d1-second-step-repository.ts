@@ -146,12 +146,16 @@ export class D1SecondStepRepository implements SecondStepRepository {
     allowedCount: SQL
   ) {
     // In the order of the table's columns.
-    return this.db
-      .insert(authenticators)
-      .select(
-        sql`select ${id}, ${userId}, ${name}, ${sealedSecret}, ${lastStep}, ${Date.now()} where ${this.countOf(userId)} ${allowedCount}`
-      )
-      .returning({ id: authenticators.id })
+    return (
+      this.db
+        .insert(authenticators)
+        .select(
+          sql`select ${id}, ${userId}, ${name}, ${sealedSecret}, ${lastStep}, ${Date.now()} where ${this.countOf(userId)} ${allowedCount}`
+        )
+        // The same name twice at once.
+        .onConflictDoNothing()
+        .returning({ id: authenticators.id })
+    )
   }
 
   private insertBackupCodes(userId: string, codeHashes: string[], when: SQL) {

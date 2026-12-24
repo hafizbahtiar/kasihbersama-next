@@ -106,7 +106,7 @@ beforeEach(async () => {
   helper = await addUser("pembantu")
   viewer = await addUser("pemerhati")
   outsider = await addUser("orang-luar")
-  circleId = await circleRepository.create("Keluarga", owner.id)
+  circleId = (await circleRepository.create("Keluarga", owner.id, 9))!
   await db.insert(circleMembers).values([
     { circleId, userId: caregiver.id, role: "caregiver" },
     { circleId, userId: helper.id, role: "caregiver" },
@@ -163,7 +163,7 @@ test("viewers and outsiders change nothing", async () => {
     assert.deepEqual(await service.list(user, circleId), [])
   }
   // Nor from a circle of their own.
-  const own = await circleRepository.create("Lain", outsider.id)
+  const own = (await circleRepository.create("Lain", outsider.id, 9))!
   await refusedAll(attempts(outsider, own, id), CHANGED)
   assert.equal((await list())[0].assigneeId, null)
   assert.equal((await history()).length, 1)
@@ -195,7 +195,7 @@ test("of two people taking a shift, one gets it", async () => {
 })
 
 test("a shift cannot be for, or given to, someone from outside", async () => {
-  const own = await circleRepository.create("Lain", outsider.id)
+  const own = (await circleRepository.create("Lain", outsider.id, 9))!
   const [theirs] = await db
     .insert(persons)
     .values({ circleId: own, fullName: "Ayah" })

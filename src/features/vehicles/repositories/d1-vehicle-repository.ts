@@ -81,7 +81,13 @@ export class D1VehicleRepository implements VehicleRepository {
 
   async listShared(circleId: string) {
     return this.db
-      .select({ ...VEHICLE, level: vehicleShares.level })
+      .select({
+        ...VEHICLE,
+        // Never for a circle, so not even read.
+        chassisNumber: sql<null>`null`,
+        engineNumber: sql<null>`null`,
+        level: vehicleShares.level,
+      })
       .from(vehicleShares)
       .innerJoin(vehicles, eq(vehicles.id, vehicleShares.vehicleId))
       .innerJoin(users, eq(users.id, vehicles.ownerId))
@@ -119,9 +125,10 @@ export class D1VehicleRepository implements VehicleRepository {
   }
 
   async hasConflict(id: string) {
-    const brand = (of: string) =>
-      sql.raw(`lower(coalesce(${of}.brand, (
-        select c.name from vehicle_brands c where c.id = ${of}.brand_id)))`)
+    // By name, whether picked or typed. Left empty, it says nothing.
+    const nameOf = (what: "brand" | "model", of: string) =>
+      sql.raw(`lower(coalesce(${of}.${what}, (
+        select c.name from vehicle_${what}s c where c.id = ${of}.${what}_id)))`)
     const row = await this.db.get(sql`
       select 1 from vehicles mine
       join vehicles other on other.owner_id <> mine.owner_id
@@ -131,8 +138,8 @@ export class D1VehicleRepository implements VehicleRepository {
       where mine.id = ${id} and (
         (other.chassis_number = mine.chassis_number and (
           other.plate <> mine.plate
-          or ${brand("other")} <> ${brand("mine")}
-          or other.model_id <> mine.model_id))
+          or ${nameOf("brand", "other")} <> ${nameOf("brand", "mine")}
+          or ${nameOf("model", "other")} <> ${nameOf("model", "mine")}))
         -- Without both chassis numbers it may well be the same vehicle.
         or (other.plate = mine.plate
           and other.chassis_number <> mine.chassis_number))
@@ -188,6 +195,19 @@ export class D1VehicleRepository implements VehicleRepository {
     const id = crypto.randomUUID()
     await this.db.insert(vehicles).values({ id, ownerId, ...vehicle })
     return id
+  }
+
+  async listCatalogIds(id: string) {
+    const row = await this.db
+      .select({
+        brandId: vehicles.brandId,
+        modelId: vehicles.modelId,
+        variantId: vehicles.variantId,
+      })
+      .from(vehicles)
+      .where(eq(vehicles.id, id))
+      .get()
+    return Object.values(row ?? {}).filter((it) => it !== null)
   }
 
   async update(id: string, vehicle: StoredVehicle) {

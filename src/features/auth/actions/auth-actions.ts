@@ -34,7 +34,7 @@ export async function logoutAction() {
 export async function endOtherSessionsAction() {
   const user = await requireUser("/security")
   return toActionResult(async () =>
-    getAuthService().endOtherSessions(user.id, (await readSessionToken()) ?? "")
+    getAuthService().endOtherSessions(user, (await readSessionToken()) ?? "")
   )
 }
 
@@ -63,5 +63,7 @@ export async function forgotPasswordAction(email: string) {
 }
 
 export async function resetPasswordAction(token: string, password: string) {
-  return toActionResult(() => getAuthService().resetPassword(token, password))
+  return toActionResult(async () =>
+    getAuthService().resetPassword(token, password, await clientIp())
+  )
 }

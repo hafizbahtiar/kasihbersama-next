@@ -3,7 +3,10 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { formatDay, isDay } from "../../../shared/lib/format-date.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
-import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
+import type {
+  CircleRepository,
+  MemberRef,
+} from "../../circles/repositories/circle-repository.ts"
 import {
   asId,
   changed,
@@ -52,13 +55,7 @@ export class EventService {
     return this.deps.personal.list(user.id, from, to)
   }
 
-  /**
-   * One in each circle, or only for themself without any. Every circle is
-   * checked before the first is written.
-   *
-   * shortcut: a circle at a time, so a role lost in between leaves it in some.
-   * Put them in one batch if that ever happens.
-   */
+  /** One in each circle, or only for themself without any. */
   async add(user: AuthUser, circleIds: unknown, rawInput: unknown) {
     const input = parse(rawInput)
     const actors = await Promise.all(
@@ -66,17 +63,11 @@ export class EventService {
         requireHelper(this.deps.circles, user, circleId)
       )
     )
-    if (!(await this.deps.limiter.allow(`event:add:${user.id}`, 200, DAY))) {
-      throw new AppError(
-        "rate_limit.exceeded",
-        "Had hari ini sudah dicapai. Cuba lagi esok."
-      )
-    }
-    if (!actors.length) {
+    await this.limit(`event:add:${user.id}`, 200)
+    if (actors.length) {
+      mustApply(await this.deps.repository.add(actors, input, describe(input)))
+    } else {
       await this.deps.personal.add(user.id, input)
-    }
-    for (const actor of actors) {
-      mustApply(await this.deps.repository.add(actor, input, describe(input)))
     }
   }
 
@@ -84,76 +75,105 @@ export class EventService {
   async edit(user: AuthUser, ids: unknown, rawInput: unknown) {
     const input = parse(rawInput)
     const after = describe(input)
-    for (const { actor, event, eventId } of await this.find(user, ids)) {
-      if (!actor) {
-        mustApply(await this.deps.personal.update(user.id, eventId, input))
-        continue
-      }
+    const found = await this.find(user, ids)
+    if (found.ownId !== undefined) {
+      mustApply(await this.deps.personal.update(user.id, found.ownId, input))
+      return
+    }
+    const changes = found.events.flatMap(({ actor, event }) => {
       const before = describe(event)
-      const isDescribed = before !== after
-      if (
-        isDescribed ||
-        event.label !== input.label ||
-        event.notes !== input.notes
-      ) {
-        mustApply(
-          await this.deps.repository.update(
-            actor,
-            eventId,
-            input,
-            // The history is kept, so it says that the notes changed, not what
-            // they said.
-            isDescribed
-              ? `${before}, kepada ${after}`
-              : `${before}, label atau nota`
-          )
-        )
+      if (before !== after) {
+        return [{ actor, id: event.id, subject: `${before}, kepada ${after}` }]
       }
+      // The history is kept, so it says that the notes changed, not what they
+      // said.
+      return event.label !== input.label || event.notes !== input.notes
+        ? [{ actor, id: event.id, subject: `${before}, label atau nota` }]
+        : []
+    })
+    if (changes.length) {
+      mustApply(await this.deps.repository.update(changes, input))
     }
   }
 
   /** Whoever added it, or the owner and admins. */
   async remove(user: AuthUser, ids: unknown) {
     const found = await this.find(user, ids)
+    if (found.ownId !== undefined) {
+      mustApply(await this.deps.personal.remove(user.id, found.ownId))
+      return
+    }
     if (
-      found.some(
+      found.events.some(
         ({ actor, event }) =>
-          actor && event.createdBy !== user.id && !canManagePersons(actor.role)
+          event.createdBy !== user.id && !canManagePersons(actor.role)
       )
     ) {
       throw forbidden()
     }
-    for (const { actor, event, eventId } of found) {
-      mustApply(
-        actor
-          ? await this.deps.repository.remove(actor, eventId, describe(event))
-          : await this.deps.personal.remove(user.id, eventId)
+    mustApply(
+      await this.deps.repository.remove(
+        found.events.map(({ actor, event }) => ({
+          actor,
+          id: event.id,
+          subject: describe(event),
+        }))
       )
-    }
+    )
   }
 
-  /** All of them, or none: with the right to change each. */
-  private async find(user: AuthUser, ids: unknown) {
-    const refs = asList(ids)
-    if (!refs.length) {
+  /**
+   * One event only they see, or the same event in circles where they may change
+   * it. Never both: the calendar does not join those.
+   */
+  private async find(
+    user: AuthUser,
+    ids: unknown
+  ): Promise<
+    | { ownId: string }
+    | {
+        ownId?: undefined
+        events: { actor: MemberRef; event: FamilyEvent }[]
+      }
+  > {
+    // By event, so that one named twice is changed once.
+    const refs = new Map(
+      asList(ids).map((raw) => {
+        const { circleId, eventId } = (raw ?? {}) as Record<string, unknown>
+        return [asId(eventId), circleId]
+      })
+    )
+    if (!refs.size) {
       throw changed()
     }
-    return Promise.all(
-      refs.map(async (raw) => {
-        const ref = (raw ?? {}) as Record<string, unknown>
-        const eventId = asId(ref.eventId)
-        if (ref.circleId === null) {
-          // Its repository changes nothing of someone else's.
-          return { actor: undefined, event: undefined, eventId }
-        }
-        const actor = await requireHelper(this.deps.circles, user, ref.circleId)
+    await this.limit(`event:change:${user.id}`, 500)
+    if ([...refs.values()].includes(null)) {
+      if (refs.size > 1) {
+        throw changed()
+      }
+      // Its repository changes nothing of someone else's.
+      return { ownId: [...refs.keys()][0] }
+    }
+    const events = await Promise.all(
+      [...refs].map(async ([eventId, circleId]) => {
+        const actor = await requireHelper(this.deps.circles, user, circleId)
         const event = await this.deps.repository.find(actor.circleId, eventId)
         if (!event) {
           throw changed()
         }
-        return { actor, event, eventId }
+        return { actor, event }
       })
     )
+    return { events }
+  }
+
+  private async limit(key: string, perDay: number) {
+    if (!(await this.deps.limiter.allow(key, perDay, DAY))) {
+      throw new AppError(
+        "rate_limit.exceeded",
+        "Had hari ini sudah dicapai. Cuba lagi esok."
+      )
+    }
   }
 }
 
@@ -178,6 +198,11 @@ const describe = (event: FamilyEventInput) =>
 
 function parse(raw: unknown): FamilyEventInput {
   const fields = (raw ?? {}) as Record<string, unknown>
+  if (
+    Object.values(fields).some((it) => it != null && typeof it !== "string")
+  ) {
+    throw new AppError("event.invalid", "Butiran acara ini tidak sah.")
+  }
   const title = cleanText(fields.title)
   if (!title || title.length > 200) {
     throw new AppError(

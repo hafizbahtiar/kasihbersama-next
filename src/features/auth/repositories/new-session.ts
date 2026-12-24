@@ -1,4 +1,4 @@
-import { and, eq, lt, type SQL, sql } from "drizzle-orm"
+import { and, eq, isNotNull, lt, type SQL, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
@@ -34,7 +34,14 @@ export async function insertSession(
           createdAt: sql<Date>`${now.getTime()}`.as("created_at"),
         })
         .from(users)
-        .where(and(eq(users.id, userId), holds))
+        .where(
+          and(
+            eq(users.id, userId),
+            eq(users.status, "active"),
+            isNotNull(users.emailVerifiedAt),
+            holds
+          )
+        )
     ),
     // Finds no session, and inserts nothing, when `holds` was false.
     db

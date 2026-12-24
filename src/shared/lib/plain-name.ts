@@ -20,4 +20,4 @@ export function isPlainName(name: string) {
 
 /** One line, without stray spaces, and one form for look-alike characters. */
 export const tidyName = (name: string) =>
-  name.normalize("NFKC").trim().replace(/\s+/g, " ")
+  name.slice(0, 1000).normalize("NFKC").trim().replace(/\s+/g, " ")

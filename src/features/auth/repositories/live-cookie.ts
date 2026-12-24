@@ -26,9 +26,13 @@ export const hasAuthenticator = sql<number>`exists (select 1 from ${authenticato
  * This session is not signed in yet: it still owes a code. Super admins always
  * do, everyone else once they connect an app. Asked on every request and not
  * only at login, so it also covers sessions from before the person got that role
- * or connected the app.
+ * or connected the app. A super admin without any app owes one again, or a code
+ * given before the last app was removed would count for ever.
  */
-export const owesSecondStep = and(
-  isNull(sessions.secondStepAt),
-  or(isNotNull(users.platformRole), hasAuthenticator)
+export const owesSecondStep = or(
+  and(
+    isNull(sessions.secondStepAt),
+    or(isNotNull(users.platformRole), hasAuthenticator)
+  ),
+  and(isNotNull(users.platformRole), sql`not ${hasAuthenticator}`)
 )!

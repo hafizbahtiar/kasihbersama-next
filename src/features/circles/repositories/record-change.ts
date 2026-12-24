@@ -22,6 +22,15 @@ export const holds = ({ circleId, userId, role }: MemberRef) => sql`exists (
     and m.role = ${role} and c.deleted_at is null
 )`
 
+/** As `holds`, for every one of them. One parameter, however many there are. */
+export const allHold = (actors: MemberRef[]) => sql`not exists (
+  select 1 from json_each(${JSON.stringify(actors)}) a where not exists (
+    select 1 from circle_members m join circles c on c.id = m.circle_id
+    where m.circle_id = a.value->>'circleId' and m.user_id = a.value->>'userId'
+      and m.role = a.value->>'role' and c.deleted_at is null
+  )
+)`
+
 /** The whole family, or someone the circle listed and did not remove. */
 export const isPersonOrAll = (
   circleId: string,
@@ -45,21 +54,32 @@ export const canBeGiven = (
  * recorded, all in one transaction. So nothing changes without a trace, and
  * the steps cannot invalidate each other's condition.
  */
-export async function recordChange(
+export function recordChange(
   db: Database,
-  { circleId, actorId, action, subject, fromRole, toRole }: Change,
+  change: Change,
   condition: SQL,
   apply: (recorded: SQL) => BatchItem<"sqlite">[]
 ) {
-  const id = crypto.randomUUID()
-  const recorded = sql`exists (select 1 from circle_events e where e.id = ${id})`
+  return recordChanges(db, [change], condition, apply)
+}
+
+/** The same for one change in several circles: all of them, or none. */
+export async function recordChanges(
+  db: Database,
+  changes: Change[],
+  condition: SQL,
+  apply: (recorded: SQL) => BatchItem<"sqlite">[]
+) {
+  const rows = changes.map((change) => ({ id: crypto.randomUUID(), ...change }))
+  const recorded = sql`exists (select 1 from circle_events e where e.id = ${rows[0].id})`
   const [events] = await db.batch([
     db
       .insert(circleEvents)
       .select(
-        sql`select ${id}, ${circleId}, ${actorId}, ${action}, ${subject},
-          ${fromRole ?? null}, ${toRole ?? null}, ${Date.now()}
-        where ${condition}`
+        sql`select r.value->>'id', r.value->>'circleId', r.value->>'actorId',
+          r.value->>'action', r.value->>'subject', r.value->>'fromRole',
+          r.value->>'toRole', ${Date.now()}
+        from json_each(${JSON.stringify(rows)}) r where ${condition}`
       )
       .returning({ id: circleEvents.id }),
     ...apply(recorded),

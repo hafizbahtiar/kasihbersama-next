@@ -73,7 +73,7 @@ export const authenticators = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("authenticators_user_idx").on(t.userId),
+    uniqueIndex("authenticators_name_key").on(t.userId, sql`lower(${t.name})`),
     check(
       "authenticators_name_length",
       sql`length(${t.name}) between 1 and 40`

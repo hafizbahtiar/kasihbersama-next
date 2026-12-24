@@ -106,7 +106,10 @@ export class VehicleService {
 
   async edit(user: AuthUser, vehicleId: unknown, raw: unknown) {
     const vehicle = await this.findOwn(user, vehicleId)
-    const input = await this.parse(raw)
+    const input = await this.parse(
+      raw,
+      await this.deps.repository.listCatalogIds(vehicle.id)
+    )
     if (
       input.plate !== vehicle.plate ||
       input.chassisNumber !== vehicle.chassisNumber
@@ -151,9 +154,13 @@ export class VehicleService {
     }
   }
 
-  private async parse(raw: unknown) {
+  private async parse(raw: unknown, kept?: string[]) {
     const input = parseVehicle(raw)
-    const pick = await this.deps.catalog.resolve(brandTypeOf(input.kind), input)
+    const pick = await this.deps.catalog.resolve(
+      brandTypeOf(input.kind),
+      input,
+      kept
+    )
     return { ...input, ...pick }
   }
 

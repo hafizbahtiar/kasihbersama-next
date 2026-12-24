@@ -2,7 +2,12 @@ import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
 import { isPostcode, parsePlace } from "../lib/address.ts"
 import type { PostcodeRepository } from "../repositories/postcode-repository.ts"
-import { alreadyListed, parseActive, requireSuperAdmin } from "./access.ts"
+import {
+  alreadyListed,
+  notListed,
+  parseActive,
+  requireSuperAdmin,
+} from "./access.ts"
 
 /** Only `user` can be trusted. */
 export class PostcodeService {
@@ -32,13 +37,16 @@ export class PostcodeService {
 
   async edit(user: AuthUser, id: unknown, raw: unknown) {
     requireSuperAdmin(user)
-    if (!(await this.repository.update(asId(id), parsePlace(raw)))) {
-      throw alreadyListed()
+    const result = await this.repository.update(asId(id), parsePlace(raw))
+    if (result !== "saved") {
+      throw result === "taken" ? alreadyListed() : notListed()
     }
   }
 
   async setActive(user: AuthUser, id: unknown, isActive: unknown) {
     requireSuperAdmin(user)
-    await this.repository.setActive(asId(id), parseActive(isActive))
+    if (!(await this.repository.setActive(asId(id), parseActive(isActive)))) {
+      throw notListed()
+    }
   }
 }

@@ -92,7 +92,7 @@ beforeEach(async () => {
   helper = await addUser("pembantu")
   viewer = await addUser("pemerhati")
   outsider = { ...(await addUser("orang-luar")), isSuperAdmin: true }
-  circleId = await circleRepository.create("Keluarga", owner.id)
+  circleId = (await circleRepository.create("Keluarga", owner.id, 9))!
   await db.insert(circleMembers).values([
     { circleId, userId: caregiver.id, role: "caregiver" },
     { circleId, userId: helper.id, role: "caregiver" },
@@ -192,7 +192,7 @@ test("viewers and outsiders change nothing", async () => {
   }
   assert.deepEqual(await list(outsider), [])
   // Nor through a circle of their own.
-  const own = await circleRepository.create("Lain", outsider.id)
+  const own = (await circleRepository.create("Lain", outsider.id, 9))!
   for (const attempt of attempts(outsider, own, id).slice(1)) {
     await assert.rejects(attempt, CHANGED)
   }
@@ -226,7 +226,7 @@ test("an event only for oneself is seen and changed by nobody else", async () =>
 })
 
 test("several circles at once: all of them, or none", async () => {
-  const second = await circleRepository.create("Mertua", owner.id)
+  const second = (await circleRepository.create("Mertua", owner.id, 9))!
   const seen = (circle: string) =>
     service.list(owner, circle, "2026-12-01", "2026-12-31")
   await service.add(owner, [circleId, second, second], KENDURI)
@@ -262,15 +262,71 @@ test("a role lost after the check stops the change", async () => {
     role: "caregiver" as const,
     displayName: "penjaga",
   }
+  const change = { actor: stale, id, subject: "x" }
   await db
     .update(circleMembers)
     .set({ role: "viewer" })
     .where(eq(circleMembers.userId, caregiver.id))
-  assert.equal(await repository.add(stale, KENDURI, "x"), false)
-  assert.equal(await repository.update(stale, id, KENDURI, "x"), false)
-  assert.equal(await repository.remove(stale, id, "x"), false)
+  assert.equal(await repository.add([stale], KENDURI, "x"), false)
+  assert.equal(await repository.update([change], KENDURI), false)
+  assert.equal(await repository.remove([change]), false)
   assert.equal((await list()).length, 1)
   assert.equal((await history()).length, 1)
+})
+
+test("a role lost in one circle leaves the others as they were too", async () => {
+  const second = (await circleRepository.create("Mertua", owner.id, 9))!
+  await service.add(owner, [circleId, second], KENDURI)
+  const seen = async (circle: string) =>
+    (await service.list(owner, circle, "2026-12-01", "2026-12-31")).map(
+      ({ title }) => title
+    )
+  const [mine] = await list()
+  const [other] = await service.list(owner, second, "2026-12-01", "2026-12-31")
+  const good = {
+    circleId,
+    userId: owner.id,
+    role: "owner" as const,
+    displayName: "pemilik",
+  }
+  const lost = { ...good, circleId: second, role: "admin" as const }
+  const changes = [
+    { actor: good, id: mine.id, subject: "x" },
+    { actor: lost, id: other.id, subject: "x" },
+  ]
+  const repository = new D1EventRepository(db)
+  const before = await history()
+  const renamed = { ...KENDURI, title: "Akikah" }
+  for (const order of [changes, changes.toReversed()]) {
+    const actors = order.map(({ actor }) => actor)
+    assert.equal(await repository.add(actors, KENDURI, "x"), false)
+    assert.equal(await repository.update(order, renamed), false)
+    assert.equal(await repository.remove(order), false)
+  }
+  // Nor when one of the events is gone, or belongs to another circle.
+  const swapped = [changes[0], { ...changes[0], id: other.id }]
+  assert.equal(await repository.remove(swapped), false)
+  assert.deepEqual(await seen(circleId), ["Kenduri"])
+  assert.deepEqual(await seen(second), ["Kenduri"])
+  assert.deepEqual(await history(), before)
+})
+
+test("one event named many times is changed once, and never beside a private one", async () => {
+  const id = await add(owner)
+  const many = Array(20).fill(at(id)[0])
+  await service.edit(owner, many, { ...KENDURI, title: "Akikah" })
+  assert.equal((await history()).length, 2)
+  await assert.rejects(
+    service.edit(owner, [...at(id), ...at("x", null)], KENDURI),
+    CHANGED
+  )
+  assert.equal((await list())[0].title, "Akikah")
+  await assert.rejects(
+    service.edit(owner, at(id), { ...KENDURI, endsOn: 20261225 }),
+    code("event.invalid")
+  )
+  await service.remove(owner, many)
+  assert.deepEqual(await list(), [])
 })
 
 test("events outlive whoever added them, not a deleted circle", async () => {
