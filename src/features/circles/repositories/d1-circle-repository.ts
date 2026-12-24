@@ -108,7 +108,8 @@ export class D1CircleRepository implements CircleRepository {
 
   async listEvents(circleId: string) {
     const isWork = sql`(${circleEvents.action} glob 'task_*'
-      or ${circleEvents.action} glob 'shift_*')`
+      or ${circleEvents.action} glob 'shift_*'
+      or ${circleEvents.action} glob 'event_*')`
     const latest = (kind: SQL) =>
       this.db
         .select({

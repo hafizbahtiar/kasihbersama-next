@@ -13,6 +13,7 @@ import { useFormGuard } from "@/shared/hooks/use-form-guard"
 import { useSubmit } from "@/shared/hooks/use-submit"
 import { unwrap } from "@/shared/lib/action-result"
 import { messageForError } from "@/shared/lib/app-error"
+import { inMalaysia } from "@/shared/lib/format-date"
 
 import { saveProfileAction } from "../actions/profile-actions"
 import type { Profile } from "../types/profile"
@@ -75,6 +76,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
                 name="birthDate"
                 defaultValue={profile.birthDate}
                 min="1900-01-01"
+                max={inMalaysia(new Date()).day}
               />
             </div>
           </FieldGroup>

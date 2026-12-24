@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a81f0ac5-846c-452b-9b63-e386c5a7e666",
+  "id": "7eea0fb9-cd03-4f98-8c6e-6067234c7a35",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1723,6 +1723,132 @@
         "shifts_ends_at_time": {
           "name": "shifts_ends_at_time",
           "value": "\"shifts\".\"ends_at\" is strftime('%H:%M', \"shifts\".\"ends_at\")"
+        }
+      }
+    },
+    "calendar_events": {
+      "name": "calendar_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "circle_id": {
+          "name": "circle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "calendar_events_circle_idx": {
+          "name": "calendar_events_circle_idx",
+          "columns": [
+            "circle_id",
+            "day"
+          ],
+          "isUnique": false
+        },
+        "calendar_events_created_by_idx": {
+          "name": "calendar_events_created_by_idx",
+          "columns": [
+            "created_by"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "calendar_events_circle_id_circles_id_fk": {
+          "name": "calendar_events_circle_id_circles_id_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "circles",
+          "columnsFrom": [
+            "circle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "calendar_events_created_by_users_id_fk": {
+          "name": "calendar_events_created_by_users_id_fk",
+          "tableFrom": "calendar_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "calendar_events_title_length": {
+          "name": "calendar_events_title_length",
+          "value": "length(trim(\"calendar_events\".\"title\")) between 1 and 200"
+        },
+        "calendar_events_day_date": {
+          "name": "calendar_events_day_date",
+          "value": "\"calendar_events\".\"day\" is date(\"calendar_events\".\"day\")"
+        },
+        "calendar_events_starts_at_time": {
+          "name": "calendar_events_starts_at_time",
+          "value": "\"calendar_events\".\"starts_at\" is null or \"calendar_events\".\"starts_at\" is strftime('%H:%M', \"calendar_events\".\"starts_at\")"
+        },
+        "calendar_events_place_length": {
+          "name": "calendar_events_place_length",
+          "value": "length(trim(\"calendar_events\".\"place\")) between 1 and 200"
         }
       }
     },

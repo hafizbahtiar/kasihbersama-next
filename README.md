@@ -52,6 +52,7 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `persons`  | The people a circle cares for                                                     |
 | `tasks`    | What needs doing, for one person or the whole family, by when, by whom            |
 | `shifts`   | Who looks after whom, on which day and at what time, every week                   |
+| `calendar` | Family events with dated tasks, shifts and vehicle dates, for one circle or all   |
 | `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what    |
 | `system`   | Brands, models, variants and postcodes, which only super admins change            |

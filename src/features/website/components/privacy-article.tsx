@@ -76,6 +76,13 @@ export function PrivacyArticle() {
             circle.
           </li>
           <li>
+            <span className="text-foreground">Acara:</span> nama, tarikh, masa,
+            tempat dan siapa yang menambahnya. Semua ahli circle boleh
+            melihatnya. Acara yang dibuang kekal dalam sejarah circle. Kalendar
+            juga memaparkan tugasan, giliran dan tarikh kenderaan yang dikongsi
+            dengan circle itu.
+          </li>
+          <li>
             <span className="text-foreground">Rekod kesihatan:</span> apabila
             ciri itu dibuka, rekod yang keluarga anda masukkan.
           </li>

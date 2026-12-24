@@ -28,6 +28,9 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
   if (pathname.startsWith("/security")) {
     return [home, { title: "Keselamatan" }]
   }
+  if (pathname === "/calendar") {
+    return [home, { title: "Kalendar saya" }]
+  }
   if (pathname === "/profile") {
     return [home, { title: "Profil saya" }]
   }

@@ -27,9 +27,8 @@ export function Hero() {
         </LinkButton>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        Masih dalam pembangunan. Circle keluarga, tugasan, giliran menjaga dan
-        kenderaan sudah boleh digunakan. Kalendar dan rekod kesihatan belum
-        siap.
+        Masih dalam pembangunan. Circle keluarga, kalendar, tugasan, giliran
+        menjaga dan kenderaan sudah boleh digunakan. Rekod kesihatan belum siap.
       </p>
       <ProductPreview />
     </section>

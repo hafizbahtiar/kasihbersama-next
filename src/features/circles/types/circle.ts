@@ -54,6 +54,9 @@ export type CircleAction =
   | "shift_updated"
   | "shift_taken"
   | "shift_removed"
+  | "event_added"
+  | "event_updated"
+  | "event_removed"
 
 export type CircleEvent = {
   id: string

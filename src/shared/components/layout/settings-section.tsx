@@ -16,7 +16,7 @@ export function SettingsSection({
         <h2 className="font-medium">{title}</h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      <div className="max-w-2xl min-w-0">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   )
 }

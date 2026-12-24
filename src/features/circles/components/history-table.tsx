@@ -40,6 +40,9 @@ const SENTENCES: Record<CircleAction, (event: CircleEvent) => string> = {
   shift_updated: ({ subject }) => `Mengemas kini giliran ${subject}`,
   shift_taken: ({ subject }) => `Mengambil giliran ${subject}`,
   shift_removed: ({ subject }) => `Membuang giliran ${subject}`,
+  event_added: ({ subject }) => `Menambah acara ${subject}`,
+  event_updated: ({ subject }) => `Mengemas kini acara ${subject}`,
+  event_removed: ({ subject }) => `Membuang acara ${subject}`,
 }
 
 const helper = createDataTableColumnHelper<CircleEvent>()

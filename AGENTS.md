@@ -77,7 +77,8 @@ satu daripadanya.
   repo ini dan menolak memoization manual yang tidak dapat dikekalkan.
 
 Pengecualian: paparan yang BUKAN senarai rekod - kad tetapan, borang, keutamaan
-kategori × saluran - kekal sebagai `Card`/`Field`.
+kategori × saluran - kekal sebagai `Card`/`Field`. Grid bulan kalendar juga bukan senarai:
+isi hari yang dipilih dan paparan "Senarai" di bawahnya tetap `DataTable`.
 
 ## 2. Borang dalam dialog guna `ResponsiveDialog`
 
@@ -121,6 +122,9 @@ menekan pautan, Back, muat semula atau log keluar bertanya dahulu. `FormDialog` 
 melakukannya. Borang terus pada halaman guna `useFormGuard` (`src/shared/hooks`): `formRef` pada
 `<form>`, dan `markSaved()` selepas disimpan. Pertukaran halaman dalam kod yang boleh membuang
 isi borang melalui `leavePage` (`useFormGuards`).
+
+Medan tarikh ialah `DateField` (`src/shared/components/form/date-field.tsx`), bukan
+`type="date"`.
 
 Pengesahan MUSNAH (padam, buang ahli, tarik balik) tetap `ConfirmDialog`: ia soalan
 ya/tidak, bukan borang.
@@ -212,6 +216,8 @@ kandungan utama.
   ringkasan memaparkan nama penuh.
 - Menu sisi menyenaraikan circle. Selepas mencipta, menukar nama atau memadam, panggil
   `router.refresh()` (`useQuickAction` sudah melakukannya).
+- `/calendar` mengumpulkan kalendar setiap circle orang itu. Ia dan kalendar circle berkongsi
+  `buildCalendar`; ciri baharu yang ada tarikh ditambah di situ sahaja.
 - Lebar dan buka/tutup disimpan dalam cookie, supaya pelayan melukisnya betul pada kali
   pertama. Panel lain yang boleh diseret guna `useResizable` (`src/shared/hooks`).
 - Circle disusun dengan menyeret, dan susunan itu milik setiap orang

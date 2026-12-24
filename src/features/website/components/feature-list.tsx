@@ -28,8 +28,8 @@ const FEATURES: {
   },
   {
     title: "Kalendar keluarga",
-    description: "Tarikh penting dan urusan semua ahli dalam satu kalendar.",
-    isPlanned: true,
+    description:
+      "Acara keluarga, tugasan, giliran dan tarikh kenderaan yang dikongsi, mengikut bulan atau minggu.",
   },
   {
     title: "Rekod kesihatan",

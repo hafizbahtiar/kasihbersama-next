@@ -251,6 +251,25 @@ CREATE TABLE `shifts` (
 CREATE INDEX `shifts_person_idx` ON `shifts` (`person_id`);--> statement-breakpoint
 CREATE INDEX `shifts_assignee_idx` ON `shifts` (`circle_id`,`assignee_id`);--> statement-breakpoint
 CREATE INDEX `shifts_created_by_idx` ON `shifts` (`created_by`);--> statement-breakpoint
+CREATE TABLE `calendar_events` (
+	`id` text PRIMARY KEY NOT NULL,
+	`circle_id` text NOT NULL,
+	`title` text NOT NULL,
+	`day` text NOT NULL,
+	`starts_at` text,
+	`place` text,
+	`created_by` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	CONSTRAINT "calendar_events_title_length" CHECK(length(trim("calendar_events"."title")) between 1 and 200),
+	CONSTRAINT "calendar_events_day_date" CHECK("calendar_events"."day" is date("calendar_events"."day")),
+	CONSTRAINT "calendar_events_starts_at_time" CHECK("calendar_events"."starts_at" is null or "calendar_events"."starts_at" is strftime('%H:%M', "calendar_events"."starts_at")),
+	CONSTRAINT "calendar_events_place_length" CHECK(length(trim("calendar_events"."place")) between 1 and 200)
+);
+--> statement-breakpoint
+CREATE INDEX `calendar_events_circle_idx` ON `calendar_events` (`circle_id`,`day`);--> statement-breakpoint
+CREATE INDEX `calendar_events_created_by_idx` ON `calendar_events` (`created_by`);--> statement-breakpoint
 CREATE TABLE `addresses` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,

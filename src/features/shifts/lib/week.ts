@@ -13,7 +13,7 @@ export const WEEKDAYS = [
 
 export const dayName = (weekday: number) => WEEKDAYS[weekday - 1].name
 
-function formatTime(time: string) {
+export function formatTime(time: string) {
   const [hour, minute] = time.split(":")
   const h = Number(hour)
   const part =

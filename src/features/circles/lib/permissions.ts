@@ -18,7 +18,7 @@ export const managedRoles = (role: CircleRole) => MANAGES[role]
 export const canManagePersons = (role: CircleRole) =>
   role === "owner" || role === "admin"
 
-/** Adding, taking and finishing tasks and care shifts, and being given one. */
+/** Adding, taking and finishing tasks and care shifts, being given one, and adding events. */
 export const canDoTasks = (role: CircleRole) => role !== "viewer"
 
 export const canManage = (actor: CircleRole, role: unknown) =>

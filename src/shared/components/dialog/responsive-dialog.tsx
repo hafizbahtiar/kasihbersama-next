@@ -63,7 +63,23 @@ export function ResponsiveDialog({
 
   if (isMobile) {
     return (
-      <Drawer open={isOpen} onOpenChange={onOpenChange} showSwipeHandle>
+      <Drawer
+        open={isOpen}
+        onOpenChange={(open, details) => {
+          // A list or date picker opened from the form lives outside the
+          // drawer. A press in there must not close the form.
+          if (
+            details.reason === "outside-press" &&
+            details.event.target instanceof Element &&
+            !details.event.target.closest("[data-slot^=drawer-]")
+          ) {
+            details.cancel()
+          } else {
+            onOpenChange(open)
+          }
+        }}
+        showSwipeHandle
+      >
         <DrawerContent className={className}>
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>

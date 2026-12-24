@@ -129,6 +129,9 @@ export const circleEvents = sqliteTable(
         "shift_updated",
         "shift_taken",
         "shift_removed",
+        "event_added",
+        "event_updated",
+        "event_removed",
       ],
     }).notNull(),
     /** The name or email it was about, as it was then. */

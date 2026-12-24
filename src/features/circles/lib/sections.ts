@@ -3,6 +3,7 @@ import { managedRoles } from "./permissions.ts"
 
 /** The pages of a circle besides its overview, in the order the sidebar lists them. */
 const SECTIONS = [
+  { slug: "calendar", title: "Kalendar" },
   { slug: "tasks", title: "Tugasan" },
   { slug: "shifts", title: "Giliran" },
   { slug: "vehicles", title: "Kenderaan" },
