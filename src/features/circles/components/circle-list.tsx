@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { UsersRoundIcon } from "lucide-react"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -69,25 +70,27 @@ export function CircleList({ circles }: { circles: CircleSummary[] }) {
         emptyTitle="Belum ada circle"
         emptyDescription="Cipta satu untuk keluarga anda, atau minta ahli keluarga menjemput e-mel anda."
       />
-      {isCreating ? (
-        <FormDialog
-          title="Cipta circle"
-          description="Ruang tertutup untuk satu keluarga. Anda menjadi pemiliknya."
-          submitLabel="Cipta"
-          errorTitle="Circle tidak dicipta"
-          onClose={() => setIsCreating(false)}
-          onSubmit={async (form) => {
-            const id = await unwrap(
-              createCircleAction(String(form.get("name")))
-            )
-            router.push(`/circles/${id}`)
-            // The sidebar lists the circles too.
-            router.refresh()
-          }}
-        >
-          <CircleNameField />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {isCreating ? (
+          <FormDialog
+            title="Cipta circle"
+            description="Ruang tertutup untuk satu keluarga. Anda menjadi pemiliknya."
+            submitLabel="Cipta"
+            errorTitle="Circle tidak dicipta"
+            onClose={() => setIsCreating(false)}
+            onSubmit={async (form) => {
+              const id = await unwrap(
+                createCircleAction(String(form.get("name")))
+              )
+              router.push(`/circles/${id}`)
+              // The sidebar lists the circles too.
+              router.refresh()
+            }}
+          >
+            <CircleNameField />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
     </section>
   )
 }

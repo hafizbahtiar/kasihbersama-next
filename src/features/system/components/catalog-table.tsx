@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { ListTreeIcon } from "lucide-react"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -138,50 +139,52 @@ export function CatalogTable({
         emptyTitle={`Belum ada ${one}`}
         emptyDescription={`Orang masih boleh menaip ${one} sendiri dalam borang kenderaan.`}
       />
-      {dialog ? (
-        <FormDialog
-          title={editing ? `Sunting ${one}` : `Tambah ${one}`}
-          description={
-            editing
-              ? "Nama baharu juga dipaparkan pada kenderaan yang sudah memilihnya."
-              : "Muncul dalam borang kenderaan semua orang."
-          }
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const name = String(form.get("name"))
-            await unwrap(
+      <DialogPresence>
+        {dialog ? (
+          <FormDialog
+            title={editing ? `Sunting ${one}` : `Tambah ${one}`}
+            description={
               editing
-                ? renameCatalogAction(level, editing.id, name)
-                : addCatalogAction(
-                    level,
-                    parentId ?? String(form.get("type")),
-                    name
-                  )
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <TextField
-            label="Nama"
-            name="name"
-            defaultValue={editing?.name}
-            maxLength={maxLength}
-            autoFocus
-            required
-          />
-          {level === "brand" && !editing ? (
-            <ChoiceField
-              label="Jenis"
-              name="type"
-              defaultValue="car"
-              options={TYPES}
+                ? "Nama baharu juga dipaparkan pada kenderaan yang sudah memilihnya."
+                : "Muncul dalam borang kenderaan semua orang."
+            }
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const name = String(form.get("name"))
+              await unwrap(
+                editing
+                  ? renameCatalogAction(level, editing.id, name)
+                  : addCatalogAction(
+                      level,
+                      parentId ?? String(form.get("type")),
+                      name
+                    )
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <TextField
+              label="Nama"
+              name="name"
+              defaultValue={editing?.name}
+              maxLength={maxLength}
+              autoFocus
+              required
             />
-          ) : null}
-        </FormDialog>
-      ) : null}
+            {level === "brand" && !editing ? (
+              <ChoiceField
+                label="Jenis"
+                name="type"
+                defaultValue="car"
+                options={TYPES}
+              />
+            ) : null}
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
     </>
   )
 }

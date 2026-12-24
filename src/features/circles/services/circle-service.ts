@@ -1,3 +1,4 @@
+import { CIRCLE_COLORS } from "../../../infrastructure/database/schema/circle.ts"
 import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
@@ -58,6 +59,15 @@ export class CircleService {
       throw new AppError("circle.order.invalid", "Susunan ini tidak sah.")
     }
     await this.deps.repository.reorder(user.id, circleIds)
+  }
+
+  /** Personal too: other members keep their own colour for it. */
+  async setColor(user: AuthUser, circleId: unknown, rawColor: unknown) {
+    const color = CIRCLE_COLORS.find((known) => known === rawColor)
+    if (!color) {
+      throw new AppError("circle.color.invalid", "Pilih warna yang disediakan.")
+    }
+    await this.deps.repository.setColor(user.id, asId(circleId), color)
   }
 
   /** Their email is confirmed: nobody can sign in before that. */

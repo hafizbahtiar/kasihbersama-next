@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { Button } from "@/shared/components/ui/button"
 import {
@@ -20,12 +21,20 @@ import {
   renameCircleAction,
 } from "../actions/circle-actions"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
+import { COLORS } from "../lib/colors"
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "../lib/labels"
-import type { Circle } from "../types/circle"
+import type { Circle, CircleColor } from "../types/circle"
+import { CircleColorPicker } from "./circle-color-picker"
 import { CircleNameField } from "./circle-name-field"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 
-export function CircleSettings({ circle }: { circle: Circle }) {
+export function CircleSettings({
+  circle,
+  color,
+}: {
+  circle: Circle
+  color: CircleColor
+}) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
   const [isRenaming, setIsRenaming] = useState(false)
@@ -54,6 +63,22 @@ export function CircleSettings({ circle }: { circle: Circle }) {
       </Card>
       <Card>
         <CardHeader>
+          <CardTitle>Warna</CardTitle>
+          <CardDescription>
+            Menanda circle ini dalam Kalendar saya. Setiap ahli memilih warna
+            sendiri.
+          </CardDescription>
+          <CardAction>
+            <CircleColorPicker
+              circle={circle}
+              color={color}
+              label={COLORS[color].label}
+            />
+          </CardAction>
+        </CardHeader>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle>Peranan anda: {ROLE_LABELS[circle.role]}</CardTitle>
           <CardDescription>{ROLE_DESCRIPTIONS[circle.role]}</CardDescription>
         </CardHeader>
@@ -75,24 +100,26 @@ export function CircleSettings({ circle }: { circle: Circle }) {
           </CardAction>
         </CardHeader>
       </Card>
-      {isRenaming ? (
-        <FormDialog
-          title="Tukar nama circle"
-          description="Semua ahli melihat nama baharu."
-          submitLabel="Simpan"
-          errorTitle="Nama tidak ditukar"
-          onClose={() => setIsRenaming(false)}
-          onSubmit={async (form) => {
-            await unwrap(
-              renameCircleAction(circle.id, String(form.get("name")))
-            )
-            setIsRenaming(false)
-            router.refresh()
-          }}
-        >
-          <CircleNameField defaultValue={circle.name} />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {isRenaming ? (
+          <FormDialog
+            title="Tukar nama circle"
+            description="Semua ahli melihat nama baharu."
+            submitLabel="Simpan"
+            errorTitle="Nama tidak ditukar"
+            onClose={() => setIsRenaming(false)}
+            onSubmit={async (form) => {
+              await unwrap(
+                renameCircleAction(circle.id, String(form.get("name")))
+              )
+              setIsRenaming(false)
+              router.refresh()
+            }}
+          >
+            <CircleNameField defaultValue={circle.name} />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={isEnding}
         onOpenChange={setIsEnding}

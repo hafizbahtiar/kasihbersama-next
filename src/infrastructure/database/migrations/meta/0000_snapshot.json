@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7eea0fb9-cd03-4f98-8c6e-6067234c7a35",
+  "id": "7f525d96-286b-4db9-8643-0e6c66443e02",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1034,6 +1034,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1095,6 +1102,10 @@
         "circle_members_role_valid": {
           "name": "circle_members_role_valid",
           "value": "\"circle_members\".\"role\" in ('owner', 'admin', 'caregiver', 'viewer')"
+        },
+        "circle_members_color_valid": {
+          "name": "circle_members_color_valid",
+          "value": "\"circle_members\".\"color\" in ('teal', 'blue', 'violet', 'pink', 'red', 'orange', 'lime', 'cyan')"
         }
       }
     },
@@ -1764,6 +1775,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "place": {
           "name": "place",
           "type": "text",
@@ -1845,6 +1870,14 @@
         "calendar_events_starts_at_time": {
           "name": "calendar_events_starts_at_time",
           "value": "\"calendar_events\".\"starts_at\" is null or \"calendar_events\".\"starts_at\" is strftime('%H:%M', \"calendar_events\".\"starts_at\")"
+        },
+        "calendar_events_ends_on_date": {
+          "name": "calendar_events_ends_on_date",
+          "value": "\"calendar_events\".\"ends_on\" is null or (\"calendar_events\".\"ends_on\" is date(\"calendar_events\".\"ends_on\") and \"calendar_events\".\"ends_on\" > \"calendar_events\".\"day\")"
+        },
+        "calendar_events_ends_at_time": {
+          "name": "calendar_events_ends_at_time",
+          "value": "\"calendar_events\".\"ends_at\" is null or (\"calendar_events\".\"ends_at\" is strftime('%H:%M', \"calendar_events\".\"ends_at\")\n        and \"calendar_events\".\"starts_at\" is not null\n        and (\"calendar_events\".\"ends_on\" is not null or \"calendar_events\".\"ends_at\" > \"calendar_events\".\"starts_at\"))"
         },
         "calendar_events_place_length": {
           "name": "calendar_events_place_length",

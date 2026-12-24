@@ -1,15 +1,10 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import { useRouter } from "next/navigation"
+import type { ReactNode } from "react"
 import { CalendarDaysIcon } from "lucide-react"
 
-import {
-  canDoTasks,
-  canManagePersons,
-} from "@/features/circles/lib/permissions"
-import type { Circle } from "@/features/circles/types/circle"
-import { ChoiceField } from "@/shared/components/form/choice-field"
+import { canDoTasks } from "@/features/circles/lib/permissions"
+import type { CircleColor } from "@/features/circles/types/circle"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -19,22 +14,14 @@ import {
   TableActionButton,
   TableActions,
 } from "@/shared/components/data-table/table-actions"
-import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
-import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { LinkButton } from "@/shared/components/ui/button"
-import { useQuickAction } from "@/shared/hooks/use-quick-action"
-import { unwrap } from "@/shared/lib/action-result"
+import { cn } from "@/shared/lib/utils"
 
-import {
-  addEventAction,
-  editEventAction,
-  removeEventAction,
-} from "../actions/event-actions"
-import { calendarPath, formatShortDay } from "../lib/calendar"
+import { formatShortDay, UPCOMING_DAYS } from "../lib/calendar"
 import { KINDS } from "../lib/kinds"
-import type { CalendarItem, CalendarView, FamilyEvent } from "../types/calendar"
-import { EventFields, readEventFields } from "./event-fields"
-import { KindDot } from "./kind-dot"
+import type { CalendarItem, CalendarRange } from "../types/calendar"
+import { canRemove, type EventRef } from "./event-dialogs"
+import { colorOf, KindIcon } from "./item-chip"
 
 const KIND_FILTER = {
   columnId: "kind",
@@ -44,55 +31,38 @@ const KIND_FILTER = {
 
 const helper = createDataTableColumnHelper<CalendarItem>()
 
-type Dialog =
-  | { kind: "add" }
-  | { kind: "edit" | "remove"; circle: Circle; event: FamilyEvent }
-
 export function CalendarTable({
-  base,
-  circles,
-  isAll,
+  colors,
   userId,
-  days,
-  view,
+  range = "month",
+  summary,
   items,
-  newDay,
-  onSaved,
-  heading,
+  isBusy,
+  onAdd,
+  onEdit,
+  onRemove,
 }: {
-  /** The address without its query. */
-  base: string
-  /** One for a circle's own calendar. */
-  circles: Circle[]
-  /** Says which circle each thing is from. */
-  isAll?: boolean
+  /** Set for all circles at once. Says which one each thing is from. */
+  colors?: Record<string, CircleColor>
   userId: string
-  days: string[]
-  view: CalendarView
+  range?: CalendarRange
+  /** A heading. Set where only coming events are shown, without the controls. */
+  summary?: ReactNode
   items: CalendarItem[]
-  /** The date a new event starts with. */
-  newDay: string
-  onSaved?: (day: string) => void
-  /** Set for one day, which needs no search or date column. */
-  heading?: ReactNode
+  isBusy: boolean
+  onAdd?: () => void
+  onEdit: (change: EventRef) => void
+  onRemove: (change: EventRef) => void
 }) {
-  const router = useRouter()
-  const { run, isBusy } = useQuickAction()
-  const [dialog, setDialog] = useState<Dialog>()
-  const writable = circles.filter(({ role }) => canDoTasks(role))
-  const close = () => setDialog(undefined)
-  const editing = dialog?.kind === "edit" ? dialog : undefined
-  const removing = dialog?.kind === "remove" ? dialog : undefined
+  const period = range === "week" ? "minggu ini" : "bulan ini"
 
   const columns = helper.columns([
-    ...(heading
-      ? []
-      : [
-          helper.accessor("day", {
-            header: "Tarikh",
-            cell: ({ getValue }) => formatShortDay(getValue()),
-          }),
-        ]),
+    // When it began, which may be before this month.
+    helper.accessor(({ event, day }) => event?.day ?? day, {
+      id: "day",
+      header: "Tarikh",
+      cell: ({ getValue }) => formatShortDay(getValue()),
+    }),
     helper.accessor(({ title, note }) => `${title} ${note}`, {
       id: "title",
       header: "Perkara",
@@ -104,23 +74,37 @@ export function CalendarTable({
         </div>
       ),
     }),
-    helper.accessor(({ kind }) => KINDS[kind].label, {
-      id: "kind",
-      header: "Jenis",
-      filterFn: "equalsString",
-      cell: ({ row, getValue }) => (
-        <span className="flex items-center gap-1.5">
-          <KindDot kind={row.original.kind} />
-          {getValue()}
-        </span>
-      ),
-    }),
-    ...(isAll
+    ...(summary
+      ? []
+      : [
+          helper.accessor(({ kind }) => KINDS[kind].label, {
+            id: "kind",
+            header: "Jenis",
+            filterFn: "equalsString",
+            cell: ({ row, getValue }) => (
+              <span className="flex items-center gap-1.5">
+                <KindIcon kind={row.original.kind} />
+                {getValue()}
+              </span>
+            ),
+          }),
+        ]),
+    ...(colors
       ? [
           helper.accessor(({ circle }) => circle?.name ?? "Milik saya", {
             id: "circle",
             header: "Circle",
-            cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+            cell: ({ row: { original }, getValue }) => (
+              <span className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    colorOf(original, colors)?.dot ?? "bg-muted-foreground"
+                  )}
+                />
+                <CellText>{getValue()}</CellText>
+              </span>
+            ),
           }),
         ]
       : []),
@@ -150,16 +134,16 @@ export function CalendarTable({
             <TableActionButton
               isDisabled={isBusy}
               aria-label={`Sunting: ${item.title}`}
-              onPress={() => setDialog({ kind: "edit", circle, event })}
+              onPress={() => onEdit({ circle, event })}
             >
               Sunting
             </TableActionButton>
-            {event.createdBy === userId || canManagePersons(circle.role) ? (
+            {canRemove({ circle, event }, userId) ? (
               <TableActionButton
                 tone="danger"
                 isDisabled={isBusy}
                 aria-label={`Buang: ${item.title}`}
-                onPress={() => setDialog({ kind: "remove", circle, event })}
+                onPress={() => onRemove({ circle, event })}
               >
                 Buang
               </TableActionButton>
@@ -171,90 +155,28 @@ export function CalendarTable({
   ])
 
   return (
-    <>
-      <DataTable
-        columns={columns}
-        data={items}
-        getRowId={(item) => item.id}
-        pageSize={20}
-        toolbarStart={heading}
-        paginate={!heading}
-        searchable={!heading}
-        searchPlaceholder="Cari dalam bulan ini..."
-        filter={heading ? undefined : KIND_FILTER}
-        onAdd={writable.length ? () => setDialog({ kind: "add" }) : undefined}
-        addLabel="Tambah acara"
-        showColumnToggle={false}
-        emptyIcon={<CalendarDaysIcon />}
-        emptyTitle={
-          heading ? "Tiada apa-apa pada hari ini" : "Tiada apa-apa bulan ini"
-        }
-        emptyDescription="Acara, tugasan bertarikh, giliran dan tarikh kenderaan yang dikongsi muncul di sini."
-      />
-      {dialog?.kind === "add" || editing ? (
-        <FormDialog
-          title={editing ? "Sunting acara" : "Tambah acara"}
-          description={
-            editing && isAll
-              ? `Semua ahli ${editing.circle.name} boleh melihatnya.`
-              : "Semua ahli circle boleh melihatnya."
-          }
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const input = readEventFields(form)
-            await unwrap(
-              editing
-                ? editEventAction(editing.circle.id, editing.event.id, input)
-                : addEventAction(
-                    String(form.get("circleId") ?? writable[0].id),
-                    input
-                  )
-            )
-            close()
-            if (days.includes(input.day)) {
-              onSaved?.(input.day)
-              router.refresh()
-            } else {
-              // Go where it went, or it seems lost.
-              router.push(calendarPath(base, input.day, view))
-            }
-          }}
-        >
-          {!editing && writable.length > 1 ? (
-            <ChoiceField
-              label="Circle"
-              name="circleId"
-              defaultValue={writable[0].id}
-              options={writable.map(({ id, name }) => ({
-                value: id,
-                label: name,
-              }))}
-            />
-          ) : null}
-          <EventFields event={editing?.event} day={newDay} />
-        </FormDialog>
-      ) : null}
-      <ConfirmDialog
-        isOpen={removing !== undefined}
-        onOpenChange={close}
-        title={`Buang ${removing?.event.title}?`}
-        description="Acara ini dibuang untuk semua ahli dan tidak boleh dipulihkan."
-        confirmLabel="Buang"
-        variant="destructive"
-        onConfirm={() => {
-          if (removing) {
-            void run(
-              () =>
-                unwrap(
-                  removeEventAction(removing.circle.id, removing.event.id)
-                ),
-              "Acara dibuang."
-            )
-          }
-        }}
-      />
-    </>
+    <DataTable
+      columns={columns}
+      data={items}
+      getRowId={(item) => item.id}
+      pageSize={20}
+      searchPlaceholder={`Cari dalam ${period}...`}
+      filter={summary ? undefined : KIND_FILTER}
+      toolbarStart={summary}
+      paginate={!summary}
+      searchable={!summary}
+      onAdd={onAdd}
+      addLabel="Tambah acara"
+      showColumnToggle={false}
+      emptyIcon={<CalendarDaysIcon />}
+      emptyTitle={
+        summary ? "Tiada acara dalam masa terdekat" : `Tiada apa-apa ${period}`
+      }
+      emptyDescription={
+        summary
+          ? `Acara dalam ${UPCOMING_DAYS} hari akan datang muncul di sini.`
+          : "Acara, tugasan bertarikh, giliran dan tarikh kenderaan yang dikongsi muncul di sini."
+      }
+    />
   )
 }

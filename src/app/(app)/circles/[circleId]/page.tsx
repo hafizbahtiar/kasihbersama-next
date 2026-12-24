@@ -1,6 +1,13 @@
 import type { Metadata } from "next"
 import { UsersRoundIcon } from "lucide-react"
 
+import { UpcomingEvents } from "@/features/calendar/components/upcoming-events"
+import {
+  buildCalendar,
+  listItems,
+  upcomingDays,
+} from "@/features/calendar/lib/calendar"
+import { getEventService } from "@/features/calendar/services"
 import { OverviewCards } from "@/features/circles/components/overview-cards"
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/features/circles/lib/labels"
 import {
@@ -26,6 +33,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/shared/components/ui/empty"
+import { inMalaysia } from "@/shared/lib/format-date"
 
 // Not the circle's name: a tab title is easily seen by others.
 export const metadata: Metadata = { title: "Ringkasan circle" }
@@ -35,12 +43,15 @@ export default async function CirclePage({
 }: PageProps<"/circles/[circleId]">) {
   const { circleId } = await params
   const { user, circle, members } = await openSection(circleId)
-  const [persons, tasks, shifts] = await Promise.all([
+  const now = new Date()
+  const day = inMalaysia(now).day
+  const days = upcomingDays(day)
+  const [persons, tasks, shifts, events] = await Promise.all([
     getPersonService().list(user, circleId),
     getTaskService().list(user, circleId),
     getShiftService().list(user, circleId),
+    getEventService().list(user, circleId, day, days[days.length - 1]),
   ])
-  const now = new Date()
   const open = tasks.filter((task) => task.status !== "done")
   const late = open.filter((task) => task.status === "late").length
   const today = shifts.filter((shift) => isForToday(shift, now))
@@ -58,7 +69,7 @@ export default async function CirclePage({
           {ROLE_DESCRIPTIONS[circle.role]}
         </p>
       </div>
-      {persons.length || tasks.length || shifts.length ? (
+      {persons.length || tasks.length || shifts.length || events.length ? (
         <>
           <OverviewCards
             cards={[
@@ -102,6 +113,26 @@ export default async function CirclePage({
               />
             }
           />
+          <UpcomingEvents
+            circle={circle}
+            userId={user.id}
+            items={listItems(
+              buildCalendar({
+                days,
+                today: day,
+                sources: [
+                  { circle, events, vehicles: [], tasks: [], shifts: [] },
+                ],
+              }),
+              days
+            ).slice(0, 5)}
+            summary={
+              <TableHeading
+                title="Acara akan datang"
+                href={circlePath(circle.id, "calendar")}
+              />
+            }
+          />
           {/* Not every family has someone to look after. */}
           {shifts.length ? (
             <ShiftsTable
@@ -124,7 +155,7 @@ export default async function CirclePage({
             </EmptyMedia>
             <EmptyTitle>Mula urus keluarga bersama</EmptyTitle>
             <EmptyDescription>
-              Tugasan keluarga dan giliran hari ini akan muncul di sini.
+              Tugasan, acara dan giliran hari ini akan muncul di sini.
             </EmptyDescription>
           </EmptyHeader>
           {canDoTasks(circle.role) ? (

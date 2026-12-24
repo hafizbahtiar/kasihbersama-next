@@ -1,5 +1,6 @@
 import type {
   Circle,
+  CircleColor,
   CircleEvent,
   CircleInvitation,
   CircleMember,
@@ -28,6 +29,8 @@ export interface CircleRepository {
   listForUser(userId: string): Promise<CircleSummary[]>
   /** Only their own list. Circles they are not in are ignored. */
   reorder(userId: string, circleIds: string[]): Promise<void>
+  /** Only how they see it. Does nothing in a circle they are not in. */
+  setColor(userId: string, circleId: string, color: CircleColor): Promise<void>
   /** Undefined for outsiders and deleted circles alike. */
   findForUser(circleId: string, userId: string): Promise<Circle | undefined>
   listMembers(circleId: string): Promise<Required<CircleMember>[]>

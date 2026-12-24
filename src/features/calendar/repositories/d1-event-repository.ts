@@ -1,4 +1,4 @@
-import { and, asc, between, eq, sql, type SQL } from "drizzle-orm"
+import { and, asc, eq, lte, sql, type SQL } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { calendarEvents } from "../../../infrastructure/database/schema/index.ts"
@@ -15,6 +15,8 @@ const COLUMNS = {
   title: calendarEvents.title,
   day: calendarEvents.day,
   startsAt: calendarEvents.startsAt,
+  endsOn: calendarEvents.endsOn,
+  endsAt: calendarEvents.endsAt,
   place: calendarEvents.place,
   createdBy: calendarEvents.createdBy,
 }
@@ -33,7 +35,8 @@ export class D1EventRepository implements EventRepository {
       .where(
         and(
           eq(calendarEvents.circleId, circleId),
-          between(calendarEvents.day, from, to)
+          lte(calendarEvents.day, to),
+          sql`coalesce(${calendarEvents.endsOn}, ${calendarEvents.day}) >= ${from}`
         )
       )
       .orderBy(
@@ -54,7 +57,7 @@ export class D1EventRepository implements EventRepository {
 
   async add(actor: MemberRef, input: FamilyEventInput, subject: string) {
     const { circleId, userId: actorId } = actor
-    const { title, day, startsAt, place } = input
+    const { title, day, startsAt, endsOn, endsAt, place } = input
     return recordChange(
       this.db,
       { circleId, actorId, action: "event_added", subject },
@@ -62,7 +65,7 @@ export class D1EventRepository implements EventRepository {
       (recorded) => [
         this.db.insert(calendarEvents).select(sql`
           select ${crypto.randomUUID()}, ${circleId}, ${title}, ${day},
-            ${startsAt}, ${place}, ${actorId}, ${Date.now()}
+            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${actorId}, ${Date.now()}
           where ${recorded}`),
       ]
     )

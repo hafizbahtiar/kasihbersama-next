@@ -2,6 +2,10 @@
 
 import type { ReactNode } from "react"
 
+import {
+  DialogPresence,
+  useIsPresent,
+} from "@/shared/components/dialog/dialog-presence"
 import { Button } from "@/shared/components/ui/button"
 import {
   AlertDialog,
@@ -25,8 +29,21 @@ type ConfirmDialogProps = {
   onConfirm: () => void
 }
 
-export function ConfirmDialog({
-  isOpen,
+/**
+ * Keeps what it asked while it fades out, though the caller has by then
+ * forgotten what it was about.
+ */
+export function ConfirmDialog({ isOpen, ...question }: ConfirmDialogProps) {
+  const isPresent = useIsPresent()
+
+  return (
+    <DialogPresence>
+      {isPresent && isOpen ? <Question {...question} /> : null}
+    </DialogPresence>
+  )
+}
+
+function Question({
   onOpenChange,
   title,
   description,
@@ -35,9 +52,10 @@ export function ConfirmDialog({
   variant = "default",
   icon,
   onConfirm,
-}: ConfirmDialogProps) {
+}: Omit<ConfirmDialogProps, "isOpen">) {
+  const isPresent = useIsPresent()
   return (
-    <AlertDialog isOpen={isOpen} onOpenChange={onOpenChange}>
+    <AlertDialog isOpen={isPresent} onOpenChange={onOpenChange}>
       <AlertDialogHeader>
         {icon ? <AlertDialogMedia>{icon}</AlertDialogMedia> : null}
         <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -49,6 +67,7 @@ export function ConfirmDialog({
         </AlertDialogCancel>
         <Button
           variant={variant === "destructive" ? "destructive" : "default"}
+          isDisabled={!isPresent}
           onPress={() => {
             onConfirm()
             onOpenChange(false)

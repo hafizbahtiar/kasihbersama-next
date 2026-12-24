@@ -4,11 +4,11 @@ import { requireUser } from "@/features/auth/services/session"
 import { Calendar } from "@/features/calendar/components/calendar"
 import {
   buildCalendar,
-  daysOf,
-  parseDate,
-  parseView,
+  itemDays,
+  parsePeriod,
 } from "@/features/calendar/lib/calendar"
 import { gatherSources } from "@/features/calendar/services/gather"
+import { colorsOf } from "@/features/circles/lib/colors"
 import { getCircleService } from "@/features/circles/services"
 import { getVehicleService } from "@/features/vehicles/services"
 import { inMalaysia } from "@/shared/lib/format-date"
@@ -19,11 +19,9 @@ export default async function MyCalendarPage({
   searchParams,
 }: PageProps<"/calendar">) {
   const user = await requireUser("/calendar")
-  const search = await searchParams
   const today = inMalaysia(new Date()).day
-  const day = parseDate(search.date, today)
-  const view = parseView(search.view)
-  const days = daysOf(day, view)
+  const period = parsePeriod(await searchParams, today)
+  const days = itemDays(period)
   const circles = await getCircleService().listCircles(user)
   const [sources, ownVehicles] = await Promise.all([
     gatherSources(user, circles, days),
@@ -41,14 +39,13 @@ export default async function MyCalendarPage({
         </p>
       </div>
       <Calendar
-        key={`${day} ${view}`}
+        key={Object.values(period).join()}
         base="/calendar"
         circles={circles}
-        isAll
+        colors={colorsOf(circles)}
         userId={user.id}
-        day={day}
+        period={period}
         today={today}
-        view={view}
         items={buildCalendar({ days, today, sources, ownVehicles })}
       />
     </div>

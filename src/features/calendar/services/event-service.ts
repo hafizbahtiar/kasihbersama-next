@@ -10,8 +10,8 @@ import {
   mustApply,
   requireHelper,
 } from "../../circles/services/access.ts"
-import { formatTime } from "../../shifts/lib/week.ts"
 import { cleanText } from "../../system/lib/address.ts"
+import { formatEventTime, isSpread } from "../lib/event-time.ts"
 import type { EventRepository } from "../repositories/event-repository.ts"
 import type { FamilyEvent, FamilyEventInput } from "../types/calendar.ts"
 
@@ -99,12 +99,13 @@ export class EventService {
   }
 }
 
-const describe = ({ title, day, startsAt, place }: FamilyEventInput) =>
+const describe = (event: FamilyEventInput) =>
   [
-    title,
-    formatDay(day),
-    startsAt && formatTime(startsAt),
-    place && `di ${place}`,
+    event.title,
+    // Over several days, the time names them.
+    !isSpread(event) && formatDay(event.day),
+    formatEventTime(event),
+    event.place && `di ${event.place}`,
   ]
     .filter(Boolean)
     .join(", ")
@@ -122,9 +123,29 @@ function parse(raw: unknown): FamilyEventInput {
   if (!isDay(day) || day < "2000") {
     throw new AppError("event.day.invalid", "Pilih tarikh yang betul.")
   }
+  const last = asId(fields.endsOn) || day
+  if (!isDay(last) || last < day) {
+    throw new AppError(
+      "event.end.invalid",
+      "Tarikh tamat tidak boleh sebelum tarikh mula."
+    )
+  }
+  const endsOn = last === day ? null : last
   const startsAt = asId(fields.startsAt) || null
-  if (startsAt && !/^([01]\d|2[0-3]):[0-5]\d$/.test(startsAt)) {
-    throw new AppError("event.time.invalid", "Isi masa yang betul.")
+  const endsAt = asId(fields.endsAt) || null
+  for (const time of [startsAt, endsAt]) {
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      throw new AppError("event.time.invalid", "Isi masa yang betul.")
+    }
+  }
+  if (endsAt && !startsAt) {
+    throw new AppError("event.end.invalid", "Isi masa mula juga.")
+  }
+  if (endsAt && startsAt && !endsOn && endsAt <= startsAt) {
+    throw new AppError(
+      "event.end.invalid",
+      "Masa tamat mesti selepas masa mula. Jika tamat esoknya, pilih tarikh tamat."
+    )
   }
   const place = cleanText(fields.place) || null
   if (place && place.length > 200) {
@@ -133,5 +154,5 @@ function parse(raw: unknown): FamilyEventInput {
       "Isi tempat, tidak lebih 200 aksara."
     )
   }
-  return { title, day, startsAt, place }
+  return { title, day, startsAt, endsOn, endsAt, place }
 }

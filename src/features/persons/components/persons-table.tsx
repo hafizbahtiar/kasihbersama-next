@@ -6,6 +6,7 @@ import { HeartHandshakeIcon } from "lucide-react"
 
 import { canManagePersons } from "@/features/circles/lib/permissions"
 import type { Circle, CircleMember } from "@/features/circles/types/circle"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -104,34 +105,41 @@ export function PersonsTable({
             : "Pemilik atau pentadbir circle boleh menambahnya."
         }
       />
-      {dialog?.kind === "add" || editing ? (
-        <FormDialog
-          title={editing ? "Sunting orang dijaga" : "Tambah orang dijaga"}
-          description="Semua ahli circle boleh melihatnya."
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const { name, linkedUserId } = readPersonFields(form)
-            await unwrap(
-              editing
-                ? updatePersonAction(circle.id, editing.id, name, linkedUserId)
-                : addPersonAction(circle.id, name, linkedUserId)
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <PersonFields
-            person={editing}
-            accounts={members.filter(
-              ({ userId }) =>
-                userId === editing?.linkedUserId ||
-                !persons.some(({ linkedUserId }) => linkedUserId === userId)
-            )}
-          />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {dialog?.kind === "add" || editing ? (
+          <FormDialog
+            title={editing ? "Sunting orang dijaga" : "Tambah orang dijaga"}
+            description="Semua ahli circle boleh melihatnya."
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const { name, linkedUserId } = readPersonFields(form)
+              await unwrap(
+                editing
+                  ? updatePersonAction(
+                      circle.id,
+                      editing.id,
+                      name,
+                      linkedUserId
+                    )
+                  : addPersonAction(circle.id, name, linkedUserId)
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <PersonFields
+              person={editing}
+              accounts={members.filter(
+                ({ userId }) =>
+                  userId === editing?.linkedUserId ||
+                  !persons.some(({ linkedUserId }) => linkedUserId === userId)
+              )}
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}

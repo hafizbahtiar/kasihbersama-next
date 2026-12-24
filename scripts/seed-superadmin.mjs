@@ -1,7 +1,7 @@
-// npm run db:seed:superadmin -- --email <email> --name <name> [--remote]
+// npm run db:seed:superadmin[:remote] -- --email <email> --name <name>
 // Safe to run again: it never replaces a password that is already set.
 // Locally it makes a password and writes it to CREDENTIALS.md, which Git
-// ignores. With --remote it sets none: the owner picks one through "Lupa kata
+// ignores. With :remote it sets none: the owner picks one through "Lupa kata
 // laluan", which also proves the inbox is theirs.
 import { spawnSync } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -21,10 +21,12 @@ const email = values.email?.trim().toLowerCase()
 const name = values.name?.trim()
 if (!email?.includes("@") || !name) {
   console.error(
-    "Usage: npm run db:seed:superadmin -- --email <email> --name <name> [--remote]"
+    `Usage: npm run db:seed:superadmin${values.remote ? ":remote" : ""} -- --email <email> --name <name>`
   )
   process.exit(1)
 }
+
+console.log(`Database: ${values.remote ? "LIVE (remote)" : "local"}`)
 
 const quote = (text) => `'${text.replaceAll("'", "''")}'`
 

@@ -157,10 +157,12 @@ CREATE TABLE `circle_members` (
 	`role` text NOT NULL,
 	`joined_at` integer NOT NULL,
 	`position` integer,
+	`color` text,
 	PRIMARY KEY(`circle_id`, `user_id`),
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "circle_members_role_valid" CHECK("circle_members"."role" in ('owner', 'admin', 'caregiver', 'viewer'))
+	CONSTRAINT "circle_members_role_valid" CHECK("circle_members"."role" in ('owner', 'admin', 'caregiver', 'viewer')),
+	CONSTRAINT "circle_members_color_valid" CHECK("circle_members"."color" in ('teal', 'blue', 'violet', 'pink', 'red', 'orange', 'lime', 'cyan'))
 );
 --> statement-breakpoint
 CREATE INDEX `circle_members_user_idx` ON `circle_members` (`user_id`);--> statement-breakpoint
@@ -257,6 +259,8 @@ CREATE TABLE `calendar_events` (
 	`title` text NOT NULL,
 	`day` text NOT NULL,
 	`starts_at` text,
+	`ends_on` text,
+	`ends_at` text,
 	`place` text,
 	`created_by` text,
 	`created_at` integer NOT NULL,
@@ -265,6 +269,10 @@ CREATE TABLE `calendar_events` (
 	CONSTRAINT "calendar_events_title_length" CHECK(length(trim("calendar_events"."title")) between 1 and 200),
 	CONSTRAINT "calendar_events_day_date" CHECK("calendar_events"."day" is date("calendar_events"."day")),
 	CONSTRAINT "calendar_events_starts_at_time" CHECK("calendar_events"."starts_at" is null or "calendar_events"."starts_at" is strftime('%H:%M', "calendar_events"."starts_at")),
+	CONSTRAINT "calendar_events_ends_on_date" CHECK("calendar_events"."ends_on" is null or ("calendar_events"."ends_on" is date("calendar_events"."ends_on") and "calendar_events"."ends_on" > "calendar_events"."day")),
+	CONSTRAINT "calendar_events_ends_at_time" CHECK("calendar_events"."ends_at" is null or ("calendar_events"."ends_at" is strftime('%H:%M', "calendar_events"."ends_at")
+        and "calendar_events"."starts_at" is not null
+        and ("calendar_events"."ends_on" is not null or "calendar_events"."ends_at" > "calendar_events"."starts_at"))),
 	CONSTRAINT "calendar_events_place_length" CHECK(length(trim("calendar_events"."place")) between 1 and 200)
 );
 --> statement-breakpoint

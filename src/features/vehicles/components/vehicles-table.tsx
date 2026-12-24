@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { CarIcon } from "lucide-react"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -139,16 +140,18 @@ export function VehiclesTable({
             : "Simpan tarikh cukai jalan, insurans dan sejarah servis di satu tempat."
         }
       />
-      {isAdding ? (
-        <VehicleDialog
-          onClose={() => setIsAdding(false)}
-          onSave={async (form) => {
-            const id = await unwrap(addVehicleAction(form))
-            // Straight to where they share it and add its services.
-            router.push(`/vehicles/${id}`)
-          }}
-        />
-      ) : null}
+      <DialogPresence>
+        {isAdding ? (
+          <VehicleDialog
+            onClose={() => setIsAdding(false)}
+            onSave={async (form) => {
+              const id = await unwrap(addVehicleAction(form))
+              // Straight to where they share it and add its services.
+              router.push(`/vehicles/${id}`)
+            }}
+          />
+        ) : null}
+      </DialogPresence>
     </>
   )
 }

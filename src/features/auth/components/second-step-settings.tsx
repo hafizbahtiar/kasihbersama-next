@@ -13,6 +13,7 @@ import {
   TableActionButton,
   TableActions,
 } from "@/shared/components/data-table/table-actions"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
 import { StatusChip } from "@/shared/components/feedback/status-chip"
@@ -139,73 +140,79 @@ export function SecondStepSettings({
           emptyIcon={<SmartphoneIcon />}
         />
       ) : null}
-      {dialog?.kind === "remove" ? (
-        <FormDialog
-          title={
-            isLast
-              ? "Matikan pengesahan dua langkah?"
-              : `Buang ${dialog.app.name}?`
-          }
-          description={
-            isLast
-              ? "Ini peranti terakhir anda. Selepas ini, sesiapa yang tahu kata laluan anda boleh log masuk."
-              : "Kod daripada peranti ini tidak boleh digunakan lagi. Peranti lain tidak berubah."
-          }
-          submitLabel={isLast ? "Matikan" : "Buang"}
-          errorTitle="Tidak dapat dibuang"
-          onClose={close}
-          onSubmit={async (form) => {
-            await unwrap(
-              removeAuthenticatorAction(
-                String(form.get("password")),
-                dialog.app.id,
-                String(form.get("code"))
-              )
-            )
-            close()
-            toast.success(
+      <DialogPresence>
+        {dialog?.kind === "remove" ? (
+          <FormDialog
+            title={
               isLast
-                ? "Pengesahan dua langkah dimatikan."
-                : `${dialog.app.name} dibuang.`
-            )
-            router.refresh()
-          }}
-        >
-          <ProofFields hasSecondStep />
-        </FormDialog>
-      ) : null}
-      {dialog?.kind === "renew" ? (
-        <FormDialog
-          title="Buat kod sandaran baharu?"
-          description="Semua kod sandaran lama berhenti berfungsi."
-          submitLabel="Buat kod"
-          errorTitle="Tidak dapat dibuat"
-          onClose={close}
-          onSubmit={async (form) => {
-            const codes = await unwrap(
-              renewBackupCodesAction(
-                String(form.get("password")),
-                String(form.get("code"))
+                ? "Matikan pengesahan dua langkah?"
+                : `Buang ${dialog.app.name}?`
+            }
+            description={
+              isLast
+                ? "Ini peranti terakhir anda. Selepas ini, sesiapa yang tahu kata laluan anda boleh log masuk."
+                : "Kod daripada peranti ini tidak boleh digunakan lagi. Peranti lain tidak berubah."
+            }
+            submitLabel={isLast ? "Matikan" : "Buang"}
+            errorTitle="Tidak dapat dibuang"
+            onClose={close}
+            onSubmit={async (form) => {
+              await unwrap(
+                removeAuthenticatorAction(
+                  String(form.get("password")),
+                  dialog.app.id,
+                  String(form.get("code"))
+                )
               )
-            )
-            setDialog({ kind: "codes", codes })
-            router.refresh()
-          }}
-        >
-          <ProofFields hasSecondStep />
-        </FormDialog>
-      ) : null}
-      {dialog?.kind === "codes" ? (
-        <ResponsiveDialog
-          isOpen
-          onOpenChange={close}
-          title="Kod sandaran baharu"
-          description="Simpan di tempat selamat, bukan pada telefon yang sama."
-          footer={<Button onPress={close}>Sudah simpan</Button>}
-        >
-          <BackupCodes codes={dialog.codes} />
-        </ResponsiveDialog>
-      ) : null}
+              close()
+              toast.success(
+                isLast
+                  ? "Pengesahan dua langkah dimatikan."
+                  : `${dialog.app.name} dibuang.`
+              )
+              router.refresh()
+            }}
+          >
+            <ProofFields hasSecondStep />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {dialog?.kind === "renew" ? (
+          <FormDialog
+            title="Buat kod sandaran baharu?"
+            description="Semua kod sandaran lama berhenti berfungsi."
+            submitLabel="Buat kod"
+            errorTitle="Tidak dapat dibuat"
+            onClose={close}
+            onSubmit={async (form) => {
+              const codes = await unwrap(
+                renewBackupCodesAction(
+                  String(form.get("password")),
+                  String(form.get("code"))
+                )
+              )
+              setDialog({ kind: "codes", codes })
+              router.refresh()
+            }}
+          >
+            <ProofFields hasSecondStep />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {dialog?.kind === "codes" ? (
+          <ResponsiveDialog
+            isOpen
+            onOpenChange={close}
+            title="Kod sandaran baharu"
+            description="Simpan di tempat selamat, bukan pada telefon yang sama."
+            footer={<Button onPress={close}>Sudah simpan</Button>}
+          >
+            <BackupCodes codes={dialog.codes} />
+          </ResponsiveDialog>
+        ) : null}
+      </DialogPresence>
     </div>
   )
 }

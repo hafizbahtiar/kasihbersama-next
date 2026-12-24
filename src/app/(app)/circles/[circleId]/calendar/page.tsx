@@ -3,9 +3,8 @@ import type { Metadata } from "next"
 import { Calendar } from "@/features/calendar/components/calendar"
 import {
   buildCalendar,
-  daysOf,
-  parseDate,
-  parseView,
+  itemDays,
+  parsePeriod,
 } from "@/features/calendar/lib/calendar"
 import { gatherSources } from "@/features/calendar/services/gather"
 import { SectionHeading } from "@/features/circles/components/section-heading"
@@ -23,22 +22,20 @@ export default async function CalendarPage({
   const [{ circleId }, search] = await Promise.all([params, searchParams])
   const { user, circle } = await openSection(circleId, "calendar")
   const today = inMalaysia(new Date()).day
-  const day = parseDate(search.date, today)
-  const view = parseView(search.view)
-  const days = daysOf(day, view)
+  const period = parsePeriod(search, today)
+  const days = itemDays(period)
   const sources = await gatherSources(user, [circle], days)
 
   return (
     <>
       <SectionHeading circle={circle} slug="calendar" />
       <Calendar
-        key={`${day} ${view}`}
+        key={Object.values(period).join()}
         base={circlePath(circle.id, "calendar")}
         circles={[circle]}
         userId={user.id}
-        day={day}
+        period={period}
         today={today}
-        view={view}
         items={buildCalendar({ days, today, sources })}
       />
     </>

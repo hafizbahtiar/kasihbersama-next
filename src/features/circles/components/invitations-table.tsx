@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { MailIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -88,46 +89,48 @@ export function InvitationsTable({
         emptyTitle="Tiada jemputan menunggu"
         emptyDescription="Jemput ahli keluarga dengan alamat e-mel mereka."
       />
-      {isInviting ? (
-        <FormDialog
-          title="Jemput ahli"
-          description="Mereka log masuk atau mendaftar dengan e-mel ini, kemudian menerima jemputan. Sah selama 14 hari."
-          submitLabel="Jemput"
-          errorTitle="Jemputan tidak dibuat"
-          onClose={() => setIsInviting(false)}
-          onSubmit={async (form) => {
-            const email = String(form.get("email"))
-            const isEmailSent = await unwrap(
-              inviteAction(circle.id, email, String(form.get("role")))
-            )
-            setIsInviting(false)
-            router.refresh()
-            if (isEmailSent) {
-              toast.success(`Jemputan dihantar ke ${email}.`)
-            } else {
-              toast.warning(
-                `Jemputan disimpan, tetapi e-mel tidak dihantar. Beritahu ${email} supaya log masuk untuk menerimanya.`
+      <DialogPresence>
+        {isInviting ? (
+          <FormDialog
+            title="Jemput ahli"
+            description="Mereka log masuk atau mendaftar dengan e-mel ini, kemudian menerima jemputan. Sah selama 14 hari."
+            submitLabel="Jemput"
+            errorTitle="Jemputan tidak dibuat"
+            onClose={() => setIsInviting(false)}
+            onSubmit={async (form) => {
+              const email = String(form.get("email"))
+              const isEmailSent = await unwrap(
+                inviteAction(circle.id, email, String(form.get("role")))
               )
-            }
-          }}
-        >
-          <Field>
-            <FieldLabel htmlFor="invite-email">E-mel</FieldLabel>
-            <Input
-              id="invite-email"
-              name="email"
-              type="email"
-              autoComplete="off"
-              autoFocus
-              required
+              setIsInviting(false)
+              router.refresh()
+              if (isEmailSent) {
+                toast.success(`Jemputan dihantar ke ${email}.`)
+              } else {
+                toast.warning(
+                  `Jemputan disimpan, tetapi e-mel tidak dihantar. Beritahu ${email} supaya log masuk untuk menerimanya.`
+                )
+              }
+            }}
+          >
+            <Field>
+              <FieldLabel htmlFor="invite-email">E-mel</FieldLabel>
+              <Input
+                id="invite-email"
+                name="email"
+                type="email"
+                autoComplete="off"
+                autoFocus
+                required
+              />
+            </Field>
+            <RoleField
+              roles={managedRoles(circle.role)}
+              defaultRole="caregiver"
             />
-          </Field>
-          <RoleField
-            roles={managedRoles(circle.role)}
-            defaultRole="caregiver"
-          />
-        </FormDialog>
-      ) : null}
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={revoking !== undefined}
         onOpenChange={() => setRevoking(undefined)}

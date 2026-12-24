@@ -1,4 +1,4 @@
-// npm run db:seed:system [-- --remote]
+// npm run db:seed:system[:remote]
 // Fills the lists only super admins change: vehicle brands and models, and
 // postcodes. Safe to run again: it only adds what is missing, and never undoes a
 // new name or a row that was switched off.
@@ -59,6 +59,9 @@ for (let at = 0; at < places.length; at += 200) {
 const folder = mkdtempSync(join(tmpdir(), "seed-system-"))
 const file = join(folder, "seed.sql")
 writeFileSync(file, `${statements.join(";\n")};\n`)
+console.log(
+  `Database: ${process.argv.includes("--remote") ? "LIVE (remote)" : "local"}`
+)
 const { status } = spawnSync(
   "npx",
   [

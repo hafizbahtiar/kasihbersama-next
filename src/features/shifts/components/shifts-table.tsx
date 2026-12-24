@@ -10,6 +10,7 @@ import {
 } from "@/features/circles/lib/permissions"
 import type { Circle, CircleMember } from "@/features/circles/types/circle"
 import type { Person } from "@/features/persons/types/person"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -182,37 +183,39 @@ export function ShiftsTable({
               : "Tambah orang yang dijaga dahulu, kemudian giliran menjaga mereka."
         }
       />
-      {dialog?.kind === "add" || editing ? (
-        <FormDialog
-          title={editing ? "Sunting giliran" : "Tambah giliran"}
-          description="Berulang setiap minggu. Semua ahli circle boleh melihatnya."
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const input = readShiftFields(form)
-            await unwrap(
-              editing
-                ? editShiftAction(
-                    circle.id,
-                    editing.id,
-                    input,
-                    editing.assigneeId
-                  )
-                : addShiftAction(circle.id, input)
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <ShiftFields
-            shift={editing}
-            persons={persons}
-            members={members}
-            userId={userId}
-          />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {dialog?.kind === "add" || editing ? (
+          <FormDialog
+            title={editing ? "Sunting giliran" : "Tambah giliran"}
+            description="Berulang setiap minggu. Semua ahli circle boleh melihatnya."
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const input = readShiftFields(form)
+              await unwrap(
+                editing
+                  ? editShiftAction(
+                      circle.id,
+                      editing.id,
+                      input,
+                      editing.assigneeId
+                    )
+                  : addShiftAction(circle.id, input)
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <ShiftFields
+              shift={editing}
+              persons={persons}
+              members={members}
+              userId={userId}
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}

@@ -1,33 +1,30 @@
 import { isDay } from "../../../shared/lib/format-date.ts"
 import { circlePath } from "../../circles/lib/sections.ts"
 import type { Circle } from "../../circles/types/circle.ts"
-import { formatHours, formatTime } from "../../shifts/lib/week.ts"
+import { formatHours } from "../../shifts/lib/week.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 import type {
   CalendarItem,
   CalendarKind,
+  CalendarPeriod,
+  CalendarRange,
   CalendarSource,
-  CalendarView,
 } from "../types/calendar.ts"
+import { addDays, formatEventTime, isSpread, moveDay } from "./event-time.ts"
 
-/** The day asked for in the address, or today. */
-export const parseDate = (value: unknown, today: string) =>
-  isDay(value) && value >= "2000" ? value : today
-
-export const parseView = (value: unknown): CalendarView =>
-  value === "week" || value === "list" ? value : "month"
-
-function moveDay(day: string, change: (date: Date) => void) {
-  const date = new Date(day)
-  change(date)
-  return date.toISOString().slice(0, 10)
-}
-const addDays = (day: string, count: number) =>
-  moveDay(day, (date) => date.setUTCDate(date.getUTCDate() + count))
+/** Today, its month and the grid, unless the address asks for something else. */
+export const parsePeriod = (
+  search: { date?: unknown; range?: unknown; view?: unknown },
+  today: string
+): CalendarPeriod => ({
+  day: isDay(search.date) && search.date >= "2000" ? search.date : today,
+  range: search.range === "week" ? "week" : "month",
+  view: search.view === "list" ? "list" : "grid",
+})
 
 /** The month `day` is in, or its week from Monday. */
-export function daysOf(day: string, view: CalendarView) {
-  if (view === "week") {
+export function daysOf(day: string, range: CalendarRange) {
+  if (range === "week") {
     const monday = addDays(day, 1 - weekdayOf(day))
     return Array.from({ length: 7 }, (_, index) => addDays(monday, index))
   }
@@ -39,25 +36,31 @@ export function daysOf(day: string, view: CalendarView) {
   )
 }
 
+/** Also the night before a week, which its first morning may be the end of. */
+export function itemDays({ day, range }: CalendarPeriod) {
+  const days = daysOf(day, range)
+  return range === "week" ? [addDays(days[0], -1), ...days] : days
+}
+
 /**
  * Where the arrows go: the first day of the next or previous month or week, or
  * today when it is in there. Undefined past the years the date fields accept.
  */
 export function stepDay(
   day: string,
-  view: CalendarView,
+  range: CalendarRange,
   count: 1 | -1,
   today: string
 ) {
-  const [first] = daysOf(day, view)
+  const [first] = daysOf(day, range)
   const target =
-    view === "week"
+    range === "week"
       ? addDays(first, 7 * count)
       : moveDay(first, (date) => date.setUTCMonth(date.getUTCMonth() + count))
   if (target < "2000" || target >= "2100") {
     return undefined
   }
-  return daysOf(target, view).includes(today) ? today : target
+  return daysOf(target, range).includes(today) ? today : target
 }
 
 /** 1 is Monday, 7 is Sunday. */
@@ -85,19 +88,24 @@ const formatFullDay = format({
   year: "numeric",
 })
 
-export const formatPeriod = (days: string[], view: CalendarView) =>
-  view === "week"
+export const formatPeriod = (days: string[], range: CalendarRange) =>
+  range === "week"
     ? `${formatDayMonth(days[0])} – ${formatFullDay(days[6])}`
     : formatMonth(days[0])
 
 /** `base` is the calendar of one circle, or of all. */
-export const calendarPath = (base: string, day: string, view: CalendarView) =>
-  `${base}?date=${day}${view === "month" ? "" : `&view=${view}`}`
+export const calendarPath = (
+  base: string,
+  { day, range, view }: CalendarPeriod
+) =>
+  `${base}?date=${day}${range === "week" ? "&range=week" : ""}${
+    view === "list" ? "&view=list" : ""
+  }`
 
 const join = (...parts: (string | null | undefined | false)[]) =>
   parts.filter(Boolean).join(", ")
 
-/** Everything on `days`, in order. Within a day, events come first. */
+/** Everything on `days`, in order. Within a day, by time. */
 export function buildCalendar({
   days,
   today,
@@ -121,11 +129,32 @@ export function buildCalendar({
   )
 }
 
+/** For a table: what happens on `days`, with each event once. */
+export function listItems(items: CalendarItem[], days: string[]) {
+  const seen = new Set<string>()
+  return items.filter(({ day, event }) => {
+    if (!days.includes(day) || (event && seen.has(event.id))) {
+      return false
+    }
+    if (event) {
+      seen.add(event.id)
+    }
+    return true
+  })
+}
+
+/** How far ahead the overview looks. */
+export const UPCOMING_DAYS = 30
+
+/** The next few events of a circle, with those already going on. */
+export const upcomingDays = (today: string) =>
+  Array.from({ length: UPCOMING_DAYS + 1 }, (_, at) => addDays(today, at))
+
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const ORDER: CalendarKind[] = ["event", "vehicle", "task", "shift"]
 // Without a time it is the whole day, which comes before any time.
-const sortKey = ({ day, kind, event }: CalendarItem) =>
-  `${day} ${ORDER.indexOf(kind)} ${event?.startsAt ?? ""}`
+const sortKey = ({ day, kind, startsAt }: CalendarItem) =>
+  `${day} ${startsAt ?? ""} ${ORDER.indexOf(kind)}`
 
 const vehicleItems = (vehicle: Vehicle, circle?: Circle) =>
   [
@@ -155,18 +184,30 @@ function sourceItems(
   today: string
 ): CalendarItem[] {
   return [
-    ...events.map((event) => ({
-      id: event.id,
-      kind: "event" as const,
-      day: event.day,
-      title: event.title,
-      note: join(
-        event.startsAt ? formatTime(event.startsAt) : "Sepanjang hari",
-        event.place
-      ),
-      circle,
-      event,
-    })),
+    ...events.flatMap((event) => {
+      const { id, day, endsOn, startsAt, endsAt, title, place } = event
+      const item = {
+        id,
+        kind: "event" as const,
+        day,
+        title,
+        note: join(formatEventTime(event) ?? "Sepanjang hari", place),
+        circle,
+        event,
+      }
+      return isSpread(event)
+        ? // On each of its days, as a whole day.
+          days
+            .filter((on) => on >= day && on <= (endsOn ?? day))
+            .map((on) => ({ ...item, id: `${id} ${on}`, day: on }))
+        : [
+            {
+              ...item,
+              startsAt: startsAt ?? undefined,
+              endsAt: endsAt ?? undefined,
+            },
+          ]
+    }),
     ...vehicles.flatMap((vehicle) => vehicleItems(vehicle, circle)),
     ...tasks.flatMap((task) =>
       task.dueOn && task.status !== "done"
@@ -199,6 +240,8 @@ function sourceItems(
             id: `${shift.id} ${day}`,
             kind: "shift" as const,
             day,
+            startsAt: shift.startsAt,
+            endsAt: shift.endsAt,
             title: `Jaga ${shift.personName}`,
             note: join(
               formatHours(shift),

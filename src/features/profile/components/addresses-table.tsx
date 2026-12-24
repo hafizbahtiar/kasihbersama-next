@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { MapPinIcon } from "lucide-react"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -95,27 +96,29 @@ export function AddressesTable({ addresses }: { addresses: SavedAddress[] }) {
         emptyTitle="Belum ada alamat"
         emptyDescription="Simpan alamat rumah, rumah kedua, kampung atau pejabat."
       />
-      {dialog?.kind === "add" || editing ? (
-        <FormDialog
-          title={editing ? "Sunting alamat" : "Tambah alamat"}
-          description="Isi poskod, dan bandar serta negeri diisi secara automatik."
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const input = readAddressFields(form)
-            await unwrap(
-              editing
-                ? editAddressAction(editing.id, input)
-                : addAddressAction(input)
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <AddressFields address={editing} />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {dialog?.kind === "add" || editing ? (
+          <FormDialog
+            title={editing ? "Sunting alamat" : "Tambah alamat"}
+            description="Isi poskod, dan bandar serta negeri diisi secara automatik."
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const input = readAddressFields(form)
+              await unwrap(
+                editing
+                  ? editAddressAction(editing.id, input)
+                  : addAddressAction(input)
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <AddressFields address={editing} />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}

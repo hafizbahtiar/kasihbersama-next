@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
@@ -39,29 +40,31 @@ export function EmailSettings({
             : null}
         </p>
       </CardContent>
-      {isOpen ? (
-        <FormDialog
-          title="Tukar e-mel"
-          description="Kami menghantar pautan ke e-mel baharu. E-mel anda berubah selepas pautan itu disahkan."
-          submitLabel="Hantar pautan"
-          errorTitle="Pautan tidak dihantar"
-          onClose={() => setIsOpen(false)}
-          onSubmit={async (form) => {
-            setSentTo(
-              await unwrap(
-                changeEmailAction({
-                  email: String(form.get("email")),
-                  ...readProof(form),
-                })
+      <DialogPresence>
+        {isOpen ? (
+          <FormDialog
+            title="Tukar e-mel"
+            description="Kami menghantar pautan ke e-mel baharu. E-mel anda berubah selepas pautan itu disahkan."
+            submitLabel="Hantar pautan"
+            errorTitle="Pautan tidak dihantar"
+            onClose={() => setIsOpen(false)}
+            onSubmit={async (form) => {
+              setSentTo(
+                await unwrap(
+                  changeEmailAction({
+                    email: String(form.get("email")),
+                    ...readProof(form),
+                  })
+                )
               )
-            )
-            setIsOpen(false)
-          }}
-        >
-          <EmailField label="E-mel baharu" />
-          <ProofFields hasSecondStep={hasSecondStep} />
-        </FormDialog>
-      ) : null}
+              setIsOpen(false)
+            }}
+          >
+            <EmailField label="E-mel baharu" />
+            <ProofFields hasSecondStep={hasSecondStep} />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
     </Card>
   )
 }

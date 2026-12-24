@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react"
 
+import { useIsPresent } from "@/shared/components/dialog/dialog-presence"
 import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
 import { ErrorBanner } from "@/shared/components/feedback/error-banner"
 import { Button } from "@/shared/components/ui/button"
@@ -23,7 +24,8 @@ type FormDialogProps = {
 }
 
 /**
- * Mount it only while open, so each opening starts empty. Closing it asks first
+ * Mount it only while open, so each opening starts empty, inside a
+ * `DialogPresence` so it also closes smoothly. Closing it asks first
  * when something was typed; `onSubmit` closes it without asking.
  */
 export function FormDialog({
@@ -38,7 +40,8 @@ export function FormDialog({
 }: FormDialogProps) {
   const formId = useId()
   const { submit, isSubmitting, error } = useSubmit()
-  const { formRef, leave } = useFormGuard()
+  const { formRef, leave, markSaved } = useFormGuard()
+  const isPresent = useIsPresent()
   const close = () => leave(onClose)
 
   return (
@@ -57,7 +60,11 @@ export function FormDialog({
           <Button variant="outline" onPress={close}>
             Batal
           </Button>
-          <Button type="submit" form={formId} isDisabled={isSubmitting}>
+          <Button
+            type="submit"
+            form={formId}
+            isDisabled={isSubmitting || !isPresent}
+          >
             {submitLabel}
           </Button>
         </>
@@ -70,7 +77,14 @@ export function FormDialog({
         onSubmit={(event) => {
           event.preventDefault()
           const form = new FormData(event.currentTarget)
-          void submit(() => onSubmit(form))
+          if (!isPresent) {
+            return
+          }
+          void submit(async () => {
+            await onSubmit(form)
+            // It may still be fading out: nothing is left to lose.
+            markSaved()
+          })
         }}
       >
         <FieldGroup>

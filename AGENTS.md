@@ -77,8 +77,9 @@ satu daripadanya.
   repo ini dan menolak memoization manual yang tidak dapat dikekalkan.
 
 Pengecualian: paparan yang BUKAN senarai rekod - kad tetapan, borang, keutamaan
-kategori × saluran - kekal sebagai `Card`/`Field`. Grid bulan kalendar juga bukan senarai:
-isi hari yang dipilih dan paparan "Senarai" di bawahnya tetap `DataTable`.
+kategori × saluran - kekal sebagai `Card`/`Field`. Grid bulan dan minggu
+kalendar juga bukan senarai, termasuk isi satu hari yang dibuka daripadanya; di situ sahaja
+butang Tambah berada dalam bar kalendar. Paparan "Senarai" tetap `DataTable`.
 
 ## 2. Borang dalam dialog guna `ResponsiveDialog`
 
@@ -110,6 +111,11 @@ dan sheet bawah pada telefon.
 Modal berpusat pada skrin kecil meletakkan borang di bawah papan kekunci dan di atas
 ibu jari; sheet tidak. Pilihan itu milik komponen ini, bukan setiap pemanggil - pemanggil
 yang kena ingat ialah pemanggil yang akan terlupa.
+
+Dialog yang hanya dipasang semasa dibuka (`{isOpen ? <FormDialog … /> : null}`) dibalut dengan
+`DialogPresence` (`src/shared/components/dialog/dialog-presence.tsx`), supaya ia pudar keluar dan
+tidak hilang serta-merta. Keadaan dialog tidak boleh melukis semula halaman yang berat di
+belakangnya: asingkan halaman itu dengan `memo`, seperti `CalendarView`.
 
 Borang panjang (lebih kurang tujuh medan ke atas) menghantar `sheet`: pada desktop ia menjadi
 sheet di sisi kanan setinggi skrin, dengan butang sentiasa kelihatan. Lebarnya boleh diseret,
@@ -218,6 +224,9 @@ kandungan utama.
   `router.refresh()` (`useQuickAction` sudah melakukannya).
 - `/calendar` mengumpulkan kalendar setiap circle orang itu. Ia dan kalendar circle berkongsi
   `buildCalendar`; ciri baharu yang ada tarikh ditambah di situ sahaja.
+- Warna circle (`circle_members.color`) milik setiap orang, seperti susunannya. Ambil melalui
+  `colorsOf` (`src/features/circles/lib/colors.ts`), yang memberi warna kepada circle yang belum
+  dipilih warnanya.
 - Lebar dan buka/tutup disimpan dalam cookie, supaya pelayan melukisnya betul pada kali
   pertama. Panel lain yang boleh diseret guna `useResizable` (`src/shared/hooks`).
 - Circle disusun dengan menyeret, dan susunan itu milik setiap orang
@@ -261,9 +270,12 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 
 - Drizzle + Cloudflare D1. Jadual di `src/infrastructure/database/schema`, migrasi di
   `src/infrastructure/database/migrations`.
-- Ubah schema, kemudian `npm run db:generate -- --name <nama>` dan `npm run db:migrate`.
+- Ubah schema, kemudian `npm run db:generate -- --name <nama>` dan `npm run db:up`.
   Selagi belum di-push, gabungkan semuanya dalam `0000_init`. Selepas itu, jangan sunting
-  migrasi lama; tambah yang baharu.
+  migrasi lama; tambah yang baharu, dengan SQL untuk membatalkannya dalam
+  `src/infrastructure/database/rollbacks/<nama sama>.sql` (`npm run db:down`).
+- Arahan `db:` biasa sentiasa untuk pangkalan data tempatan. Yang menyentuh pangkalan data
+  sebenar berakhir dengan `:remote`. `down`, `reset` dan `restore` tidak ada versi `:remote`.
 - Trigger `users_suspended` di hujung `0000_init.sql` ditulis tangan. Menjana semula fail itu
   membuangnya: tampal semula.
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.

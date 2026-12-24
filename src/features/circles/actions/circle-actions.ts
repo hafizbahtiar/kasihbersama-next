@@ -23,6 +23,10 @@ export async function reorderCirclesAction(circleIds: string[]) {
   return run((circles, user) => circles.reorder(user, circleIds))
 }
 
+export async function setCircleColorAction(circleId: string, color: string) {
+  return run((circles, user) => circles.setColor(user, circleId, color))
+}
+
 export async function renameCircleAction(circleId: string, name: string) {
   return run((circles, user) => circles.rename(user, circleId, name))
 }

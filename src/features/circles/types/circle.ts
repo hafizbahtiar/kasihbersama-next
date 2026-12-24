@@ -1,8 +1,15 @@
+import type { CIRCLE_COLORS } from "../../../infrastructure/database/schema/circle.ts"
+
 export type InvitableRole = "admin" | "caregiver" | "viewer"
 export type CircleRole = "owner" | InvitableRole
 
 export type Circle = { id: string; name: string; role: CircleRole }
-export type CircleSummary = Circle & { memberCount: number }
+export type CircleColor = (typeof CIRCLE_COLORS)[number]
+export type CircleSummary = Circle & {
+  memberCount: number
+  /** What the reader picked for themself. */
+  color: CircleColor | null
+}
 
 export type CircleMember = {
   userId: string

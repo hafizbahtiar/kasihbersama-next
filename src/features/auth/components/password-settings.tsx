@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
@@ -31,29 +32,35 @@ export function PasswordSettings({
           Tukar kata laluan
         </Button>
       </CardContent>
-      {isOpen ? (
-        <FormDialog
-          title="Tukar kata laluan"
-          description="Anda kekal log masuk di sini. Pelayar dan peranti lain perlu log masuk semula."
-          submitLabel="Tukar"
-          errorTitle="Kata laluan tidak ditukar"
-          onClose={() => setIsOpen(false)}
-          onSubmit={async (form) => {
-            await unwrap(
-              changePasswordAction({
-                newPassword: String(form.get("newPassword")),
-                ...readProof(form),
-              })
-            )
-            setIsOpen(false)
-            toast.success("Kata laluan ditukar.")
-            router.refresh()
-          }}
-        >
-          <ProofFields hasSecondStep={hasSecondStep} />
-          <PasswordField name="newPassword" label="Kata laluan baharu" isNew />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {isOpen ? (
+          <FormDialog
+            title="Tukar kata laluan"
+            description="Anda kekal log masuk di sini. Pelayar dan peranti lain perlu log masuk semula."
+            submitLabel="Tukar"
+            errorTitle="Kata laluan tidak ditukar"
+            onClose={() => setIsOpen(false)}
+            onSubmit={async (form) => {
+              await unwrap(
+                changePasswordAction({
+                  newPassword: String(form.get("newPassword")),
+                  ...readProof(form),
+                })
+              )
+              setIsOpen(false)
+              toast.success("Kata laluan ditukar.")
+              router.refresh()
+            }}
+          >
+            <ProofFields hasSecondStep={hasSecondStep} />
+            <PasswordField
+              name="newPassword"
+              label="Kata laluan baharu"
+              isNew
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
     </Card>
   )
 }

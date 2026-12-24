@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import {
   Dialog,
@@ -17,6 +17,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/shared/components/ui/drawer"
+import { useIsPresent } from "@/shared/components/dialog/dialog-presence"
 import { SideSheet, type SheetSize } from "./side-sheet"
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 import { cn } from "@/shared/lib/utils"
@@ -50,7 +51,7 @@ type ResponsiveDialogProps = {
  * owns submit, validation and busy state.
  */
 export function ResponsiveDialog({
-  isOpen,
+  isOpen: isWanted,
   onOpenChange,
   title,
   description,
@@ -59,12 +60,19 @@ export function ResponsiveDialog({
   className,
   sheet,
 }: ResponsiveDialogProps) {
+  const isOpen = useIsPresent() && isWanted
   const isMobile = useIsMobile()
+  // The drawer slides in only when it was there, closed, a moment before.
+  const [isReady, setIsReady] = useState(false)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setIsReady(true))
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
   if (isMobile) {
     return (
       <Drawer
-        open={isOpen}
+        open={isOpen && isReady}
         onOpenChange={(open, details) => {
           // A list or date picker opened from the form lives outside the
           // drawer. A press in there must not close the form.

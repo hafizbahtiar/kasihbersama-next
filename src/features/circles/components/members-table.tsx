@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 
 import type { SharedProfile } from "@/features/profile/types/profile"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { TextLink } from "@/shared/components/navigation/text-link"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -150,31 +151,33 @@ export function MembersTable({
         searchable
         searchPlaceholder="Cari ahli..."
       />
-      {dialog?.kind === "role" ? (
-        <FormDialog
-          title={`Tukar peranan ${dialog.member.displayName}`}
-          description="Berkuat kuasa serta-merta. Jemputan yang dihantarnya ditarik balik."
-          submitLabel="Tukar"
-          errorTitle="Peranan tidak ditukar"
-          onClose={close}
-          onSubmit={async (form) => {
-            await unwrap(
-              changeRoleAction(
-                circle.id,
-                dialog.member.userId,
-                String(form.get("role"))
+      <DialogPresence>
+        {dialog?.kind === "role" ? (
+          <FormDialog
+            title={`Tukar peranan ${dialog.member.displayName}`}
+            description="Berkuat kuasa serta-merta. Jemputan yang dihantarnya ditarik balik."
+            submitLabel="Tukar"
+            errorTitle="Peranan tidak ditukar"
+            onClose={close}
+            onSubmit={async (form) => {
+              await unwrap(
+                changeRoleAction(
+                  circle.id,
+                  dialog.member.userId,
+                  String(form.get("role"))
+                )
               )
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <RoleField
-            roles={managedRoles(circle.role)}
-            defaultRole={dialog.member.role as InvitableRole}
-          />
-        </FormDialog>
-      ) : null}
+              close()
+              router.refresh()
+            }}
+          >
+            <RoleField
+              roles={managedRoles(circle.role)}
+              defaultRole={dialog.member.role as InvitableRole}
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={dialog?.kind === "owner"}
         onOpenChange={close}

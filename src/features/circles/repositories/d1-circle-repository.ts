@@ -11,7 +11,7 @@ import {
   tasks,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
-import type { CircleRole } from "../types/circle.ts"
+import type { CircleColor, CircleRole } from "../types/circle.ts"
 import type { CircleRepository, MemberRef } from "./circle-repository.ts"
 import { holds, recordChange } from "./record-change.ts"
 
@@ -28,6 +28,7 @@ export class D1CircleRepository implements CircleRepository {
         id: circles.id,
         name: circles.name,
         role: circleMembers.role,
+        color: circleMembers.color,
         memberCount: sql<number>`(
           select count(*) from circle_members m where m.circle_id = ${circles.id}
         )`,
@@ -52,6 +53,18 @@ export class D1CircleRepository implements CircleRepository {
         )`,
       })
       .where(eq(circleMembers.userId, userId))
+  }
+
+  async setColor(userId: string, circleId: string, color: CircleColor) {
+    await this.db
+      .update(circleMembers)
+      .set({ color })
+      .where(
+        and(
+          eq(circleMembers.userId, userId),
+          eq(circleMembers.circleId, circleId)
+        )
+      )
   }
 
   async findForUser(circleId: string, userId: string) {
@@ -306,7 +319,7 @@ export class D1CircleRepository implements CircleRepository {
       )`,
       (recorded) => [
         this.db.insert(circleMembers).select(sql`
-          select ${circleId}, ${user.id}, ${role}, ${Date.now()}, null
+          select ${circleId}, ${user.id}, ${role}, ${Date.now()}, null, null
           where ${recorded}`),
         this.db
           .delete(circleInvitations)

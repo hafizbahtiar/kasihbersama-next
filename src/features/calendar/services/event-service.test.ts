@@ -44,6 +44,8 @@ const KENDURI = {
   title: "Kenduri",
   day: "2026-12-24",
   startsAt: "20:00",
+  endsOn: null,
+  endsAt: null,
   place: "Dewan",
 }
 const list = (user = owner, month = "2026-12") =>
@@ -102,6 +104,8 @@ test("add, edit and remove; each step is recorded", async () => {
     title: "Kenduri",
     day: "2026-12-24",
     startsAt: null,
+    endsOn: null,
+    endsAt: null,
     place: null,
     createdBy: caregiver.id,
   })
@@ -137,6 +141,33 @@ test("a month holds its own days only, in order", async () => {
     ]
   )
   assert.equal((await list(owner, "2027-01")).length, 1)
+})
+
+test("an event over several days is found on each, and has its end", async () => {
+  await service.add(owner, circleId, {
+    ...KENDURI,
+    title: "Balik kampung",
+    day: "2026-11-29",
+    endsOn: "2027-01-02",
+    endsAt: "14:00",
+  })
+  for (const month of ["2026-11", "2026-12", "2027-01"]) {
+    assert.equal((await list(owner, month)).length, 1)
+  }
+  assert.equal((await list(owner, "2027-02")).length, 0)
+  const [{ id }] = await list()
+  // The same day is no other day.
+  await service.edit(owner, circleId, id, {
+    ...KENDURI,
+    endsOn: KENDURI.day,
+    endsAt: "22:30",
+  })
+  const [event] = await list()
+  assert.deepEqual([event.endsOn, event.endsAt], [null, "22:30"])
+  assert.deepEqual(await history(), [
+    "event_added: Balik kampung, 29 Nov 2026, 8 malam hingga 2 Jan 2027, 2 petang, di Dewan",
+    "event_updated: Balik kampung, 29 Nov 2026, 8 malam hingga 2 Jan 2027, 2 petang, di Dewan, kepada Kenduri, 24 Dis 2026, 8 malam hingga 10:30 malam, di Dewan",
+  ])
 })
 
 test("viewers and outsiders change nothing", async () => {
@@ -206,6 +237,11 @@ test("only sound events are kept", async () => {
     { day: null },
     { startsAt: "24:00" },
     { startsAt: "8 malam" },
+    { endsOn: "2026-12-23" },
+    { endsOn: "2026-02-30" },
+    { endsAt: "24:00", endsOn: "2026-12-25" },
+    { endsAt: "20:00" },
+    { endsAt: "21:00", startsAt: null },
     { place: "x".repeat(201) },
   ]) {
     await assert.rejects(
@@ -219,6 +255,10 @@ test("only sound events are kept", async () => {
     { title: " " },
     { day: "2026-02-30" },
     { startsAt: "24:00" },
+    { endsOn: "2026-12-24" },
+    { endsOn: "2026-12-99" },
+    { endsAt: "19:00" },
+    { endsAt: "21:00", startsAt: null },
     { place: "" },
   ]) {
     await assert.rejects(async () =>

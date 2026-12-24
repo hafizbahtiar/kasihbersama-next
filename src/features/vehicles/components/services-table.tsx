@@ -12,6 +12,7 @@ import {
   TableActionButton,
   TableActions,
 } from "@/shared/components/data-table/table-actions"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ChoiceField } from "@/shared/components/form/choice-field"
@@ -157,28 +158,30 @@ export function ServicesTable({
         emptyTitle="Belum ada rekod servis"
         emptyDescription="Servis terakhir dan tarikh seterusnya dikira daripada rekod di sini."
       />
-      {dialog?.kind === "add" || editing ? (
-        <FormDialog
-          sheet={SHEET}
-          title={editing ? "Sunting servis" : "Tambah servis"}
-          description="Hanya kerja dan tarikh wajib diisi."
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const input = readServiceFields(form)
-            await unwrap(
-              editing
-                ? editServiceAction(vehicleId, editing.id, input)
-                : addServiceAction(vehicleId, input)
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <ServiceFields service={editing} />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {dialog?.kind === "add" || editing ? (
+          <FormDialog
+            sheet={SHEET}
+            title={editing ? "Sunting servis" : "Tambah servis"}
+            description="Hanya kerja dan tarikh wajib diisi."
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const input = readServiceFields(form)
+              await unwrap(
+                editing
+                  ? editServiceAction(vehicleId, editing.id, input)
+                  : addServiceAction(vehicleId, input)
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <ServiceFields service={editing} />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}

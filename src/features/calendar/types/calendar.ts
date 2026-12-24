@@ -10,6 +10,10 @@ export type FamilyEvent = {
   day: string
   /** `HH:MM`. Null for the whole day. */
   startsAt: string | null
+  /** The last day. Null when it is over the same day. */
+  endsOn: string | null
+  /** On the last day. Only with `startsAt`. */
+  endsAt: string | null
   place: string | null
   createdBy: string | null
 }
@@ -24,6 +28,10 @@ export type CalendarItem = {
   id: string
   kind: CalendarKind
   day: string
+  /** `HH:MM`. Undefined for the whole day. */
+  startsAt?: string
+  /** Undefined when not known. Not after `startsAt` means the next morning. */
+  endsAt?: string
   title: string
   /** When, where and who. */
   note: string
@@ -44,5 +52,10 @@ export type CalendarSource = {
   shifts: Shift[]
 }
 
-/** The list is a month long too. */
-export type CalendarView = "month" | "week" | "list"
+export type CalendarRange = "month" | "week"
+/** What the address asks for. */
+export type CalendarPeriod = {
+  day: string
+  range: CalendarRange
+  view: "grid" | "list"
+}

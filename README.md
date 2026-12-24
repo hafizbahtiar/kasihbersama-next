@@ -8,7 +8,7 @@ Needs Node 22.18 or newer.
 ```bash
 cp .env.example .env
 npm install
-npm run db:migrate
+npm run db:up
 npm run db:seed:system
 npm run dev
 ```
@@ -21,15 +21,34 @@ Without a mail account, `npm run dev` prints each email, with its link, in the t
 | `npm run typecheck`          | Route types and TypeScript                                |
 | `npm test`                   | Tests, against a throwaway local D1                       |
 | `npm run db:generate`        | Writes a migration from changes to the schema             |
-| `npm run db:migrate`         | Applies migrations to the local database                  |
-| `npm run db:migrate:remote`  | Applies migrations to the live database                   |
+| `npm run db:up`              | Applies migrations to the local database                  |
+| `npm run db:status`          | Lists local migrations still to apply                     |
+| `npm run db:down`            | Undoes the last migration, locally                        |
+| `npm run db:reset`           | Empties the local database and builds it again            |
+| `npm run db:backup`          | Copies the local database to `backups/`                   |
+| `npm run db:restore`         | Puts a copy back: `-- backups/<file>.sqlite`              |
 | `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`   |
 | `npm run db:seed:system`     | Fills vehicle brands, models and postcodes                |
 | `npm run preview`            | Builds, then runs the app in the local Cloudflare runtime |
 | `npm run deploy`             | Builds and deploys to Cloudflare                          |
 
+A plain `db:` command is always for the local database. The live one has its own names, and
+each command says which database it is using:
+
+| Live database                       | Does                                                    |
+| ----------------------------------- | ------------------------------------------------------- |
+| `npm run db:up:remote`              | Applies migrations                                      |
+| `npm run db:status:remote`          | Lists migrations still to apply                         |
+| `npm run db:seed:system:remote`     | Fills vehicle brands, models and postcodes              |
+| `npm run db:seed:superadmin:remote` | Makes a super admin: `-- --email <email> --name <name>` |
+
+`db:down`, `db:reset` and `db:restore` ask first, save a backup, and never touch the live
+database. Undoing any migration but the first needs its SQL in
+`src/infrastructure/database/rollbacks/<same name>.sql`. Git ignores `backups/`: the copies
+hold real data.
+
 Locally, the seed makes a password and writes it to `CREDENTIALS.md`, which Git ignores. It
-never replaces a password that is already set. With `--remote` it sets none: the super
+never replaces a password that is already set. With `:remote` it sets none: the super
 admin chooses one through "Lupa kata laluan".
 
 Either way, they connect an authenticator app the first time they log in. Every later login
@@ -52,7 +71,7 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `persons`  | The people a circle cares for                                                     |
 | `tasks`    | What needs doing, for one person or the whole family, by when, by whom            |
 | `shifts`   | Who looks after whom, on which day and at what time, every week                   |
-| `calendar` | Family events with dated tasks, shifts and vehicle dates, for one circle or all   |
+| `calendar` | Month, week with times, or list of all that has a date, for one circle or all     |
 | `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what    |
 | `system`   | Brands, models, variants and postcodes, which only super admins change            |
@@ -65,7 +84,7 @@ API and circles' own API keys have tables but no code yet.
 
 Super admins change the system's lists under "Data sistem" in the sidebar. Nothing there is
 deleted, only switched off, so vehicles that already use a brand keep it. `npm run
-db:seed:system` (add `-- --remote` for the live database) fills them from `scripts/data`, and
+db:seed:system` (`db:seed:system:remote` for the live database) fills them from `scripts/data`, and
 running it again only adds what is missing. Brands and models are counted from JPJ
 registrations, 2000 to 2026, and postcodes are MCMC's list, both published at
 [data.gov.my](https://data.gov.my) under CC BY 4.0. That data has no motorcycle models and no
@@ -123,7 +142,7 @@ because Node runs them without a bundler.
    Then `openssl rand -base64 32 | npx wrangler secret put DATA_KEY`: it encrypts
    authenticator secrets, and without it nobody using one can log in. Changing it later
    means each of them must connect their app again, with the command above.
-3. `npm run db:migrate:remote`, `npm run db:seed:system -- --remote`, then `npm run deploy`. It stops if `APP_URL` or
+3. `npm run db:up:remote`, `npm run db:seed:system:remote`, then `npm run deploy`. It stops if `APP_URL` or
    `MAIL_FROM` is missing or local.
 
 Password hashing needs the Workers Paid plan: the free plan's CPU limit is too low.

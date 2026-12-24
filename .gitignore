@@ -42,6 +42,9 @@ yarn-error.log*
 # local login details, from npm run db:seed:superadmin
 /CREDENTIALS.md
 
+# copies of the local database, from npm run db:backup
+/backups/
+
 # vercel
 .vercel
 

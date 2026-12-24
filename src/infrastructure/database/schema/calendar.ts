@@ -18,6 +18,10 @@ export const calendarEvents = sqliteTable(
     day: text().notNull(),
     /** `HH:MM` there. Null for the whole day. */
     startsAt: text(),
+    /** The last day. Null when it is over the same day. */
+    endsOn: text(),
+    /** `HH:MM` on the last day. */
+    endsAt: text(),
     place: text(),
     createdBy: text().references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -33,6 +37,16 @@ export const calendarEvents = sqliteTable(
     check(
       "calendar_events_starts_at_time",
       sql`${t.startsAt} is null or ${t.startsAt} is strftime('%H:%M', ${t.startsAt})`
+    ),
+    check(
+      "calendar_events_ends_on_date",
+      sql`${t.endsOn} is null or (${t.endsOn} is date(${t.endsOn}) and ${t.endsOn} > ${t.day})`
+    ),
+    check(
+      "calendar_events_ends_at_time",
+      sql`${t.endsAt} is null or (${t.endsAt} is strftime('%H:%M', ${t.endsAt})
+        and ${t.startsAt} is not null
+        and (${t.endsOn} is not null or ${t.endsAt} > ${t.startsAt}))`
     ),
     check(
       "calendar_events_place_length",

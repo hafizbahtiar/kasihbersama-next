@@ -3,7 +3,7 @@ import type { FamilyEvent, FamilyEventInput } from "../types/calendar.ts"
 
 /** Changes answer false, and do nothing, as in `CircleRepository`. */
 export interface EventRepository {
-  /** Those from one day to another, both included, by day and time. */
+  /** Those with a day from one to another, both included, by first day and time. */
   list(circleId: string, from: string, to: string): Promise<FamilyEvent[]>
   find(circleId: string, id: string): Promise<FamilyEvent | undefined>
   add(

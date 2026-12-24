@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { MapPinIcon } from "lucide-react"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -94,52 +95,54 @@ export function PostcodesTable({ rows }: { rows: PostcodeRow[] }) {
         emptyTitle="Belum ada poskod"
         emptyDescription="Orang masih boleh menaip bandar dan memilih negeri sendiri."
       />
-      {dialog ? (
-        <FormDialog
-          title={editing ? "Sunting poskod" : "Tambah poskod"}
-          description="Mengisi bandar dan negeri dalam borang alamat. Alamat yang sudah disimpan tidak berubah."
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const place = {
-              postcode: String(form.get("postcode")),
-              city: String(form.get("city")),
-              state: String(form.get("state")),
-            }
-            await unwrap(
-              editing
-                ? editPostcodeAction(editing.id, place)
-                : addPostcodeAction(place)
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <TextField
-            label="Poskod"
-            name="postcode"
-            defaultValue={editing?.postcode}
-            inputMode="numeric"
-            maxLength={5}
-            autoFocus
-            required
-          />
-          <TextField
-            label="Bandar"
-            name="city"
-            defaultValue={editing?.city}
-            maxLength={60}
-            required
-          />
-          <ChoiceField
-            label="Negeri"
-            name="state"
-            defaultValue={editing?.state ?? STATES[0]}
-            options={STATES.map((state) => ({ value: state, label: state }))}
-          />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {dialog ? (
+          <FormDialog
+            title={editing ? "Sunting poskod" : "Tambah poskod"}
+            description="Mengisi bandar dan negeri dalam borang alamat. Alamat yang sudah disimpan tidak berubah."
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const place = {
+                postcode: String(form.get("postcode")),
+                city: String(form.get("city")),
+                state: String(form.get("state")),
+              }
+              await unwrap(
+                editing
+                  ? editPostcodeAction(editing.id, place)
+                  : addPostcodeAction(place)
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <TextField
+              label="Poskod"
+              name="postcode"
+              defaultValue={editing?.postcode}
+              inputMode="numeric"
+              maxLength={5}
+              autoFocus
+              required
+            />
+            <TextField
+              label="Bandar"
+              name="city"
+              defaultValue={editing?.city}
+              maxLength={60}
+              required
+            />
+            <ChoiceField
+              label="Negeri"
+              name="state"
+              defaultValue={editing?.state ?? STATES[0]}
+              options={STATES.map((state) => ({ value: state, label: state }))}
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
     </>
   )
 }

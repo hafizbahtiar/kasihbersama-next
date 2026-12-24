@@ -2,12 +2,13 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
-import type { CalendarSource } from "../types/calendar.ts"
+import type { CalendarSource, FamilyEvent } from "../types/calendar.ts"
 import {
   buildCalendar,
   daysOf,
-  parseDate,
-  parseView,
+  itemDays,
+  listItems,
+  parsePeriod,
   stepDay,
 } from "./calendar.ts"
 
@@ -15,18 +16,22 @@ const TODAY = "2026-12-24"
 
 test("months and weeks: their days, and what the address may ask", () => {
   assert.equal(daysOf("2028-02-10", "month").at(-1), "2028-02-29")
-  assert.equal(daysOf(TODAY, "list").length, 31)
+  assert.equal(daysOf(TODAY, "month").length, 31)
   // Monday to Sunday, across a new year.
   const week = daysOf("2026-12-31", "week")
   assert.deepEqual([week[0], week[6]], ["2026-12-28", "2027-01-03"])
   assert.deepEqual(daysOf("2027-01-03", "week"), week)
 
-  assert.equal(parseDate("2027-03-09", TODAY), "2027-03-09")
+  assert.deepEqual(
+    parsePeriod({ date: "2027-03-09", range: "week", view: "list" }, TODAY),
+    { day: "2027-03-09", range: "week", view: "list" }
+  )
   for (const wrong of ["2026-02-30", "1999-01-01", "x", ["2027-03-01"], null]) {
-    assert.equal(parseDate(wrong, TODAY), TODAY)
+    assert.deepEqual(
+      parsePeriod({ date: wrong, range: wrong, view: wrong }, TODAY),
+      { day: TODAY, range: "month", view: "grid" }
+    )
   }
-  assert.equal(parseView("week"), "week")
-  assert.equal(parseView("x"), "month")
 })
 
 test("the arrows go a month or a week, stop on today, and end somewhere", () => {
@@ -61,6 +66,8 @@ test("a month gathers everything with a date", () => {
         title: "Kenduri",
         day: "2026-12-24",
         startsAt: "20:00",
+        endsOn: null,
+        endsAt: null,
         place: "Dewan",
         createdBy: null,
       },
@@ -101,11 +108,11 @@ test("a month gathers everything with a date", () => {
   assert.deepEqual(
     items.map(({ day, title, note }) => `${day.slice(-2)} ${title} (${note})`),
     [
-      "24 Kenduri (8 malam, Dewan)",
       "24 Cukai jalan tamat: Myvi (WXY 1234, milik Along)",
       "24 Insurans tamat: Myvi (WXY 1234, milik Along)",
       "24 Bayar bil (untuk seluruh keluarga, belum ada orang)",
       "24 Jaga Mak (8 pagi hingga 6 petang, belum ada orang)",
+      "24 Kenduri (8 malam, Dewan)",
       "31 Jaga Mak (8 pagi hingga 6 petang, belum ada orang)",
     ]
   )
@@ -132,12 +139,65 @@ test("a month gathers everything with a date", () => {
     all.map(({ title, circle }) => `${title} (${circle?.name})`),
     [
       "Cuti (Mertua)",
-      "Sarapan (Mertua)",
-      "Kenduri (Keluarga)",
       "Cukai jalan tamat: Myvi (undefined)",
       "Insurans tamat: Myvi (undefined)",
       "Bayar bil (Keluarga)",
+      "Sarapan (Mertua)",
       "Jaga Mak (Keluarga)",
+      "Kenduri (Keluarga)",
     ]
   )
+})
+
+test("a trip is on each of its days, a late night only on its first", () => {
+  const trip: FamilyEvent = {
+    id: "trip",
+    title: "Balik kampung",
+    day: "2026-12-19",
+    startsAt: "20:00",
+    endsOn: "2026-12-22",
+    endsAt: "14:00",
+    place: null,
+    createdBy: null,
+  }
+  // The week from Monday 21 December, with the night before it.
+  const period = { day: "2026-12-21", range: "week", view: "grid" } as const
+  const build = (event: FamilyEvent) =>
+    buildCalendar({
+      days: itemDays(period),
+      today: TODAY,
+      sources: [
+        {
+          circle: { id: "c", name: "Keluarga", role: "owner" },
+          events: [event],
+          vehicles: [],
+          tasks: [],
+          shifts: [],
+        },
+      ],
+    })
+  const items = build(trip)
+  assert.deepEqual(
+    items.map(({ day, startsAt }) => [day, startsAt]),
+    ["2026-12-20", "2026-12-21", "2026-12-22"].map((day) => [day, undefined])
+  )
+  const rows = listItems(items, daysOf(period.day, "week"))
+  assert.deepEqual(
+    rows.map(({ note }) => note),
+    ["19 Dis 2026, 8 malam hingga 22 Dis 2026, 2 petang"]
+  )
+
+  const night = { ...trip, day: "2026-12-20", endsOn: "2026-12-21" }
+  assert.deepEqual(
+    build({ ...night, endsAt: "01:00" }).map((item) => [
+      item.day,
+      item.startsAt,
+      item.endsAt,
+      item.note,
+    ]),
+    [["2026-12-20", "20:00", "01:00", "8 malam hingga 1 pagi esoknya"]]
+  )
+  // Past a full day it is spread again, and so are two days without times.
+  assert.equal(build({ ...night, endsAt: "21:00" }).length, 2)
+  assert.equal(build({ ...night, startsAt: null, endsAt: null }).length, 2)
 })

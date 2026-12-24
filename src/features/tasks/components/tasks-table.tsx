@@ -10,6 +10,7 @@ import {
 } from "@/features/circles/lib/permissions"
 import type { Circle, CircleMember } from "@/features/circles/types/circle"
 import type { Person } from "@/features/persons/types/person"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -219,37 +220,39 @@ export function TasksTable({
             : "Apa-apa yang keluarga perlu buat, untuk seorang atau untuk semua. Yang selesai kekal di sini selama 30 hari."
         }
       />
-      {dialog?.kind === "add" || editing ? (
-        <FormDialog
-          title={editing ? "Sunting tugasan" : "Tambah tugasan"}
-          description="Semua ahli circle boleh melihatnya."
-          submitLabel={editing ? "Simpan" : "Tambah"}
-          errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-          onClose={close}
-          onSubmit={async (form) => {
-            const input = readTaskFields(form)
-            await unwrap(
-              editing
-                ? editTaskAction(
-                    circle.id,
-                    editing.id,
-                    input,
-                    editing.assigneeId
-                  )
-                : addTaskAction(circle.id, input)
-            )
-            close()
-            router.refresh()
-          }}
-        >
-          <TaskFields
-            task={editing}
-            persons={persons}
-            members={members}
-            userId={userId}
-          />
-        </FormDialog>
-      ) : null}
+      <DialogPresence>
+        {dialog?.kind === "add" || editing ? (
+          <FormDialog
+            title={editing ? "Sunting tugasan" : "Tambah tugasan"}
+            description="Semua ahli circle boleh melihatnya."
+            submitLabel={editing ? "Simpan" : "Tambah"}
+            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
+            onClose={close}
+            onSubmit={async (form) => {
+              const input = readTaskFields(form)
+              await unwrap(
+                editing
+                  ? editTaskAction(
+                      circle.id,
+                      editing.id,
+                      input,
+                      editing.assigneeId
+                    )
+                  : addTaskAction(circle.id, input)
+              )
+              close()
+              router.refresh()
+            }}
+          >
+            <TaskFields
+              task={editing}
+              persons={persons}
+              members={members}
+              userId={userId}
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}

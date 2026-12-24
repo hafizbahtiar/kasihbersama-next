@@ -35,6 +35,17 @@ export const circles = sqliteTable(
   ]
 )
 
+export const CIRCLE_COLORS = [
+  "teal",
+  "blue",
+  "violet",
+  "pink",
+  "red",
+  "orange",
+  "lime",
+  "cyan",
+] as const
+
 export const circleMembers = sqliteTable(
   "circle_members",
   {
@@ -50,6 +61,8 @@ export const circleMembers = sqliteTable(
     joinedAt: createdAt(),
     /** Where this person put the circle in their own list. Null goes last. */
     position: integer(),
+    /** What this person marks the circle with. Null until they pick one. */
+    color: text({ enum: CIRCLE_COLORS }),
   },
   (t) => [
     primaryKey({ columns: [t.circleId, t.userId] }),
@@ -61,6 +74,10 @@ export const circleMembers = sqliteTable(
     check(
       "circle_members_role_valid",
       sql`${t.role} in ('owner', 'admin', 'caregiver', 'viewer')`
+    ),
+    check(
+      "circle_members_color_valid",
+      sql`${t.color} in ('teal', 'blue', 'violet', 'pink', 'red', 'orange', 'lime', 'cyan')`
     ),
   ]
 )

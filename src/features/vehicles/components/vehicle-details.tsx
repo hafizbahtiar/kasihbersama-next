@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { Button } from "@/shared/components/ui/button"
 import {
@@ -106,17 +107,19 @@ export function VehicleDetails({
           </dl>
         </CardContent>
       </Card>
-      {dialog === "edit" ? (
-        <VehicleDialog
-          vehicle={vehicle}
-          onClose={close}
-          onSave={async (form) => {
-            await unwrap(editVehicleAction(vehicle.id, form))
-            close()
-            router.refresh()
-          }}
-        />
-      ) : null}
+      <DialogPresence>
+        {dialog === "edit" ? (
+          <VehicleDialog
+            vehicle={vehicle}
+            onClose={close}
+            onSave={async (form) => {
+              await unwrap(editVehicleAction(vehicle.id, form))
+              close()
+              router.refresh()
+            }}
+          />
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={dialog === "remove"}
         onOpenChange={close}

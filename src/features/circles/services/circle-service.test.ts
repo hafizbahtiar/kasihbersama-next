@@ -378,3 +378,23 @@ test("everyone keeps their own order of circles", async () => {
     )
   }
 })
+
+test("a colour is each person's own, for circles they are in", async () => {
+  const colors = async (user: AuthUser) =>
+    (await service.listCircles(user)).map(({ name, color }) => [name, color])
+  await service.setColor(owner, circleId, "pink")
+  assert.ok(
+    (await colors(owner)).some(([name, color]) => name && color === "pink")
+  )
+  assert.ok((await colors(viewer)).every(([, color]) => color === null))
+
+  const theirs = await service.create(viewer, "Zzz")
+  await service.setColor(owner, theirs, "blue")
+  assert.ok((await colors(viewer)).every(([, color]) => color === null))
+  for (const bad of ["black", null, ["pink"], "pink'; drop table circles"]) {
+    await assert.rejects(
+      service.setColor(owner, circleId, bad),
+      code("circle.color.invalid")
+    )
+  }
+})
