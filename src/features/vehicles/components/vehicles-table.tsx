@@ -10,8 +10,6 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import { TableActions } from "@/shared/components/data-table/table-actions"
-import { LinkButton } from "@/shared/components/ui/button"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatDay } from "@/shared/lib/format-date"
 
@@ -98,24 +96,6 @@ export function VehiclesTable({
       header: "Servis terakhir",
       cell: ({ getValue }) => dayOrDash(getValue()),
     }),
-    helper.display({
-      id: "action",
-      header: () => <span className="flex justify-end">Tindakan</span>,
-      enableSorting: false,
-      cell: ({ row: { original: vehicle } }) => (
-        <TableActions>
-          <LinkButton
-            href={`/vehicles/${vehicle.id}`}
-            variant="outline"
-            size="sm"
-            className="px-2"
-            aria-label={`Buka ${vehicle.name}`}
-          >
-            Buka
-          </LinkButton>
-        </TableActions>
-      ),
-    }),
   ])
 
   return (
@@ -124,6 +104,7 @@ export function VehiclesTable({
         columns={columns}
         data={vehicles}
         getRowId={(vehicle) => vehicle.id}
+        rowHref={(vehicle) => `/vehicles/${vehicle.id}`}
         pageSize={10}
         searchPlaceholder="Cari kenderaan..."
         filter={STATUS_FILTER}

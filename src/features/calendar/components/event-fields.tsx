@@ -1,8 +1,17 @@
+import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
+import { NotesField } from "@/shared/components/form/notes-field"
 import { TextField } from "@/shared/components/form/text-field"
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 
-import type { FamilyEvent, FamilyEventInput } from "../types/calendar"
+import { LABELS } from "../lib/labels"
+import type {
+  EventLabel,
+  FamilyEvent,
+  FamilyEventInput,
+} from "../types/calendar"
+
+const NO_LABEL = "none"
 
 export function EventFields({
   event,
@@ -57,11 +66,31 @@ export function EventFields({
         placeholder="Dewan Taman Indah"
         maxLength={200}
       />
+      <ChoiceField
+        label="Label"
+        name="label"
+        defaultValue={event?.label ?? NO_LABEL}
+        options={[
+          { value: NO_LABEL, label: "Tiada label" },
+          ...Object.entries(LABELS).map(([value, { label }]) => ({
+            value,
+            label,
+          })),
+        ]}
+      />
+      <NotesField
+        label="Nota (pilihan)"
+        name="notes"
+        defaultValue={event?.notes ?? undefined}
+        placeholder="Bawa kuih. Parkir di belakang dewan."
+        maxLength={1000}
+      />
     </>
   )
 }
 
 export function readEventFields(form: FormData): FamilyEventInput {
+  const label = String(form.get("label"))
   return {
     title: String(form.get("title")),
     day: String(form.get("day")),
@@ -69,5 +98,7 @@ export function readEventFields(form: FormData): FamilyEventInput {
     endsOn: String(form.get("endsOn")) || null,
     endsAt: String(form.get("endsAt")) || null,
     place: String(form.get("place")) || null,
+    label: label === NO_LABEL ? null : (label as EventLabel),
+    notes: String(form.get("notes")) || null,
   }
 }

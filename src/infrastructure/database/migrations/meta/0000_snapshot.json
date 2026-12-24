@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7f525d96-286b-4db9-8643-0e6c66443e02",
+  "id": "88044936-cb2b-4034-94b1-50a89e9d9d7a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1588,11 +1588,18 @@
           "notNull": true,
           "autoincrement": false
         },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "person_id": {
           "name": "person_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "weekday": {
@@ -1723,6 +1730,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "shifts_title_length": {
+          "name": "shifts_title_length",
+          "value": "length(trim(\"shifts\".\"title\")) between 1 and 100"
+        },
         "shifts_weekday_valid": {
           "name": "shifts_weekday_valid",
           "value": "\"shifts\".\"weekday\" between 1 and 7"
@@ -1791,6 +1802,20 @@
         },
         "place": {
           "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -1882,6 +1907,157 @@
         "calendar_events_place_length": {
           "name": "calendar_events_place_length",
           "value": "length(trim(\"calendar_events\".\"place\")) between 1 and 200"
+        },
+        "calendar_events_label_valid": {
+          "name": "calendar_events_label_valid",
+          "value": "\"calendar_events\".\"label\" in ('gathering', 'birthday', 'health', 'school', 'work', 'travel')"
+        },
+        "calendar_events_notes_length": {
+          "name": "calendar_events_notes_length",
+          "value": "length(trim(\"calendar_events\".\"notes\")) between 1 and 1000"
+        }
+      }
+    },
+    "personal_events": {
+      "name": "personal_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ends_on": {
+          "name": "ends_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "personal_events_owner_idx": {
+          "name": "personal_events_owner_idx",
+          "columns": [
+            "owner_id",
+            "day"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "personal_events_owner_id_users_id_fk": {
+          "name": "personal_events_owner_id_users_id_fk",
+          "tableFrom": "personal_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "personal_events_title_length": {
+          "name": "personal_events_title_length",
+          "value": "length(trim(\"personal_events\".\"title\")) between 1 and 200"
+        },
+        "personal_events_day_date": {
+          "name": "personal_events_day_date",
+          "value": "\"personal_events\".\"day\" is date(\"personal_events\".\"day\")"
+        },
+        "personal_events_starts_at_time": {
+          "name": "personal_events_starts_at_time",
+          "value": "\"personal_events\".\"starts_at\" is null or \"personal_events\".\"starts_at\" is strftime('%H:%M', \"personal_events\".\"starts_at\")"
+        },
+        "personal_events_ends_on_date": {
+          "name": "personal_events_ends_on_date",
+          "value": "\"personal_events\".\"ends_on\" is null or (\"personal_events\".\"ends_on\" is date(\"personal_events\".\"ends_on\") and \"personal_events\".\"ends_on\" > \"personal_events\".\"day\")"
+        },
+        "personal_events_ends_at_time": {
+          "name": "personal_events_ends_at_time",
+          "value": "\"personal_events\".\"ends_at\" is null or (\"personal_events\".\"ends_at\" is strftime('%H:%M', \"personal_events\".\"ends_at\")\n        and \"personal_events\".\"starts_at\" is not null\n        and (\"personal_events\".\"ends_on\" is not null or \"personal_events\".\"ends_at\" > \"personal_events\".\"starts_at\"))"
+        },
+        "personal_events_place_length": {
+          "name": "personal_events_place_length",
+          "value": "length(trim(\"personal_events\".\"place\")) between 1 and 200"
+        },
+        "personal_events_label_valid": {
+          "name": "personal_events_label_valid",
+          "value": "\"personal_events\".\"label\" in ('gathering', 'birthday', 'health', 'school', 'work', 'travel')"
+        },
+        "personal_events_notes_length": {
+          "name": "personal_events_notes_length",
+          "value": "length(trim(\"personal_events\".\"notes\")) between 1 and 1000"
         }
       }
     },
@@ -2466,13 +2642,27 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "numbers_at": {
+          "name": "numbers_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
         }
       },
       "indexes": {
-        "vehicles_owner_idx": {
-          "name": "vehicles_owner_idx",
+        "vehicles_plate_idx": {
+          "name": "vehicles_plate_idx",
           "columns": [
-            "owner_id"
+            "plate"
+          ],
+          "isUnique": false
+        },
+        "vehicles_chassis_idx": {
+          "name": "vehicles_chassis_idx",
+          "columns": [
+            "chassis_number"
           ],
           "isUnique": false
         },
@@ -2481,6 +2671,22 @@
           "columns": [
             "id",
             "owner_id"
+          ],
+          "isUnique": true
+        },
+        "vehicles_owner_plate_key": {
+          "name": "vehicles_owner_plate_key",
+          "columns": [
+            "owner_id",
+            "plate"
+          ],
+          "isUnique": true
+        },
+        "vehicles_owner_chassis_key": {
+          "name": "vehicles_owner_chassis_key",
+          "columns": [
+            "owner_id",
+            "chassis_number"
           ],
           "isUnique": true
         }

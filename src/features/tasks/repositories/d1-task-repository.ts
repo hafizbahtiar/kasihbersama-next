@@ -11,15 +11,12 @@ import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import {
   canBeGiven,
   holds,
-  isPerson,
+  isPersonOrAll,
   recordChange,
 } from "../../circles/repositories/record-change.ts"
 import type { CircleAction } from "../../circles/types/circle.ts"
 import type { Task, TaskInput } from "../types/task.ts"
 import type { TaskChange, TaskRepository } from "./task-repository.ts"
-
-const isPersonOrAll = (circleId: string, personId: string | null) =>
-  personId === null ? sql`true` : isPerson(circleId, personId)
 
 export class D1TaskRepository implements TaskRepository {
   private readonly db: Database

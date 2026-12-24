@@ -28,7 +28,7 @@ Without a mail account, `npm run dev` prints each email, with its link, in the t
 | `npm run db:backup`          | Copies the local database to `backups/`                   |
 | `npm run db:restore`         | Puts a copy back: `-- backups/<file>.sqlite`              |
 | `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`   |
-| `npm run db:seed:system`     | Fills vehicle brands, models and postcodes                |
+| `npm run db:seed:system`     | Fills vehicle brands, models, variants and postcodes      |
 | `npm run preview`            | Builds, then runs the app in the local Cloudflare runtime |
 | `npm run deploy`             | Builds and deploys to Cloudflare                          |
 
@@ -39,7 +39,7 @@ each command says which database it is using:
 | ----------------------------------- | ------------------------------------------------------- |
 | `npm run db:up:remote`              | Applies migrations                                      |
 | `npm run db:status:remote`          | Lists migrations still to apply                         |
-| `npm run db:seed:system:remote`     | Fills vehicle brands, models and postcodes              |
+| `npm run db:seed:system:remote`     | Fills vehicle brands, models, variants and postcodes    |
 | `npm run db:seed:superadmin:remote` | Makes a super admin: `-- --email <email> --name <name>` |
 
 `db:down`, `db:reset` and `db:restore` ask first, save a backup, and never touch the live
@@ -63,23 +63,25 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 
 ## What works today
 
-| Feature    | Does                                                                              |
-| ---------- | --------------------------------------------------------------------------------- |
-| `website`  | Public home page, privacy policy and terms                                        |
-| `auth`     | Register, log in, reset or change password, change email, two-step login          |
-| `circles`  | Family circles, invitations, four roles, handing over ownership, history          |
-| `persons`  | The people a circle cares for                                                     |
-| `tasks`    | What needs doing, for one person or the whole family, by when, by whom            |
-| `shifts`   | Who looks after whom, on which day and at what time, every week                   |
-| `calendar` | Month, week with times, or list of all that has a date, for one circle or all     |
-| `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow |
-| `vehicles` | A person's own vehicles, their papers and services, and which circle sees what    |
-| `system`   | Brands, models, variants and postcodes, which only super admins change            |
-| `shell`    | The frame around signed-in pages: sidebar, header and content card                |
+| Feature    | Does                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `website`  | Public home page, privacy policy and terms                                                 |
+| `auth`     | Register, log in, reset or change password, change email, two-step login, passkeys         |
+| `circles`  | Family circles, invitations, four roles, handing over ownership, history                   |
+| `persons`  | Profiles of the family, with or without an account                                         |
+| `tasks`    | What needs doing, for one person or the whole family, by when, by whom                     |
+| `shifts`   | Duties that repeat every week: what, who, on which day and at what time                    |
+| `calendar` | One calendar of all that has a date, in every circle and for oneself, with public holidays |
+| `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow          |
+| `vehicles` | A person's own vehicles, their papers and services, and which circle sees what             |
+| `system`   | Brands, models, variants and postcodes, which only super admins change                     |
+| `shell`    | The frame around signed-in pages: sidebar, header and content card                         |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change
-there is emailed to the owner. Google login, passkeys, a mobile
+there is emailed to the owner. On the same page they can add passkeys, which replace typing the
+password but not the second step. A passkey only works on the address in `APP_URL`, so one made
+on `.test` is no use on the live site. Resetting the password removes them all. Google login, a mobile
 API and circles' own API keys have tables but no code yet.
 
 Super admins change the system's lists under "Data sistem" in the sidebar. Nothing there is
@@ -88,7 +90,9 @@ db:seed:system` (`db:seed:system:remote` for the live database) fills them from 
 running it again only adds what is missing. Brands and models are counted from JPJ
 registrations, 2000 to 2026, and postcodes are MCMC's list, both published at
 [data.gov.my](https://data.gov.my) under CC BY 4.0. That data has no motorcycle models and no
-variants, so a super admin adds those. Anything not listed can still be typed.
+variants. `variants.json` is a separate list of variant names for the common cars, gathered from
+makers' sites, Wikipedia and launch news; it is not complete, and a super admin adds the rest.
+Anything not listed can still be typed.
 
 ## Structure
 
@@ -103,11 +107,17 @@ src/
 
 Routes are grouped by who sees them: `(website)` is public, `(auth)` holds login and
 account recovery, and `(app)` needs a signed-in user. Each page inside `(app)` calls
-`requireUser()` itself; its layout only adds the frame.
+`requireUser()` itself; its layout only adds the frame. Someone still logged in who
+opens `/login` or `/register` goes straight on, to their page or the second step.
 
-Each part of a circle is its own page, such as `/circles/<id>/tasks`, listed under that circle
-in the sidebar; `/circles/<id>` is its overview. `src/features/circles/lib/sections.ts` names them and who may open them.
+Each part of a circle has its own address, such as `/circles/<id>/tasks`; `/circles/<id>` is its
+overview. The sidebar lists six pages per circle and opens one circle at a time. Related parts are
+tabs on one page, such as shifts beside tasks. `src/features/circles/lib/sections.ts` names them,
+groups them and says who may open them.
 Each person drags their circles into their own order, saved in `circle_members.position`.
+
+Pressing a row of a table opens that record: its page if it has one, such as a vehicle, or a dialog
+with every column. A vehicle's page has tabs for its details, services and sharing.
 
 The sidebar can be dragged wider or narrower (double-click its edge to reset), and closed to
 icons with the button in the header or Ctrl/Cmd+B. Cookies remember both. On phones it opens

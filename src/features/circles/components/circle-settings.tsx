@@ -5,14 +5,9 @@ import { useRouter } from "next/navigation"
 
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
+import { SettingsSection } from "@/shared/components/layout/settings-section"
 import { Button } from "@/shared/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/components/ui/card"
+import { Card, CardContent } from "@/shared/components/ui/card"
 import { unwrap } from "@/shared/lib/action-result"
 
 import {
@@ -46,60 +41,69 @@ export function CircleSettings({
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Nama circle</CardTitle>
-          <CardDescription className="wrap-break-word">
-            {circle.name}
-          </CardDescription>
-          {isOwner ? (
-            <CardAction>
-              <Button variant="outline" onPress={() => setIsRenaming(true)}>
+      <SettingsSection
+        title="Nama circle"
+        description="Semua ahli melihat nama ini. Hanya pemilik boleh menukarnya."
+      >
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <p className="min-w-0 wrap-break-word">{circle.name}</p>
+            {isOwner ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onPress={() => setIsRenaming(true)}
+              >
                 Tukar nama
               </Button>
-            </CardAction>
-          ) : null}
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Warna</CardTitle>
-          <CardDescription>
-            Menanda circle ini dalam Kalendar saya. Setiap ahli memilih warna
-            sendiri.
-          </CardDescription>
-          <CardAction>
+            ) : null}
+          </CardContent>
+        </Card>
+      </SettingsSection>
+      <SettingsSection
+        title="Warna"
+        description="Menanda circle ini dalam Kalendar saya. Setiap ahli memilih warna sendiri."
+      >
+        <Card>
+          <CardContent>
             <CircleColorPicker
               circle={circle}
               color={color}
               label={COLORS[color].label}
             />
-          </CardAction>
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Peranan anda: {ROLE_LABELS[circle.role]}</CardTitle>
-          <CardDescription>{ROLE_DESCRIPTIONS[circle.role]}</CardDescription>
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {isOwner ? "Padam circle" : "Keluar dari circle"}
-          </CardTitle>
-          <CardDescription>{ending}</CardDescription>
-          <CardAction>
+          </CardContent>
+        </Card>
+      </SettingsSection>
+      <SettingsSection
+        title="Peranan anda"
+        description="Menentukan apa yang anda boleh buat dalam circle ini."
+      >
+        <Card>
+          <CardContent>
+            <p>{ROLE_LABELS[circle.role]}</p>
+            <p className="text-muted-foreground">
+              {ROLE_DESCRIPTIONS[circle.role]}
+            </p>
+          </CardContent>
+        </Card>
+      </SettingsSection>
+      <SettingsSection
+        title={isOwner ? "Padam circle" : "Keluar dari circle"}
+        description={ending}
+      >
+        <Card>
+          <CardContent>
             <Button
               variant="destructive"
+              size="sm"
               isDisabled={isBusy}
               onPress={() => setIsEnding(true)}
             >
               {isOwner ? "Padam circle" : "Keluar"}
             </Button>
-          </CardAction>
-        </CardHeader>
-      </Card>
+          </CardContent>
+        </Card>
+      </SettingsSection>
       <DialogPresence>
         {isRenaming ? (
           <FormDialog

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { MailIcon } from "lucide-react"
+import { MailIcon, Undo2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
@@ -11,10 +11,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { Field, FieldLabel } from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
@@ -63,15 +60,18 @@ export function InvitationsTable({
       enableSorting: false,
       cell: ({ row: { original: invitation } }) =>
         canManage(circle.role, invitation.role) ? (
-          <TableActions>
-            <TableActionButton
-              tone="danger"
-              isDisabled={isBusy}
-              onPress={() => setRevoking(invitation)}
-            >
-              Tarik balik
-            </TableActionButton>
-          </TableActions>
+          <TableActions
+            about={invitation.email}
+            actions={[
+              {
+                label: "Tarik balik",
+                icon: Undo2Icon,
+                tone: "danger",
+                isDisabled: isBusy,
+                onPress: () => setRevoking(invitation),
+              },
+            ]}
+          />
         ) : null,
     }),
   ])
@@ -82,6 +82,7 @@ export function InvitationsTable({
         columns={columns}
         data={invitations}
         getRowId={(invitation) => invitation.id}
+        detailTitle={(invitation) => invitation.email}
         onAdd={() => setIsInviting(true)}
         addLabel="Jemput ahli"
         showColumnToggle={false}

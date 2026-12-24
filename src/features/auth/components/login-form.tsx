@@ -10,11 +10,13 @@ import { unwrap } from "@/shared/lib/action-result"
 import { AppError } from "@/shared/lib/app-error"
 
 import { loginAction } from "../actions/auth-actions"
+import { loginWithPasskey } from "../lib/browser-passkey"
 import { openAsNewSession, pathAfterLogin } from "../lib/redirect"
 import { AuthCard } from "./auth-card"
 import { AuthSwitchLink } from "./auth-switch-link"
 import { EmailField } from "./email-field"
 import { FormError } from "./form-error"
+import { PasskeyLoginButton } from "./passkey-login-button"
 import { PasswordField } from "./password-field"
 import { ResendVerificationButton } from "./resend-verification-button"
 
@@ -63,6 +65,15 @@ export function LoginForm() {
           <Button type="submit" size="xl" isDisabled={isSubmitting}>
             {isSubmitting ? "Log masuk..." : "Log masuk"}
           </Button>
+          <PasskeyLoginButton
+            isDisabled={isSubmitting}
+            onPress={() =>
+              void submit(async () => {
+                await loginWithPasskey()
+                openAsNewSession(pathAfterLogin(window.location.search))
+              })
+            }
+          />
         </FieldGroup>
       </form>
     </AuthCard>

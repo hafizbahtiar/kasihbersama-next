@@ -234,7 +234,8 @@ CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> sta
 CREATE TABLE `shifts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,
-	`person_id` text NOT NULL,
+	`title` text NOT NULL,
+	`person_id` text,
 	`weekday` integer NOT NULL,
 	`starts_at` text NOT NULL,
 	`ends_at` text NOT NULL,
@@ -245,6 +246,7 @@ CREATE TABLE `shifts` (
 	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`person_id`,`circle_id`) REFERENCES `persons`(`id`,`circle_id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`circle_id`,`assignee_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "shifts_title_length" CHECK(length(trim("shifts"."title")) between 1 and 100),
 	CONSTRAINT "shifts_weekday_valid" CHECK("shifts"."weekday" between 1 and 7),
 	CONSTRAINT "shifts_starts_at_time" CHECK("shifts"."starts_at" is strftime('%H:%M', "shifts"."starts_at")),
 	CONSTRAINT "shifts_ends_at_time" CHECK("shifts"."ends_at" is strftime('%H:%M', "shifts"."ends_at"))
@@ -262,6 +264,8 @@ CREATE TABLE `calendar_events` (
 	`ends_on` text,
 	`ends_at` text,
 	`place` text,
+	`label` text,
+	`notes` text,
 	`created_by` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -273,11 +277,39 @@ CREATE TABLE `calendar_events` (
 	CONSTRAINT "calendar_events_ends_at_time" CHECK("calendar_events"."ends_at" is null or ("calendar_events"."ends_at" is strftime('%H:%M', "calendar_events"."ends_at")
         and "calendar_events"."starts_at" is not null
         and ("calendar_events"."ends_on" is not null or "calendar_events"."ends_at" > "calendar_events"."starts_at"))),
-	CONSTRAINT "calendar_events_place_length" CHECK(length(trim("calendar_events"."place")) between 1 and 200)
+	CONSTRAINT "calendar_events_place_length" CHECK(length(trim("calendar_events"."place")) between 1 and 200),
+	CONSTRAINT "calendar_events_label_valid" CHECK("calendar_events"."label" in ('gathering', 'birthday', 'health', 'school', 'work', 'travel')),
+	CONSTRAINT "calendar_events_notes_length" CHECK(length(trim("calendar_events"."notes")) between 1 and 1000)
 );
 --> statement-breakpoint
 CREATE INDEX `calendar_events_circle_idx` ON `calendar_events` (`circle_id`,`day`);--> statement-breakpoint
 CREATE INDEX `calendar_events_created_by_idx` ON `calendar_events` (`created_by`);--> statement-breakpoint
+CREATE TABLE `personal_events` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_id` text NOT NULL,
+	`title` text NOT NULL,
+	`day` text NOT NULL,
+	`starts_at` text,
+	`ends_on` text,
+	`ends_at` text,
+	`place` text,
+	`label` text,
+	`notes` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "personal_events_title_length" CHECK(length(trim("personal_events"."title")) between 1 and 200),
+	CONSTRAINT "personal_events_day_date" CHECK("personal_events"."day" is date("personal_events"."day")),
+	CONSTRAINT "personal_events_starts_at_time" CHECK("personal_events"."starts_at" is null or "personal_events"."starts_at" is strftime('%H:%M', "personal_events"."starts_at")),
+	CONSTRAINT "personal_events_ends_on_date" CHECK("personal_events"."ends_on" is null or ("personal_events"."ends_on" is date("personal_events"."ends_on") and "personal_events"."ends_on" > "personal_events"."day")),
+	CONSTRAINT "personal_events_ends_at_time" CHECK("personal_events"."ends_at" is null or ("personal_events"."ends_at" is strftime('%H:%M', "personal_events"."ends_at")
+        and "personal_events"."starts_at" is not null
+        and ("personal_events"."ends_on" is not null or "personal_events"."ends_at" > "personal_events"."starts_at"))),
+	CONSTRAINT "personal_events_place_length" CHECK(length(trim("personal_events"."place")) between 1 and 200),
+	CONSTRAINT "personal_events_label_valid" CHECK("personal_events"."label" in ('gathering', 'birthday', 'health', 'school', 'work', 'travel')),
+	CONSTRAINT "personal_events_notes_length" CHECK(length(trim("personal_events"."notes")) between 1 and 1000)
+);
+--> statement-breakpoint
+CREATE INDEX `personal_events_owner_idx` ON `personal_events` (`owner_id`,`day`);--> statement-breakpoint
 CREATE TABLE `addresses` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,
@@ -366,6 +398,7 @@ CREATE TABLE `vehicles` (
 	`chassis_number` text,
 	`engine_number` text,
 	`created_at` integer NOT NULL,
+	`numbers_at` integer NOT NULL,
 	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`brand_id`) REFERENCES `vehicle_brands`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`model_id`,`brand_id`) REFERENCES `vehicle_models`(`id`,`brand_id`) ON UPDATE no action ON DELETE no action,
@@ -386,8 +419,11 @@ CREATE TABLE `vehicles` (
         and ("vehicles"."insurance_on" is null or "vehicles"."insurance_on" is date("vehicles"."insurance_on")))
 );
 --> statement-breakpoint
-CREATE INDEX `vehicles_owner_idx` ON `vehicles` (`owner_id`);--> statement-breakpoint
+CREATE INDEX `vehicles_plate_idx` ON `vehicles` (`plate`);--> statement-breakpoint
+CREATE INDEX `vehicles_chassis_idx` ON `vehicles` (`chassis_number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `vehicles_id_owner_key` ON `vehicles` (`id`,`owner_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicles_owner_plate_key` ON `vehicles` (`owner_id`,`plate`);--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicles_owner_chassis_key` ON `vehicles` (`owner_id`,`chassis_number`);--> statement-breakpoint
 CREATE TABLE `postcodes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`postcode` text NOT NULL,

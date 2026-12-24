@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { ListTreeIcon } from "lucide-react"
+import { ListTreeIcon, PencilIcon, PowerIcon, PowerOffIcon } from "lucide-react"
 
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
@@ -10,14 +10,10 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { TextField } from "@/shared/components/form/text-field"
-import { LinkButton } from "@/shared/components/ui/button"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
 
@@ -88,36 +84,32 @@ export function CatalogTable({
       header: () => <span className="flex justify-end">Tindakan</span>,
       enableSorting: false,
       cell: ({ row: { original: row } }) => (
-        <TableActions>
-          {level === "variant" ? null : (
-            <LinkButton
-              href={`${path}/${row.id}`}
-              variant="outline"
-              size="sm"
-              className="px-2"
-              aria-label={`${inside} ${row.name}`}
-            >
-              {inside}
-            </LinkButton>
-          )}
-          <TableActionButton isDisabled={isBusy} onPress={() => setDialog(row)}>
-            Sunting
-          </TableActionButton>
-          <TableActionButton
-            isDisabled={isBusy}
-            onPress={() =>
-              void run(
-                () =>
-                  unwrap(setCatalogActiveAction(level, row.id, !row.isActive)),
-                row.isActive
-                  ? `${row.name} dinyahaktifkan.`
-                  : `${row.name} diaktifkan.`
-              )
-            }
-          >
-            {row.isActive ? "Nyahaktif" : "Aktifkan"}
-          </TableActionButton>
-        </TableActions>
+        <TableActions
+          about={row.name}
+          actions={[
+            {
+              label: "Sunting",
+              icon: PencilIcon,
+              isDisabled: isBusy,
+              onPress: () => setDialog(row),
+            },
+            {
+              label: row.isActive ? "Nyahaktif" : "Aktifkan",
+              icon: row.isActive ? PowerOffIcon : PowerIcon,
+              isDisabled: isBusy,
+              onPress: () =>
+                void run(
+                  () =>
+                    unwrap(
+                      setCatalogActiveAction(level, row.id, !row.isActive)
+                    ),
+                  row.isActive
+                    ? `${row.name} dinyahaktifkan.`
+                    : `${row.name} diaktifkan.`
+                ),
+            },
+          ]}
+        />
       ),
     }),
   ])
@@ -128,6 +120,8 @@ export function CatalogTable({
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
+        rowHref={level === "variant" ? undefined : (row) => `${path}/${row.id}`}
+        detailTitle={(row) => row.name}
         pageSize={10}
         searchable
         searchPlaceholder={`Cari ${one}...`}

@@ -50,10 +50,7 @@ function SheetOverlay({
     <ModalOverlayPrimitive
       data-slot="sheet-overlay"
       isDismissable
-      className={cn(
-        "fixed inset-0 z-50 bg-black/10 transition-opacity duration-150 data-entering:opacity-0 data-exiting:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
-        className
-      )}
+      className={cn("dim fixed inset-0 isolate z-50", className)}
       {...props}
     >
       {children}
@@ -66,6 +63,7 @@ function Sheet({
   children,
   side = "right",
   showCloseButton = true,
+  isReady = true,
   ...props
 }: Omit<ModalOverlayPrimitiveProps, "className" | "children"> &
   Pick<React.ComponentProps<typeof ModalPrimitive>, "isDismissable"> & {
@@ -73,34 +71,38 @@ function Sheet({
     children: React.ReactNode
     side?: "top" | "right" | "bottom" | "left"
     showCloseButton?: boolean
+    /** False shows only the dimmed page, until the content can be built. */
+    isReady?: boolean
   }) {
   return (
     <SheetOverlay {...props}>
-      <ModalPrimitive
-        data-slot="sheet-content"
-        data-side={side}
-        className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-entering:opacity-0 data-exiting:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-entering:translate-y-10 data-[side=bottom]:data-exiting:translate-y-10 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-entering:-translate-x-10 data-[side=left]:data-exiting:-translate-x-10 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-entering:translate-x-10 data-[side=right]:data-exiting:translate-x-10 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-entering:-translate-y-10 data-[side=top]:data-exiting:-translate-y-10 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
-          className
-        )}
-      >
-        <SheetPrimitive
-          data-slot="sheet"
-          className="[display:inherit] h-full max-h-[inherit] [flex-direction:inherit] gap-[inherit] outline-none"
-        >
-          {children}
-          {showCloseButton && (
-            <SheetClose
-              variant="ghost"
-              className="absolute top-3 right-3"
-              size="icon-sm"
-            >
-              <XIcon />
-              <span className="sr-only">Tutup</span>
-            </SheetClose>
+      {isReady ? (
+        <ModalPrimitive
+          data-slot="sheet-content"
+          data-side={side}
+          className={cn(
+            "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition-transform duration-250 ease-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-entering:translate-y-full data-[side=bottom]:data-exiting:translate-y-full data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-entering:-translate-x-full data-[side=left]:data-exiting:-translate-x-full data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-entering:translate-x-full data-[side=right]:data-exiting:translate-x-full data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-entering:-translate-y-full data-[side=top]:data-exiting:-translate-y-full data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+            className
           )}
-        </SheetPrimitive>
-      </ModalPrimitive>
+        >
+          <SheetPrimitive
+            data-slot="sheet"
+            className="[display:inherit] h-full max-h-[inherit] [flex-direction:inherit] gap-[inherit] outline-none"
+          >
+            {children}
+            {showCloseButton && (
+              <SheetClose
+                variant="ghost"
+                className="absolute top-3 right-3"
+                size="icon-sm"
+              >
+                <XIcon />
+                <span className="sr-only">Tutup</span>
+              </SheetClose>
+            )}
+          </SheetPrimitive>
+        </ModalPrimitive>
+      ) : null}
     </SheetOverlay>
   )
 }

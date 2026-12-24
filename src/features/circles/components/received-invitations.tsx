@@ -1,14 +1,13 @@
 "use client"
 
+import { CheckIcon, XIcon } from "lucide-react"
+
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { unwrap } from "@/shared/lib/action-result"
 
 import {
@@ -52,30 +51,31 @@ export function ReceivedInvitations({
       header: () => <span className="flex justify-end">Tindakan</span>,
       enableSorting: false,
       cell: ({ row }) => (
-        <TableActions>
-          <TableActionButton
-            isDisabled={isBusy}
-            onPress={() =>
-              void run(
-                () => unwrap(acceptInvitationAction(row.original.id)),
-                `Anda kini ahli ${row.original.circleName}.`
-              )
-            }
-          >
-            Terima
-          </TableActionButton>
-          <TableActionButton
-            isDisabled={isBusy}
-            onPress={() =>
-              void run(
-                () => unwrap(declineInvitationAction(row.original.id)),
-                "Jemputan ditolak."
-              )
-            }
-          >
-            Tolak
-          </TableActionButton>
-        </TableActions>
+        <TableActions
+          about={row.original.circleName}
+          actions={[
+            {
+              label: "Terima",
+              icon: CheckIcon,
+              isDisabled: isBusy,
+              onPress: () =>
+                void run(
+                  () => unwrap(acceptInvitationAction(row.original.id)),
+                  `Anda kini ahli ${row.original.circleName}.`
+                ),
+            },
+            {
+              label: "Tolak",
+              icon: XIcon,
+              isDisabled: isBusy,
+              onPress: () =>
+                void run(
+                  () => unwrap(declineInvitationAction(row.original.id)),
+                  "Jemputan ditolak."
+                ),
+            },
+          ]}
+        />
       ),
     }),
   ])
@@ -85,6 +85,7 @@ export function ReceivedInvitations({
       columns={columns}
       data={invitations}
       getRowId={(invitation) => invitation.id}
+      detailTitle={(invitation) => invitation.circleName}
       toolbarStart={
         <div>
           <h2 className="text-lg font-semibold">Jemputan untuk anda</h2>

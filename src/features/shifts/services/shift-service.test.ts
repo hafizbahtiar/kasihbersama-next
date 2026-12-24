@@ -48,6 +48,7 @@ const addUser = async (name: string): Promise<AuthUser> => {
   return { ...row, isSuperAdmin: false }
 }
 const input = (change: object = {}) => ({
+  title: "Masak",
   personId,
   weekdays: [1],
   startsAt: "08:00",
@@ -147,10 +148,10 @@ test("add several days, take, edit and remove; each step is recorded", async () 
   await service.remove(owner, circleId, sunday.id)
   assert.equal((await list()).length, 1)
   assert.deepEqual((await history()).sort(), [
-    "shift_added: Isnin, Ahad, 8 pagi hingga 6 petang, untuk Mak",
-    "shift_removed: Ahad, 8 pagi hingga 6 petang, untuk Mak",
-    "shift_taken: Isnin, 8 pagi hingga 6 petang, untuk Mak",
-    "shift_updated: Isnin, 8 pagi hingga 6 petang, untuk Mak, ke hari Rabu, 8 pagi hingga 7:30 pagi esoknya, dijaga oleh pembantu",
+    "shift_added: Masak, Isnin, Ahad, 8 pagi hingga 6 petang, untuk Mak",
+    "shift_removed: Masak, Ahad, 8 pagi hingga 6 petang, untuk Mak",
+    "shift_taken: Masak, Isnin, 8 pagi hingga 6 petang, untuk Mak",
+    "shift_updated: Masak, Isnin, 8 pagi hingga 6 petang, untuk Mak, ke hari Rabu, 8 pagi hingga 7:30 pagi esoknya, dibuat oleh pembantu",
   ])
 })
 
@@ -209,7 +210,13 @@ test("a shift cannot be for, or given to, someone from outside", async () => {
     CHANGED
   )
   // The database refuses it too.
-  const row = { circleId, weekday: 1, startsAt: "08:00", endsAt: "18:00" }
+  const row = {
+    circleId,
+    title: "Masak",
+    weekday: 1,
+    startsAt: "08:00",
+    endsAt: "18:00",
+  }
   await assert.rejects(async () =>
     db.insert(shifts).values({ ...row, personId: theirs.id })
   )
@@ -271,6 +278,24 @@ test("shifts of a removed person or a deleted circle are gone", async () => {
   )
 })
 
+test("a shift is for the whole family unless someone is picked", async () => {
+  const id = await add(owner, { title: " Kemas  rumah ", personId: null })
+  const [shift] = await list()
+  assert.deepEqual([shift.title, shift.personName], ["Kemas rumah", null])
+  await service.take(caregiver, circleId, id)
+  await service.edit(owner, circleId, id, input(), caregiver.id)
+  assert.equal((await list())[0].personName, "Mak")
+  // And back, which is not the same as leaving it as it was.
+  await service.edit(owner, circleId, id, input({ personId: null }), null)
+  assert.equal((await list())[0].personId, null)
+  for (const title of ["", "\u200b", "x".repeat(101), null]) {
+    await assert.rejects(
+      service.add(owner, circleId, input({ title })),
+      code("shift.title.invalid")
+    )
+  }
+})
+
 test("days and times are checked", async () => {
   const id = await add(owner)
   for (const weekdays of [[], [0], [8], [1.5], ["1"], "1", null, undefined]) {
@@ -295,8 +320,15 @@ test("days and times are checked", async () => {
   }
   await assert.rejects(service.add(owner, circleId, null))
   // The database refuses them too.
-  const row = { circleId, personId, startsAt: "08:00", endsAt: "18:00" }
+  const row = {
+    circleId,
+    title: "Masak",
+    personId,
+    startsAt: "08:00",
+    endsAt: "18:00",
+  }
   for (const wrong of [
+    { weekday: 1, title: " " },
     { weekday: 0 },
     { weekday: 8 },
     { weekday: 1, startsAt: "25:00" },

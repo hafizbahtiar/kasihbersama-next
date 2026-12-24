@@ -6,7 +6,7 @@ import { PersonsTable } from "@/features/persons/components/persons-table"
 import { getPersonService } from "@/features/persons/services"
 
 // Not the circle's name: a tab title is easily seen by others.
-export const metadata: Metadata = { title: "Orang dijaga" }
+export const metadata: Metadata = { title: "Profil keluarga" }
 
 export default async function PersonsPage({
   params,

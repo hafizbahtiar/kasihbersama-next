@@ -27,9 +27,9 @@ const SENTENCES: Record<CircleAction, (event: CircleEvent) => string> = {
   left: () => "Keluar daripada circle",
   ownership_transferred: ({ subject }) =>
     `Menyerahkan circle kepada ${subject}`,
-  person_added: ({ subject }) => `Menambah orang dijaga ${subject}`,
-  person_updated: ({ subject }) => `Mengemas kini orang dijaga ${subject}`,
-  person_removed: ({ subject }) => `Membuang orang dijaga ${subject}`,
+  person_added: ({ subject }) => `Menambah profil ${subject}`,
+  person_updated: ({ subject }) => `Mengemas kini profil ${subject}`,
+  person_removed: ({ subject }) => `Membuang profil ${subject}`,
   task_added: ({ subject }) => `Menambah tugasan ${subject}`,
   task_updated: ({ subject }) => `Mengemas kini tugasan ${subject}`,
   task_taken: ({ subject }) => `Mengambil tugasan ${subject}`,
@@ -72,6 +72,7 @@ export function HistoryTable({ events }: { events: CircleEvent[] }) {
       columns={columns}
       data={events}
       getRowId={(event) => event.id}
+      detailTitle={(event) => formatDateTime(event.createdAt)}
       pageSize={10}
       searchable
       searchPlaceholder="Cari sejarah..."

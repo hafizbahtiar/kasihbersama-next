@@ -15,6 +15,8 @@ import { createTestDatabase } from "../../../infrastructure/database/test-databa
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { D1CircleRepository } from "../../circles/repositories/d1-circle-repository.ts"
 import { D1EventRepository } from "../repositories/d1-event-repository.ts"
+import { D1PersonalEventRepository } from "../repositories/d1-personal-event-repository.ts"
+import type { FamilyEventInput } from "../types/calendar.ts"
 import { EventService } from "./event-service.ts"
 
 let db: Database
@@ -40,29 +42,34 @@ const addUser = async (name: string): Promise<AuthUser> => {
     .returning()
   return { ...row, isSuperAdmin: false }
 }
-const KENDURI = {
+const KENDURI: FamilyEventInput = {
   title: "Kenduri",
   day: "2026-12-24",
   startsAt: "20:00",
   endsOn: null,
   endsAt: null,
   place: "Dewan",
+  label: null,
+  notes: null,
 }
 const list = (user = owner, month = "2026-12") =>
   service.list(user, circleId, `${month}-01`, `${month}-31`)
 const add = async (user: AuthUser, change: object = {}) => {
-  await service.add(user, circleId, { ...KENDURI, ...change })
+  await service.add(user, [circleId], { ...KENDURI, ...change })
   return (await list())[0].id
 }
+const at = (eventId: string, circle: string | null = circleId) => [
+  { circleId: circle, eventId },
+]
 const history = async () =>
   (await circleRepository.listEvents(circleId))
     .filter(({ action }) => action.startsWith("event_"))
     .map(({ action, subject }) => `${action}: ${subject}`)
     .sort()
 const attempts = (user: AuthUser, circle: string, id: string) => [
-  () => service.add(user, circle, KENDURI),
-  () => service.edit(user, circle, id, { ...KENDURI, title: "Dicuri" }),
-  () => service.remove(user, circle, id),
+  () => service.add(user, [circle], KENDURI),
+  () => service.edit(user, at(id, circle), { ...KENDURI, title: "Dicuri" }),
+  () => service.remove(user, at(id, circle)),
 ]
 
 before(async () => {
@@ -76,6 +83,7 @@ beforeEach(async () => {
   circleRepository = new D1CircleRepository(db)
   service = new EventService({
     repository: new D1EventRepository(db),
+    personal: new D1PersonalEventRepository(db),
     circles: circleRepository,
     limiter: new RateLimiter(db),
   })
@@ -93,10 +101,12 @@ beforeEach(async () => {
 })
 
 test("add, edit and remove; each step is recorded", async () => {
-  await service.add(caregiver, circleId, {
+  await service.add(caregiver, [circleId], {
     ...KENDURI,
     startsAt: "",
     place: " ",
+    label: null,
+    notes: null,
   })
   const [event] = await list(viewer)
   assert.deepEqual(event, {
@@ -107,13 +117,15 @@ test("add, edit and remove; each step is recorded", async () => {
     endsOn: null,
     endsAt: null,
     place: null,
+    label: null,
+    notes: null,
     createdBy: caregiver.id,
   })
   // Any member who does tasks may correct it.
-  await service.edit(helper, circleId, event.id, KENDURI)
+  await service.edit(helper, at(event.id), KENDURI)
   // Nothing changed, nothing recorded.
-  await service.edit(helper, circleId, event.id, KENDURI)
-  await service.remove(caregiver, circleId, event.id)
+  await service.edit(helper, at(event.id), KENDURI)
+  await service.remove(caregiver, at(event.id))
   assert.deepEqual(await list(), [])
   assert.deepEqual(await history(), [
     "event_added: Kenduri, 24 Dis 2026",
@@ -130,7 +142,7 @@ test("a month holds its own days only, in order", async () => {
     ["2026-11-30", null],
     ["2027-01-01", null],
   ]) {
-    await service.add(owner, circleId, { ...KENDURI, day, startsAt })
+    await service.add(owner, [circleId], { ...KENDURI, day, startsAt })
   }
   assert.deepEqual(
     (await list()).map(({ day, startsAt }) => [day, startsAt]),
@@ -144,7 +156,7 @@ test("a month holds its own days only, in order", async () => {
 })
 
 test("an event over several days is found on each, and has its end", async () => {
-  await service.add(owner, circleId, {
+  await service.add(owner, [circleId], {
     ...KENDURI,
     title: "Balik kampung",
     day: "2026-11-29",
@@ -157,7 +169,7 @@ test("an event over several days is found on each, and has its end", async () =>
   assert.equal((await list(owner, "2027-02")).length, 0)
   const [{ id }] = await list()
   // The same day is no other day.
-  await service.edit(owner, circleId, id, {
+  await service.edit(owner, at(id), {
     ...KENDURI,
     endsOn: KENDURI.day,
     endsAt: "22:30",
@@ -190,9 +202,55 @@ test("viewers and outsiders change nothing", async () => {
 
 test("ordinary members remove only what they added", async () => {
   const id = await add(caregiver)
-  await assert.rejects(service.remove(helper, circleId, id), FORBIDDEN)
-  await service.remove(owner, circleId, id)
+  await assert.rejects(service.remove(helper, at(id)), FORBIDDEN)
+  await service.remove(owner, at(id))
   assert.deepEqual(await list(), [])
+})
+
+test("an event only for oneself is seen and changed by nobody else", async () => {
+  await service.add(owner, [], KENDURI)
+  const own = (user: AuthUser) =>
+    service.listOwn(user, "2026-12-01", "2026-12-31")
+  const [{ id }] = await own(owner)
+  assert.deepEqual([await list(), await own(outsider)], [[], []])
+  const changes = { ...KENDURI, title: "Temu janji" }
+  await assert.rejects(service.edit(outsider, at(id, null), changes), CHANGED)
+  await assert.rejects(service.remove(outsider, at(id, null)), CHANGED)
+  // Nor through a circle.
+  await assert.rejects(service.remove(owner, at(id)), CHANGED)
+  await service.edit(owner, at(id, null), changes)
+  assert.equal((await own(owner))[0].title, "Temu janji")
+  await service.remove(owner, at(id, null))
+  assert.deepEqual(await own(owner), [])
+  assert.deepEqual(await history(), [])
+})
+
+test("several circles at once: all of them, or none", async () => {
+  const second = await circleRepository.create("Mertua", owner.id)
+  const seen = (circle: string) =>
+    service.list(owner, circle, "2026-12-01", "2026-12-31")
+  await service.add(owner, [circleId, second, second], KENDURI)
+  const [[a], [b]] = [await seen(circleId), await seen(second)]
+  const both = [...at(a.id), ...at(b.id, second)]
+  await service.edit(owner, both, { ...KENDURI, title: "Akikah" })
+  assert.equal((await seen(second))[0].title, "Akikah")
+  assert.equal((await seen(circleId))[0].title, "Akikah")
+
+  // One circle that is not theirs stops the rest.
+  for (const attempt of [
+    () => service.add(caregiver, [circleId, second], KENDURI),
+    () => service.edit(caregiver, both, KENDURI),
+    () => service.remove(caregiver, both),
+  ]) {
+    await assert.rejects(attempt, code("circle.not_found"))
+  }
+  assert.equal((await seen(circleId)).length, 1)
+  await service.remove(owner, both)
+  assert.deepEqual([await seen(circleId), await seen(second)], [[], []])
+  for (const wrong of [null, "x", Array(51).fill(circleId)]) {
+    await assert.rejects(service.add(owner, wrong, KENDURI), CHANGED)
+  }
+  await assert.rejects(service.remove(owner, []), CHANGED)
 })
 
 test("a role lost after the check stops the change", async () => {
@@ -222,10 +280,7 @@ test("events outlive whoever added them, not a deleted circle", async () => {
   assert.equal((await list())[0].createdBy, null)
   await db.update(circles).set({ deletedAt: new Date() })
   assert.deepEqual(await list(), [])
-  await assert.rejects(
-    service.remove(owner, circleId, id),
-    code("circle.not_found")
-  )
+  await assert.rejects(service.remove(owner, at(id)), code("circle.not_found"))
 })
 
 test("only sound events are kept", async () => {
@@ -245,11 +300,11 @@ test("only sound events are kept", async () => {
     { place: "x".repeat(201) },
   ]) {
     await assert.rejects(
-      service.add(owner, circleId, { ...KENDURI, ...change }),
+      service.add(owner, [circleId], { ...KENDURI, ...change }),
       (error: { code?: string }) => Boolean(error.code?.startsWith("event."))
     )
   }
-  await assert.rejects(service.add(owner, circleId, null))
+  await assert.rejects(service.add(owner, [circleId], null))
   // The database refuses them too.
   for (const change of [
     { title: " " },
@@ -265,4 +320,32 @@ test("only sound events are kept", async () => {
       db.insert(calendarEvents).values({ circleId, ...KENDURI, ...change })
     )
   }
+})
+
+test("labels and notes: cleaned, limited, and never copied to the history", async () => {
+  const id = await add(helper, {
+    label: "gathering",
+    notes: "  Bawa kuih \r\n\r\n\r\n\u202eParkir belakang ",
+  })
+  const [event] = await list()
+  assert.equal(event.label, "gathering")
+  assert.equal(event.notes, "Bawa kuih\n\nParkir belakang")
+
+  await service.edit(helper, at(id), { ...KENDURI, notes: "Rahsia baharu" })
+  assert.deepEqual(
+    [(await list())[0].label, (await list())[0].notes],
+    [null, "Rahsia baharu"]
+  )
+  const history = await circleRepository.listEvents(circleId)
+  assert.equal(
+    history.filter(({ action }) => action === "event_updated").length,
+    1
+  )
+  assert.ok(!JSON.stringify(history).includes("Rahsia"))
+
+  await assert.rejects(add(helper, { label: "x" }), code("event.label.invalid"))
+  await assert.rejects(
+    add(helper, { notes: "a".repeat(1001) }),
+    code("event.notes.invalid")
+  )
 })

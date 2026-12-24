@@ -2,7 +2,10 @@ import { CalendarDaysIcon, ListChecksIcon, UsersRoundIcon } from "lucide-react"
 
 const FEATURES = [
   { icon: ListChecksIcon, text: "Tugasan keluarga, dengan nama dan tarikh" },
-  { icon: CalendarDaysIcon, text: "Giliran menjaga untuk setiap minggu" },
+  {
+    icon: CalendarDaysIcon,
+    text: "Giliran setiap minggu dan kalendar bersama",
+  },
   { icon: UsersRoundIcon, text: "Hanya ahli yang dijemput boleh melihatnya" },
 ]
 

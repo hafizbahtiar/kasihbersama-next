@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { CalendarDaysIcon } from "lucide-react"
+import { PencilIcon, RepeatIcon, Trash2Icon } from "lucide-react"
 
 import {
   canDoTasks,
@@ -47,7 +47,12 @@ const DAY_FILTER = {
 
 const helper = createDataTableColumnHelper<Shift>()
 const describe = (shift: Shift) =>
-  `${dayName(shift.weekday)}, ${formatHours(shift)}, ${shift.personName}`
+  [
+    shift.title,
+    dayName(shift.weekday),
+    formatHours(shift),
+    shift.personName ?? "Seluruh keluarga",
+  ].join(", ")
 
 type Dialog = { kind: "add" } | { kind: "edit" | "remove"; shift: Shift }
 
@@ -89,12 +94,9 @@ export function ShiftsTable({
       enableSorting: false,
       cell: ({ row: { original: shift } }) => (
         <div className="max-w-80 min-w-32 whitespace-normal">
-          <p>{formatHours(shift)}</p>
-          <p
-            title={shift.personName}
-            className="line-clamp-1 break-all text-muted-foreground"
-          >
-            Jaga {shift.personName}
+          <p className="wrap-break-word">{shift.title}</p>
+          <p className="wrap-break-word text-muted-foreground">
+            {formatHours(shift)}, untuk {shift.personName ?? "seluruh keluarga"}
           </p>
         </div>
       ),
@@ -108,7 +110,7 @@ export function ShiftsTable({
         ) : isHelper ? (
           <TableActionButton
             isDisabled={isBusy}
-            aria-label={`Saya jaga: ${describe(shift)}`}
+            aria-label={`Saya buat: ${describe(shift)}`}
             onPress={() =>
               void run(
                 () => unwrap(takeShiftAction(circle.id, shift.id)),
@@ -116,7 +118,7 @@ export function ShiftsTable({
               )
             }
           >
-            Saya jaga
+            Saya buat
           </TableActionButton>
         ) : (
           <StatusChip label={getValue()} tone="attention" />
@@ -129,25 +131,25 @@ export function ShiftsTable({
             header: () => <span className="flex justify-end">Tindakan</span>,
             enableSorting: false,
             cell: ({ row: { original: shift } }) => (
-              <TableActions>
-                <TableActionButton
-                  isDisabled={isBusy}
-                  aria-label={`Sunting: ${describe(shift)}`}
-                  onPress={() => setDialog({ kind: "edit", shift })}
-                >
-                  Sunting
-                </TableActionButton>
-                {shift.createdBy === userId || canManagePersons(circle.role) ? (
-                  <TableActionButton
-                    tone="danger"
-                    isDisabled={isBusy}
-                    aria-label={`Buang: ${describe(shift)}`}
-                    onPress={() => setDialog({ kind: "remove", shift })}
-                  >
-                    Buang
-                  </TableActionButton>
-                ) : null}
-              </TableActions>
+              <TableActions
+                about={describe(shift)}
+                actions={[
+                  {
+                    label: "Sunting",
+                    icon: PencilIcon,
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "edit", shift }),
+                  },
+                  (shift.createdBy === userId ||
+                    canManagePersons(circle.role)) && {
+                    label: "Buang",
+                    icon: Trash2Icon,
+                    tone: "danger",
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "remove", shift }),
+                  },
+                ]}
+              />
             ),
           }),
         ]
@@ -160,6 +162,7 @@ export function ShiftsTable({
         columns={columns}
         data={shifts}
         getRowId={(shift) => shift.id}
+        detailTitle={(shift) => shift.title}
         pageSize={20}
         toolbarStart={summary}
         paginate={!summary}
@@ -167,20 +170,16 @@ export function ShiftsTable({
         searchPlaceholder="Cari giliran..."
         filter={summary ? undefined : DAY_FILTER}
         onAdd={
-          isHelper && persons.length && !summary
-            ? () => setDialog({ kind: "add" })
-            : undefined
+          isHelper && !summary ? () => setDialog({ kind: "add" }) : undefined
         }
         addLabel="Tambah giliran"
         showColumnToggle={false}
-        emptyIcon={<CalendarDaysIcon />}
+        emptyIcon={<RepeatIcon />}
         emptyTitle={summary ? "Tiada giliran hari ini" : "Belum ada giliran"}
         emptyDescription={
           summary
             ? "Giliran yang bermula hari ini muncul di sini."
-            : persons.length
-              ? "Giliran berulang pada hari dan masa yang sama setiap minggu."
-              : "Tambah orang yang dijaga dahulu, kemudian giliran menjaga mereka."
+            : "Untuk kerja yang berulang setiap minggu, seperti hantar anak ke sekolah, memasak atau menemani ibu."
         }
       />
       <DialogPresence>

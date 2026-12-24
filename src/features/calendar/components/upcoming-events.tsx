@@ -3,30 +3,29 @@
 import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 
-import type { Circle } from "@/features/circles/types/circle"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 
-import type { CalendarItem } from "../types/calendar"
+import type { CalendarItem, EventRef } from "../types/calendar"
 import { CalendarTable } from "./calendar-table"
-import { EventForm, RemoveEvent, type EventRef } from "./event-dialogs"
+import { ItemDetails } from "./item-details"
+import { EventForm, RemoveEvent } from "./event-dialogs"
 
 /** For the overview of a circle. */
 export function UpcomingEvents({
-  circle,
   userId,
   items,
   summary,
 }: {
-  circle: Circle
   userId: string
   items: CalendarItem[]
   summary: ReactNode
 }) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
-  const [editing, setEditing] = useState<EventRef>()
-  const [removing, setRemoving] = useState<EventRef>()
+  const [opened, setOpened] = useState<CalendarItem>()
+  const [editing, setEditing] = useState<EventRef[]>()
+  const [removing, setRemoving] = useState<EventRef[]>()
 
   return (
     <div>
@@ -35,14 +34,31 @@ export function UpcomingEvents({
         items={items}
         summary={summary}
         isBusy={isBusy}
+        onOpen={setOpened}
         onEdit={setEditing}
         onRemove={setRemoving}
       />
       <DialogPresence>
+        {opened ? (
+          <ItemDetails
+            item={opened}
+            userId={userId}
+            onClose={() => setOpened(undefined)}
+            onEdit={(refs) => {
+              setOpened(undefined)
+              setEditing(refs)
+            }}
+            onRemove={(refs) => {
+              setOpened(undefined)
+              setRemoving(refs)
+            }}
+          />
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
         {editing ? (
           <EventForm
-            writable={[circle]}
-            day={editing.event.day}
+            day={editing[0].event.day}
             editing={editing}
             onSaved={() => router.refresh()}
             onClose={() => setEditing(undefined)}

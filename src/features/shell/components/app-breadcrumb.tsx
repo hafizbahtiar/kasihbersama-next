@@ -11,7 +11,11 @@ import {
 } from "@/shared/components/ui/breadcrumb"
 import { cn } from "@/shared/lib/utils"
 
-import { circlePath, sectionsFor } from "@/features/circles/lib/sections"
+import {
+  circlePath,
+  pageOf,
+  sectionsFor,
+} from "@/features/circles/lib/sections"
 
 import type { ShellCircle } from "../types/shell"
 
@@ -64,7 +68,7 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
     ? [
         home,
         { title: circle.name, href: circlePath(circle.id) },
-        { title: section.title },
+        { title: pageOf(section.slug).title },
       ]
     : [home, { title: "Circle" }]
 }

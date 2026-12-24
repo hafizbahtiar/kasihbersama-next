@@ -4,6 +4,7 @@ import { UsersRoundIcon } from "lucide-react"
 import { UpcomingEvents } from "@/features/calendar/components/upcoming-events"
 import {
   buildCalendar,
+  calendarPath,
   listItems,
   upcomingDays,
 } from "@/features/calendar/lib/calendar"
@@ -90,7 +91,7 @@ export default async function CirclePage({
                 href: circlePath(circle.id, "shifts"),
               },
               {
-                title: "Orang dijaga",
+                title: "Profil keluarga",
                 count: persons.length,
                 note: "Dalam circle ini",
                 href: circlePath(circle.id, "persons"),
@@ -114,7 +115,6 @@ export default async function CirclePage({
             }
           />
           <UpcomingEvents
-            circle={circle}
             userId={user.id}
             items={listItems(
               buildCalendar({
@@ -129,11 +129,16 @@ export default async function CirclePage({
             summary={
               <TableHeading
                 title="Acara akan datang"
-                href={circlePath(circle.id, "calendar")}
+                href={calendarPath({
+                  day,
+                  range: "month",
+                  view: "grid",
+                  circleId: circle.id,
+                })}
               />
             }
           />
-          {/* Not every family has someone to look after. */}
+          {/* Not every family has shifts. */}
           {shifts.length ? (
             <ShiftsTable
               {...shared}
@@ -168,7 +173,7 @@ export default async function CirclePage({
                   href={circlePath(circle.id, "persons")}
                   variant="outline"
                 >
-                  Tambah orang dijaga
+                  Tambah profil keluarga
                 </LinkButton>
               ) : null}
             </EmptyContent>

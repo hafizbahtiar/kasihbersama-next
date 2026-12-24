@@ -18,6 +18,8 @@ const COLUMNS = {
   endsOn: calendarEvents.endsOn,
   endsAt: calendarEvents.endsAt,
   place: calendarEvents.place,
+  label: calendarEvents.label,
+  notes: calendarEvents.notes,
   createdBy: calendarEvents.createdBy,
 }
 
@@ -57,7 +59,7 @@ export class D1EventRepository implements EventRepository {
 
   async add(actor: MemberRef, input: FamilyEventInput, subject: string) {
     const { circleId, userId: actorId } = actor
-    const { title, day, startsAt, endsOn, endsAt, place } = input
+    const { title, day, startsAt, endsOn, endsAt, place, label, notes } = input
     return recordChange(
       this.db,
       { circleId, actorId, action: "event_added", subject },
@@ -65,7 +67,7 @@ export class D1EventRepository implements EventRepository {
       (recorded) => [
         this.db.insert(calendarEvents).select(sql`
           select ${crypto.randomUUID()}, ${circleId}, ${title}, ${day},
-            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${actorId}, ${Date.now()}
+            ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${label}, ${notes}, ${actorId}, ${Date.now()}
           where ${recorded}`),
       ]
     )

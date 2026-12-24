@@ -25,9 +25,8 @@ export function useQuickAction() {
       }
     } catch (cause) {
       toast.error(messageForError(cause))
-    } finally {
-      setIsBusy(false)
     }
+    setIsBusy(false)
     // After a failure too: someone else may have changed it first. And after
     // moving on, because the sidebar lists the circles.
     router.refresh()

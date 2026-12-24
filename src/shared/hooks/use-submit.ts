@@ -14,9 +14,8 @@ export function useSubmit() {
       await action()
     } catch (cause) {
       setError(cause)
-    } finally {
-      setIsSubmitting(false)
     }
+    setIsSubmitting(false)
   }
 
   return { submit, isSubmitting, error }

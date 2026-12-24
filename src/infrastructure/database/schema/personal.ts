@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm"
 import {
-  type AnySQLiteColumn,
   check,
   foreignKey,
   index,
@@ -13,7 +12,7 @@ import {
 
 import { users } from "./auth.ts"
 import { circleMembers } from "./circle.ts"
-import { createdAt, id } from "./columns.ts"
+import { createdAt, id, isOneOf } from "./columns.ts"
 import { vehicleBrands, vehicleModels, vehicleVariants } from "./system.ts"
 
 export const VEHICLE_KINDS = [
@@ -37,10 +36,6 @@ export const SERVICE_KINDS = [
   "repair",
   "other",
 ] as const
-
-/** Also passes null, which a `notNull` column refuses by itself. */
-const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
-  sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`
 
 /**
  * What belongs to one person, not to a circle, so it carries no `circle_id`. A
@@ -138,10 +133,16 @@ export const vehicles = sqliteTable(
     chassisNumber: text(),
     engineNumber: text(),
     createdAt: createdAt(),
+    /** When the plate or chassis number was last set. See `hasConflict`. */
+    numbersAt: createdAt(),
   },
   (t) => [
     unique("vehicles_id_owner_key").on(t.id, t.ownerId),
-    index("vehicles_owner_idx").on(t.ownerId),
+    unique("vehicles_owner_plate_key").on(t.ownerId, t.plate),
+    unique("vehicles_owner_chassis_key").on(t.ownerId, t.chassisNumber),
+    // Across owners they may repeat: it is not known who is right.
+    index("vehicles_plate_idx").on(t.plate),
+    index("vehicles_chassis_idx").on(t.chassisNumber),
     foreignKey({
       columns: [t.modelId, t.brandId],
       foreignColumns: [vehicleModels.id, vehicleModels.brandId],

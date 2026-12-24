@@ -2,9 +2,14 @@ import type { Metadata } from "next"
 
 import { EmailSettings } from "@/features/auth/components/email-settings"
 import { OtherSessions } from "@/features/auth/components/other-sessions"
+import { PasskeySettings } from "@/features/auth/components/passkey-settings"
 import { PasswordSettings } from "@/features/auth/components/password-settings"
 import { SecondStepSettings } from "@/features/auth/components/second-step-settings"
-import { getAuthService, getSecondStepService } from "@/features/auth/services"
+import {
+  getAuthService,
+  getPasskeyService,
+  getSecondStepService,
+} from "@/features/auth/services"
 import { readSessionToken, requireUser } from "@/features/auth/services/session"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
 import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
@@ -14,9 +19,10 @@ export const metadata: Metadata = { title: "Keselamatan" }
 export default async function SecurityPage() {
   const user = await requireUser("/security")
   const token = (await readSessionToken()) ?? ""
-  const [status, otherSessions] = await Promise.all([
+  const [status, otherSessions, passkeys] = await Promise.all([
     getSecondStepService().status(user),
     getAuthService().countOtherSessions(user.id, token),
+    getPasskeyService().list(user),
   ])
   const hasSecondStep = status.apps.length > 0
 
@@ -52,6 +58,15 @@ export default async function SecurityPage() {
                   description="Guna yang tidak dipakai di laman lain."
                 >
                   <PasswordSettings hasSecondStep={hasSecondStep} />
+                </SettingsSection>
+                <SettingsSection
+                  title="Passkey"
+                  description={`Log masuk dengan cap jari, wajah atau PIN peranti anda, tanpa menaip kata laluan.${hasSecondStep ? " Kod dua langkah masih diminta." : ""}`}
+                >
+                  <PasskeySettings
+                    passkeys={passkeys}
+                    hasSecondStep={hasSecondStep}
+                  />
                 </SettingsSection>
               </>
             ),

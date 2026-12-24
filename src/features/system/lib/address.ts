@@ -32,6 +32,17 @@ export const cleanText = (value: unknown) =>
         .trim()
     : ""
 
+/** The same for several lines, with at most one empty line in a row. */
+export const cleanLines = (value: unknown) =>
+  typeof value === "string"
+    ? value
+        .split(/\r\n|\r|\n/)
+        .map(cleanText)
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    : ""
+
 export function parsePlace(raw: unknown): PostcodeInput {
   const fields = (raw ?? {}) as Record<string, unknown>
   const postcode = cleanText(fields.postcode)

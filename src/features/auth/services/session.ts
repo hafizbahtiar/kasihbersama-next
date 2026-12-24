@@ -6,7 +6,7 @@ import { redirect } from "next/navigation"
 
 import { getAppUrl } from "@/infrastructure/app-url"
 
-import { loginPath, secondStepPath } from "../lib/redirect"
+import { loginPath, pathAfterLogin, secondStepPath } from "../lib/redirect"
 import { SESSION_MS } from "./auth-service"
 import { getAuthService, getSecondStepService } from "."
 
@@ -40,6 +40,20 @@ export const getCurrentUser = cache(async () => {
 export async function findSecondStep() {
   const token = await readSessionToken()
   return token ? getSecondStepService().find(token) : undefined
+}
+
+/** For pages only of use to someone signed out: anyone else goes on from here. */
+export async function skipIfSignedIn(
+  searchParams: Promise<{ next?: string | string[] }>
+) {
+  const { next } = await searchParams
+  const path = pathAfterLogin(`?next=${encodeURIComponent(String(next ?? ""))}`)
+  if (await getCurrentUser()) {
+    redirect(path)
+  }
+  if (await findSecondStep()) {
+    redirect(secondStepPath(path))
+  }
 }
 
 /**

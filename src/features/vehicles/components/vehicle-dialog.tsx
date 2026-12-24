@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { startTransition, useEffect, useState } from "react"
 
 import { listVehicleChoicesAction } from "@/features/system/actions/system-actions"
 import type { BrandChoice } from "@/features/system/types/system"
@@ -9,7 +9,11 @@ import { ComboField } from "@/shared/components/form/combo-field"
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { TextField } from "@/shared/components/form/text-field"
-import { FieldLegend, FieldSet } from "@/shared/components/ui/field"
+import {
+  FieldDescription,
+  FieldLegend,
+  FieldSet,
+} from "@/shared/components/ui/field"
 import { unwrap } from "@/shared/lib/action-result"
 
 import {
@@ -51,7 +55,11 @@ export function VehicleDialog({
 
   useEffect(() => {
     // Without the lists, every name can still be typed.
-    unwrap(listVehicleChoicesAction()).then(setChoices, () => undefined)
+    unwrap(listVehicleChoicesAction()).then(
+      // Hundreds of names: they must not hold up the opening animation.
+      (choices) => startTransition(() => setChoices(choices)),
+      () => undefined
+    )
   }, [])
 
   return (
@@ -193,6 +201,10 @@ export function VehicleDialog({
         <FieldLegend variant="label">
           Pada geran, hanya anda melihatnya
         </FieldLegend>
+        <FieldDescription>
+          Dengan nombor casis, kami boleh memberitahu anda jika akaun lain
+          mendaftarkan nombor yang sama untuk kenderaan yang berbeza.
+        </FieldDescription>
         <div className={GRID}>
           <TextField
             label="Nombor casis"

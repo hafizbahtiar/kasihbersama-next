@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { MapPinIcon } from "lucide-react"
+import { MapPinIcon, PencilIcon, PowerIcon, PowerOffIcon } from "lucide-react"
 
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
@@ -10,10 +10,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { TextField } from "@/shared/components/form/text-field"
@@ -56,24 +53,29 @@ export function PostcodesTable({ rows }: { rows: PostcodeRow[] }) {
       header: () => <span className="flex justify-end">Tindakan</span>,
       enableSorting: false,
       cell: ({ row: { original: row } }) => (
-        <TableActions>
-          <TableActionButton isDisabled={isBusy} onPress={() => setDialog(row)}>
-            Sunting
-          </TableActionButton>
-          <TableActionButton
-            isDisabled={isBusy}
-            onPress={() =>
-              void run(
-                () => unwrap(setPostcodeActiveAction(row.id, !row.isActive)),
-                row.isActive
-                  ? `${row.postcode} dinyahaktifkan.`
-                  : `${row.postcode} diaktifkan.`
-              )
-            }
-          >
-            {row.isActive ? "Nyahaktif" : "Aktifkan"}
-          </TableActionButton>
-        </TableActions>
+        <TableActions
+          about={row.postcode}
+          actions={[
+            {
+              label: "Sunting",
+              icon: PencilIcon,
+              isDisabled: isBusy,
+              onPress: () => setDialog(row),
+            },
+            {
+              label: row.isActive ? "Nyahaktif" : "Aktifkan",
+              icon: row.isActive ? PowerOffIcon : PowerIcon,
+              isDisabled: isBusy,
+              onPress: () =>
+                void run(
+                  () => unwrap(setPostcodeActiveAction(row.id, !row.isActive)),
+                  row.isActive
+                    ? `${row.postcode} dinyahaktifkan.`
+                    : `${row.postcode} diaktifkan.`
+                ),
+            },
+          ]}
+        />
       ),
     }),
   ])
@@ -84,6 +86,7 @@ export function PostcodesTable({ rows }: { rows: PostcodeRow[] }) {
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
+        detailTitle={(row) => row.postcode}
         pageSize={10}
         searchable
         searchPlaceholder="Cari poskod atau bandar..."

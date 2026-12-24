@@ -12,11 +12,13 @@ import {
   requireHelper,
 } from "../../circles/services/access.ts"
 import type { PersonRepository } from "../../persons/repositories/person-repository.ts"
+import { cleanText } from "../../system/lib/address.ts"
 import { dayName, formatHours } from "../lib/week.ts"
 import type { ShiftRepository } from "../repositories/shift-repository.ts"
 import type { Shift } from "../types/shift.ts"
 
 const DAY = 24 * 60 * 60_000
+const EVERYONE = "seluruh keluarga"
 
 type Dependencies = {
   repository: ShiftRepository
@@ -27,7 +29,7 @@ type Dependencies = {
   }
 }
 
-/** The rules for care shifts. Only `user` can be trusted. */
+/** The rules for shifts. Only `user` can be trusted. */
 export class ShiftService {
   private readonly deps: Dependencies
 
@@ -54,10 +56,11 @@ export class ShiftService {
       )
     }
     const subject = [
+      input.title,
       input.weekdays.map(dayName).join(", "),
       formatHours(input),
-      `untuk ${person.fullName}`,
-      assignee && `dijaga oleh ${assignee.displayName}`,
+      `untuk ${person?.fullName ?? EVERYONE}`,
+      assignee && `dibuat oleh ${assignee.displayName}`,
     ]
       .filter(Boolean)
       .join(", ")
@@ -87,11 +90,13 @@ export class ShiftService {
     }
     const change = { ...details, weekday: weekdays[0] }
     const changes = [
+      change.title !== shift.title && `kepada ${change.title}`,
       change.weekday !== shift.weekday && `ke hari ${dayName(change.weekday)}`,
       formatHours(change) !== formatHours(shift) && formatHours(change),
-      change.personId !== shift.personId && `untuk ${person.fullName}`,
+      change.personId !== shift.personId &&
+        `untuk ${person?.fullName ?? EVERYONE}`,
       change.assigneeId !== shift.assigneeId &&
-        (assignee ? `dijaga oleh ${assignee.displayName}` : "belum ada orang"),
+        (assignee ? `dibuat oleh ${assignee.displayName}` : "belum ada orang"),
     ].filter(Boolean)
     if (changes.length) {
       mustApply(
@@ -106,7 +111,7 @@ export class ShiftService {
     }
   }
 
-  /** "Saya jaga". Only a shift nobody has: of two people, one gets it. */
+  /** "Saya buat". Only a shift nobody has: of two people, one gets it. */
   async take(user: AuthUser, circleId: unknown, shiftId: unknown) {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const shift = await this.find(actor.circleId, shiftId)
@@ -146,6 +151,13 @@ export class ShiftService {
 
   private async parse(circleId: string, raw: unknown) {
     const fields = (raw ?? {}) as Record<string, unknown>
+    const title = cleanText(fields.title)
+    if (!title || title.length > 100) {
+      throw new AppError(
+        "shift.title.invalid",
+        "Isi nama giliran, tidak lebih 100 aksara."
+      )
+    }
     const weekdays = parseWeekdays(fields.weekdays)
     const startsAt = parseTime(fields.startsAt)
     const endsAt = parseTime(fields.endsAt)
@@ -153,13 +165,15 @@ export class ShiftService {
       this.deps.persons.list(circleId),
       this.deps.circles.listMembers(circleId),
     ])
-    const person = pickPerson(persons, fields.personId)
+    const person =
+      fields.personId === null ? null : pickPerson(persons, fields.personId)
     const assignee = pickHelper(members, fields.assigneeId)
     const input = {
+      title,
       weekdays,
       startsAt,
       endsAt,
-      personId: person.id,
+      personId: person?.id ?? null,
       assigneeId: assignee?.userId ?? null,
     }
     return { input, person, assignee }
@@ -167,7 +181,7 @@ export class ShiftService {
 }
 
 const describe = (shift: Shift) =>
-  `${dayName(shift.weekday)}, ${formatHours(shift)}, untuk ${shift.personName}`
+  `${shift.title}, ${dayName(shift.weekday)}, ${formatHours(shift)}, untuk ${shift.personName ?? EVERYONE}`
 
 const invalidDay = () =>
   new AppError("shift.day.invalid", "Pilih sekurang-kurangnya satu hari.")

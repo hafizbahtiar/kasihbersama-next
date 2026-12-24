@@ -92,7 +92,7 @@ export function useReorder({ ids, onChange, onCommit }: ReorderOptions) {
         Math.max(clientY - top - grabbedAt, 0),
         height - dragged.offsetHeight
       )
-      for (;;) {
+      while (true) {
         const index = order.indexOf(id)
         const previous = items.current.get(order[index - 1])
         const next = items.current.get(order[index + 1])

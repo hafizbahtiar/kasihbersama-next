@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { HeartHandshakeIcon } from "lucide-react"
+import { PencilIcon, Trash2Icon, UsersRoundIcon } from "lucide-react"
 
 import { canManagePersons } from "@/features/circles/lib/permissions"
 import type { Circle, CircleMember } from "@/features/circles/types/circle"
@@ -12,10 +12,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
@@ -67,21 +64,24 @@ export function PersonsTable({
             header: () => <span className="flex justify-end">Tindakan</span>,
             enableSorting: false,
             cell: ({ row: { original: person } }) => (
-              <TableActions>
-                <TableActionButton
-                  isDisabled={isBusy}
-                  onPress={() => setDialog({ kind: "edit", person })}
-                >
-                  Sunting
-                </TableActionButton>
-                <TableActionButton
-                  tone="danger"
-                  isDisabled={isBusy}
-                  onPress={() => setDialog({ kind: "remove", person })}
-                >
-                  Buang
-                </TableActionButton>
-              </TableActions>
+              <TableActions
+                about={person.fullName}
+                actions={[
+                  {
+                    label: "Sunting",
+                    icon: PencilIcon,
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "edit", person }),
+                  },
+                  {
+                    label: "Buang",
+                    icon: Trash2Icon,
+                    tone: "danger",
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "remove", person }),
+                  },
+                ]}
+              />
             ),
           }),
         ]
@@ -94,21 +94,22 @@ export function PersonsTable({
         columns={columns}
         data={persons}
         getRowId={(person) => person.id}
+        detailTitle={(person) => person.fullName}
         onAdd={isManager ? () => setDialog({ kind: "add" }) : undefined}
-        addLabel="Tambah orang"
+        addLabel="Tambah profil"
         showColumnToggle={false}
-        emptyIcon={<HeartHandshakeIcon />}
-        emptyTitle="Belum ada orang dijaga"
+        emptyIcon={<UsersRoundIcon />}
+        emptyTitle="Belum ada profil"
         emptyDescription={
           isManager
-            ? "Tambah ibu, ayah, anak atau sesiapa yang keluarga anda jaga. Mereka tidak perlu ada akaun."
+            ? "Tambah anak, ibu, ayah atau sesiapa dalam keluarga, supaya tugasan dan giliran boleh dibuat untuk mereka. Mereka tidak perlu ada akaun."
             : "Pemilik atau pentadbir circle boleh menambahnya."
         }
       />
       <DialogPresence>
         {dialog?.kind === "add" || editing ? (
           <FormDialog
-            title={editing ? "Sunting orang dijaga" : "Tambah orang dijaga"}
+            title={editing ? "Sunting profil" : "Tambah profil"}
             description="Semua ahli circle boleh melihatnya."
             submitLabel={editing ? "Simpan" : "Tambah"}
             errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
@@ -144,7 +145,7 @@ export function PersonsTable({
         isOpen={removing !== undefined}
         onOpenChange={close}
         title={`Buang ${removing?.fullName}?`}
-        description="Nama dan tugasannya hilang daripada senarai untuk semua ahli. Anda tidak boleh memulihkannya sendiri. Jika mereka ahli circle, keahlian itu kekal."
+        description="Nama, tugasan dan gilirannya hilang daripada senarai untuk semua ahli. Anda tidak boleh memulihkannya sendiri. Jika mereka ahli circle, keahlian itu kekal."
         confirmLabel="Buang"
         variant="destructive"
         onConfirm={() => {

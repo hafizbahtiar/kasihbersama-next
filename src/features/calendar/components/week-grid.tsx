@@ -35,7 +35,7 @@ export function WeekGrid({
   today: string
   /** With those of the night before the week. */
   items: CalendarItem[]
-  colors?: Record<string, CircleColor>
+  colors: Record<string, CircleColor>
   onDay: (day: string) => void
   onItem: (item: CalendarItem) => void
 }) {
@@ -74,7 +74,7 @@ export function WeekGrid({
                 className="h-auto flex-col gap-0.5 py-1 text-xs font-normal text-muted-foreground"
               >
                 {dayName(weekdayOf(day))}
-                <DayNumber day={day} today={today} />
+                <DayNumber day={day} today={today} items={own} />
               </Button>
               {whole.slice(0, SHOWN).map((item) => (
                 <ItemChip

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { MapPinIcon } from "lucide-react"
+import { MapPinIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { CellText } from "@/shared/components/data-table/cell-text"
@@ -10,10 +10,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
@@ -64,21 +61,24 @@ export function AddressesTable({ addresses }: { addresses: SavedAddress[] }) {
       header: () => <span className="flex justify-end">Tindakan</span>,
       enableSorting: false,
       cell: ({ row: { original: address } }) => (
-        <TableActions>
-          <TableActionButton
-            isDisabled={isBusy}
-            onPress={() => setDialog({ kind: "edit", address })}
-          >
-            Sunting
-          </TableActionButton>
-          <TableActionButton
-            tone="danger"
-            isDisabled={isBusy}
-            onPress={() => setDialog({ kind: "remove", address })}
-          >
-            Padam
-          </TableActionButton>
-        </TableActions>
+        <TableActions
+          about={address.label}
+          actions={[
+            {
+              label: "Sunting",
+              icon: PencilIcon,
+              isDisabled: isBusy,
+              onPress: () => setDialog({ kind: "edit", address }),
+            },
+            {
+              label: "Padam",
+              icon: Trash2Icon,
+              tone: "danger",
+              isDisabled: isBusy,
+              onPress: () => setDialog({ kind: "remove", address }),
+            },
+          ]}
+        />
       ),
     }),
   ])
@@ -89,6 +89,7 @@ export function AddressesTable({ addresses }: { addresses: SavedAddress[] }) {
         columns={columns}
         data={addresses}
         getRowId={(address) => address.id}
+        detailTitle={(address) => address.label}
         onAdd={() => setDialog({ kind: "add" })}
         addLabel="Tambah alamat"
         showColumnToggle={false}

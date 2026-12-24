@@ -67,7 +67,7 @@ export function PersonFields({
           </SelectContent>
         </Select>
         <FieldDescription>
-          Pilih hanya jika orang yang dijaga ini juga ahli circle.
+          Pilih hanya jika orang ini juga ahli circle.
         </FieldDescription>
       </Field>
     </>

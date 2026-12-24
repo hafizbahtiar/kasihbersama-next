@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useState } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   CalendarDaysIcon,
@@ -11,7 +11,6 @@ import {
 } from "lucide-react"
 
 import { CircleColorPicker } from "@/features/circles/components/circle-color-picker"
-import { COLORS } from "@/features/circles/lib/colors"
 import { canDoTasks } from "@/features/circles/lib/permissions"
 import type { Circle, CircleColor } from "@/features/circles/types/circle"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
@@ -23,7 +22,6 @@ import {
   ToggleGroupItem,
 } from "@/shared/components/ui/toggle-group"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
-import { cn } from "@/shared/lib/utils"
 
 import {
   calendarPath,
@@ -33,51 +31,56 @@ import {
   listItems,
   stepDay,
 } from "../lib/calendar"
-import { KINDS } from "../lib/kinds"
-import type { CalendarItem, CalendarPeriod } from "../types/calendar"
+import { NO_HOLIDAYS, unknownYears } from "../lib/holidays"
+import type { CalendarItem, CalendarPeriod, EventRef } from "../types/calendar"
+import { CalendarFilter } from "./calendar-filter"
 import { CalendarTable } from "./calendar-table"
-import {
-  canRemove,
-  EventForm,
-  RemoveEvent,
-  type EventRef,
-} from "./event-dialogs"
-import { ItemChip, KindIcon } from "./item-chip"
+import { EventForm, RemoveEvent } from "./event-dialogs"
+import { ItemChip } from "./item-chip"
+import { ItemDetails } from "./item-details"
 import { MonthGrid } from "./month-grid"
+import { PeriodPicker } from "./period-picker"
 import { WeekGrid } from "./week-grid"
 
 type Dialog =
   | { kind: "day" | "add"; day: string }
   | { kind: "item"; item: CalendarItem }
-  | { kind: "edit" | "remove"; ref: EventRef }
+  | { kind: "edit" | "remove"; refs: EventRef[] }
 
 type CalendarProps = {
-  /** The address without its query. */
-  base: string
-  /** One for a circle's own calendar. */
+  /** All of theirs, also when only one is shown. */
   circles: Circle[]
-  /** Set for all circles at once: each has a colour, and is named. */
-  colors?: Record<string, CircleColor>
+  colors: Record<string, CircleColor>
   userId: string
   period: CalendarPeriod
   today: string
+  /** Whose public holidays are among the items. */
+  holidayPick: string
   /** For `itemDays` of the period. */
   items: CalendarItem[]
 }
 
 /** Give it the period as `key`: another one starts afresh. */
 export function Calendar(props: CalendarProps) {
-  const { base, circles, colors, userId, period, items } = props
+  const { circles, colors, userId, period, items } = props
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
   const [dialog, setDialog] = useState<Dialog>()
   const days = daysOf(period.day, period.range)
   const writable = circles.filter(({ role }) => canDoTasks(role))
+  // A viewer adds only events of their own, and not from within that circle.
+  const canAdd =
+    !period.circleId || writable.some(({ id }) => id === period.circleId)
   const close = () => setDialog(undefined)
 
   return (
     <>
-      <CalendarView {...props} isBusy={isBusy} setDialog={setDialog} />
+      <CalendarView
+        {...props}
+        canAdd={canAdd}
+        isBusy={isBusy}
+        setDialog={setDialog}
+      />
 
       <DialogPresence>
         {dialog?.kind === "day" ? (
@@ -86,7 +89,7 @@ export function Calendar(props: CalendarProps) {
             onOpenChange={close}
             title={formatLongDay(dialog.day)}
             footer={
-              writable.length ? (
+              canAdd ? (
                 <Button
                   onPress={() => setDialog({ kind: "add", day: dialog.day })}
                 >
@@ -107,11 +110,10 @@ export function Calendar(props: CalendarProps) {
         {dialog?.kind === "item" ? (
           <ItemDetails
             item={dialog.item}
-            isAll={colors !== undefined}
             userId={userId}
             onClose={close}
-            onEdit={(ref) => setDialog({ kind: "edit", ref })}
-            onRemove={(ref) => setDialog({ kind: "remove", ref })}
+            onEdit={(refs) => setDialog({ kind: "edit", refs })}
+            onRemove={(refs) => setDialog({ kind: "remove", refs })}
           />
         ) : null}
       </DialogPresence>
@@ -119,9 +121,9 @@ export function Calendar(props: CalendarProps) {
         {dialog?.kind === "add" || dialog?.kind === "edit" ? (
           <EventForm
             writable={writable}
+            circleId={period.circleId}
             day={dialog.kind === "add" ? dialog.day : period.day}
-            editing={dialog.kind === "edit" ? dialog.ref : undefined}
-            isAll={colors !== undefined}
+            editing={dialog.kind === "edit" ? dialog.refs : undefined}
             onSaved={(saved) => {
               if (
                 saved.day <= days[days.length - 1] &&
@@ -130,7 +132,7 @@ export function Calendar(props: CalendarProps) {
                 router.refresh()
               } else {
                 // Go where it went, or it seems lost.
-                router.push(calendarPath(base, { ...period, day: saved.day }))
+                router.push(calendarPath({ ...period, day: saved.day }))
               }
             }}
             onClose={close}
@@ -139,7 +141,7 @@ export function Calendar(props: CalendarProps) {
       </DialogPresence>
       <DialogPresence>
         {dialog?.kind === "remove" ? (
-          <RemoveEvent removing={dialog.ref} run={run} onClose={close} />
+          <RemoveEvent removing={dialog.refs} run={run} onClose={close} />
         ) : null}
       </DialogPresence>
     </>
@@ -150,17 +152,19 @@ export function Calendar(props: CalendarProps) {
  * Everything but the dialogs. Apart, so that opening one does not draw every
  * day again first, which is felt as a stutter.
  */
-const CalendarView = memo(function CalendarView({
-  base,
+function CalendarView({
   circles,
   colors,
   userId,
   period,
   today,
+  holidayPick,
   items,
+  canAdd,
   isBusy,
   setDialog,
 }: CalendarProps & {
+  canAdd: boolean
   isBusy: boolean
   /** The state's own setter, which never changes. */
   setDialog: (dialog: Dialog) => void
@@ -168,14 +172,14 @@ const CalendarView = memo(function CalendarView({
   const router = useRouter()
   const { day, range, view } = period
   const days = daysOf(day, range)
-  const canAdd = circles.some(({ role }) => canDoTasks(role))
+  const unknown = holidayPick === NO_HOLIDAYS ? [] : unknownYears(days)
   const add = () => setDialog({ kind: "add", day })
   const show = (change: Partial<CalendarPeriod>) =>
-    router.push(calendarPath(base, { ...period, ...change }))
+    router.push(calendarPath({ ...period, ...change }))
   const step = (count: 1 | -1) => {
     const target = stepDay(day, range, count, today)
     return {
-      href: target && calendarPath(base, { ...period, day: target }),
+      href: target && calendarPath({ ...period, day: target }),
       isDisabled: !target,
       variant: "outline" as const,
       size: "icon" as const,
@@ -197,7 +201,7 @@ const CalendarView = memo(function CalendarView({
     <>
       <div className="flex flex-wrap items-center gap-2">
         <LinkButton
-          href={calendarPath(base, { ...period, day: today })}
+          href={calendarPath({ ...period, day: today })}
           variant="outline"
         >
           Hari ini
@@ -211,11 +215,22 @@ const CalendarView = memo(function CalendarView({
           </LinkButton>
         </ButtonGroup>
         <h2
-          className="mr-auto text-lg font-semibold max-sm:order-first max-sm:w-full sm:px-1"
+          className="mr-auto max-sm:order-first max-sm:w-full"
           aria-live="polite"
         >
-          {formatPeriod(days, range)}
+          <PeriodPicker
+            title={formatPeriod(days, range)}
+            day={day}
+            today={today}
+            onPick={(target) => show({ day: target })}
+          />
         </h2>
+        <CalendarFilter
+          circles={circles}
+          circleId={period.circleId}
+          onCircle={(circleId) => show({ circleId })}
+          holidayPick={holidayPick}
+        />
         <ToggleGroup
           aria-label="Tempoh"
           variant="outline"
@@ -265,8 +280,9 @@ const CalendarView = memo(function CalendarView({
           items={listItems(items, days)}
           isBusy={isBusy}
           onAdd={canAdd ? add : undefined}
-          onEdit={(ref) => setDialog({ kind: "edit", ref })}
-          onRemove={(ref) => setDialog({ kind: "remove", ref })}
+          onOpen={grid.onItem}
+          onEdit={(refs) => setDialog({ kind: "edit", refs })}
+          onRemove={(refs) => setDialog({ kind: "remove", refs })}
         />
       ) : (
         <>
@@ -278,9 +294,14 @@ const CalendarView = memo(function CalendarView({
           <Legend circles={circles} colors={colors} />
         </>
       )}
+      {unknown.length ? (
+        <p className="text-xs text-muted-foreground">
+          Tarikh rasmi cuti umum {unknown.join(" dan ")} belum ada di sini.
+        </p>
+      ) : null}
     </>
   )
-})
+}
 
 function DayItems({
   items,
@@ -288,7 +309,7 @@ function DayItems({
   onItem,
 }: {
   items: CalendarItem[]
-  colors?: Record<string, CircleColor>
+  colors: Record<string, CircleColor>
   onItem: (item: CalendarItem) => void
 }) {
   return items.length ? (
@@ -310,88 +331,26 @@ function DayItems({
   )
 }
 
-function ItemDetails({
-  item: { title, day, note, kind, circle, event, href },
-  isAll,
-  userId,
-  onClose,
-  onEdit,
-  onRemove,
-}: {
-  item: CalendarItem
-  isAll: boolean
-  userId: string
-  onClose: () => void
-  onEdit: (ref: EventRef) => void
-  onRemove: (ref: EventRef) => void
-}) {
-  const ref = circle && event && { circle, event }
-  return (
-    <ResponsiveDialog
-      isOpen
-      onOpenChange={onClose}
-      title={title}
-      description={formatLongDay(day)}
-      footer={
-        <>
-          {ref && canRemove(ref, userId) ? (
-            <Button variant="destructive" onPress={() => onRemove(ref)}>
-              Buang
-            </Button>
-          ) : null}
-          {ref && canDoTasks(ref.circle.role) ? (
-            <Button variant="outline" onPress={() => onEdit(ref)}>
-              Sunting
-            </Button>
-          ) : null}
-          {href ? <LinkButton href={href}>Buka</LinkButton> : null}
-          {!href && (!ref || !canDoTasks(ref.circle.role)) ? (
-            <Button variant="outline" onPress={onClose}>
-              Tutup
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      <div className="space-y-1.5 text-sm">
-        <p className="wrap-break-word">{note}</p>
-        <p className="flex items-center gap-1.5 text-muted-foreground">
-          <KindIcon kind={kind} />
-          {KINDS[kind].label}
-          {isAll ? ` dari ${circle?.name ?? "akaun anda sendiri"}` : null}
-        </p>
-      </div>
-    </ResponsiveDialog>
-  )
-}
-
-/** What the colours stand for. Those of circles are picked here too. */
+/** What the colours stand for. They are picked here too. */
 function Legend({
   circles,
   colors,
 }: {
   circles: Circle[]
-  colors?: Record<string, CircleColor>
+  colors: Record<string, CircleColor>
 }) {
   return (
     <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      {colors
-        ? circles.map((circle) => (
-            <li key={circle.id}>
-              <CircleColorPicker
-                circle={circle}
-                color={colors[circle.id]}
-                label={circle.name}
-                variant="ghost"
-              />
-            </li>
-          ))
-        : Object.values(KINDS).map(({ label, color }) => (
-            <li key={label} className="flex items-center gap-1.5">
-              <span className={cn("size-2 rounded-full", COLORS[color].dot)} />
-              {label}
-            </li>
-          ))}
+      {circles.map((circle) => (
+        <li key={circle.id}>
+          <CircleColorPicker
+            circle={circle}
+            color={colors[circle.id]}
+            label={circle.name}
+            variant="ghost"
+          />
+        </li>
+      ))}
     </ul>
   )
 }

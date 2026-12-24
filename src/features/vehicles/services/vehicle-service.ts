@@ -41,6 +41,8 @@ export type OpenedVehicle = {
   isOwner: boolean
   /** Null when the history is not shared with them. */
   services: ServiceRecord[] | null
+  /** For the owner only: see `VehicleRepository.hasConflict`. */
+  hasConflict: boolean
 }
 
 /** Only the owner changes a vehicle. Only `user` can be trusted. */
@@ -92,18 +94,61 @@ export class VehicleService {
       vehicle: listed,
       isOwner,
       services: seesServices ? await repository.listServices(vehicle.id) : null,
+      hasConflict: isOwner && (await repository.hasConflict(vehicle.id)),
     }
   }
 
   async add(user: AuthUser, raw: unknown) {
     const input = await this.parse(raw)
-    await this.limit(`vehicle:add:${user.id}`, 30)
+    await this.checkNumbers(user, input)
     return this.deps.repository.add(user.id, input)
   }
 
   async edit(user: AuthUser, vehicleId: unknown, raw: unknown) {
-    const { id } = await this.findOwn(user, vehicleId)
-    await this.deps.repository.update(id, await this.parse(raw))
+    const vehicle = await this.findOwn(user, vehicleId)
+    const input = await this.parse(raw)
+    if (
+      input.plate !== vehicle.plate ||
+      input.chassisNumber !== vehicle.chassisNumber
+    ) {
+      await this.checkNumbers(user, input, vehicle)
+    }
+    await this.deps.repository.update(vehicle.id, input)
+  }
+
+  /**
+   * One vehicle is written down once, then shared with every circle that needs
+   * it. Only what they can see anyway is named. The limit is against trying
+   * out numbers.
+   */
+  private async checkNumbers(
+    user: AuthUser,
+    { plate, chassisNumber }: VehicleInput,
+    editing?: Vehicle
+  ) {
+    await this.limit(`vehicle:add:${user.id}`, 30)
+    const own = (await this.deps.repository.listOwned(user.id)).find(
+      (vehicle) =>
+        vehicle.id !== editing?.id &&
+        (vehicle.plate === plate ||
+          (chassisNumber !== null && vehicle.chassisNumber === chassisNumber))
+    )
+    if (own) {
+      throw new AppError(
+        "vehicle.duplicate",
+        `Nombor ${own.plate === plate ? "plat" : "casis"} ini sudah ada pada ${own.name}. Simpan sekali sahaja, kemudian kongsi dengan setiap circle.`
+      )
+    }
+    const shared =
+      plate === editing?.plate
+        ? undefined
+        : await this.deps.repository.findSharedPlate(user.id, plate)
+    if (shared) {
+      throw new AppError(
+        "vehicle.duplicate",
+        `${shared.ownerName} sudah mengongsi kenderaan dengan nombor plat ini dalam ${shared.circleName}.`
+      )
+    }
   }
 
   private async parse(raw: unknown) {

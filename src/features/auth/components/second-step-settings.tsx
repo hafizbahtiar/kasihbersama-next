@@ -2,17 +2,14 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { SmartphoneIcon } from "lucide-react"
+import { SmartphoneIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
@@ -71,15 +68,18 @@ export function SecondStepSettings({
       header: () => <span className="flex justify-end">Tindakan</span>,
       enableSorting: false,
       cell: ({ row: { original: app } }) => (
-        <TableActions>
-          <TableActionButton
-            tone="danger"
-            isDisabled={isRequired && isLast}
-            onPress={() => setDialog({ kind: "remove", app })}
-          >
-            Buang
-          </TableActionButton>
-        </TableActions>
+        <TableActions
+          about={app.name}
+          actions={[
+            {
+              label: "Buang",
+              icon: Trash2Icon,
+              tone: "danger",
+              isDisabled: isRequired && isLast,
+              onPress: () => setDialog({ kind: "remove", app }),
+            },
+          ]}
+        />
       ),
     }),
   ])
@@ -122,6 +122,7 @@ export function SecondStepSettings({
           columns={columns}
           data={apps}
           getRowId={(app) => app.id}
+          detailTitle={(app) => app.name}
           paginate={false}
           toolbarStart={
             <p className="text-sm text-muted-foreground">

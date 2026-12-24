@@ -3,6 +3,7 @@ import { and, eq, gt, inArray, lt, not, notInArray, sql } from "drizzle-orm"
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
   emailTokens,
+  passkeys,
   sessions,
   sessionTokens,
   userCredentials,
@@ -11,6 +12,7 @@ import {
 import type { AuthUser, EmailTokenPurpose } from "../types/auth.ts"
 import type { Account, AuthRepository } from "./auth-repository.ts"
 import { hasAuthenticator, liveCookie, owesSecondStep } from "./live-cookie.ts"
+import { insertSession } from "./new-session.ts"
 
 const userColumns = {
   id: users.id,
@@ -94,54 +96,15 @@ export class D1AuthRepository implements AuthRepository {
       )
   }
 
-  async createSession({
-    tokenHash,
-    userId,
+  createSession({
     passwordHash,
-    expiresAt,
+    ...session
   }: Parameters<AuthRepository["createSession"]>[0]) {
-    const now = new Date()
-    const id = crypto.randomUUID()
-    const [, , created] = await this.db.batch([
-      this.db
-        .delete(sessions)
-        .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, now))),
-      this.db.insert(sessions).select(
-        this.db
-          .select({
-            id: sql<string>`${id}`.as("id"),
-            userId: userCredentials.userId,
-            client: sql<"web">`'web'`.as("client"),
-            secondStepAt: sql<Date | null>`null`.as("second_step_at"),
-            expiresAt: sql<Date>`${expiresAt.getTime()}`.as("expires_at"),
-            createdAt: sql<Date>`${now.getTime()}`.as("created_at"),
-          })
-          .from(userCredentials)
-          .where(
-            and(
-              eq(userCredentials.userId, userId),
-              eq(userCredentials.passwordHash, passwordHash)
-            )
-          )
-      ),
-      // Finds no session, and inserts nothing, when the password changed.
-      this.db
-        .insert(sessionTokens)
-        .select(
-          this.db
-            .select({
-              tokenHash: sql<string>`${tokenHash}`.as("token_hash"),
-              sessionId: sessions.id,
-              kind: sql<"cookie">`'cookie'`.as("kind"),
-              expiresAt: sessions.expiresAt,
-              usedAt: sql<Date | null>`null`.as("used_at"),
-            })
-            .from(sessions)
-            .where(eq(sessions.id, id))
-        )
-        .returning({ sessionId: sessionTokens.sessionId }),
-    ])
-    return created.length > 0
+    return insertSession(
+      this.db,
+      session,
+      sql`exists (select 1 from ${userCredentials} where ${userCredentials.userId} = ${users.id} and ${userCredentials.passwordHash} = ${passwordHash})`
+    )
   }
 
   async findSessionUser(tokenHash: string) {
@@ -231,7 +194,7 @@ export class D1AuthRepository implements AuthRepository {
 
   async resetPassword(tokenHash: string, passwordHash: string) {
     const owner = this.tokenOwner(tokenHash, "reset_password")
-    const [, , , spent] = await this.db.batch([
+    const [, , , , spent] = await this.db.batch([
       this.insertPassword(
         passwordHash,
         sql`${users.id} in ${owner}`
@@ -242,6 +205,8 @@ export class D1AuthRepository implements AuthRepository {
       // The link reached their inbox, which is all verification asks.
       this.markVerified(owner),
       this.db.delete(sessions).where(sql`${sessions.userId} in ${owner}`),
+      // Someone who had the password may have added one, to come back later.
+      this.db.delete(passkeys).where(sql`${passkeys.userId} in ${owner}`),
       // Last: the statements above find the person through this row.
       this.deleteLinks(owner),
     ])

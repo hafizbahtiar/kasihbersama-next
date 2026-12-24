@@ -47,6 +47,7 @@ function saveWidth(id: string, width: number) {
 export function SideSheet({
   size,
   isOpen,
+  isReady,
   onOpenChange,
   title,
   description,
@@ -55,6 +56,7 @@ export function SideSheet({
 }: {
   size: SheetSize
   isOpen: boolean
+  isReady: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
@@ -75,6 +77,7 @@ export function SideSheet({
   return (
     <Sheet
       isOpen={isOpen}
+      isReady={isReady}
       onOpenChange={onOpenChange}
       style={
         {

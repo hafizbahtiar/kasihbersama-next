@@ -7,15 +7,16 @@ import {
   readHelperField,
 } from "@/features/circles/components/helper-field"
 import type { CircleMember } from "@/features/circles/types/circle"
+import {
+  ForWhomField,
+  readForWhomField,
+} from "@/features/persons/components/for-whom-field"
 import type { Person } from "@/features/persons/types/person"
-import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { Field, FieldLabel } from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
 
 import type { Task, TaskInput } from "../types/task"
-
-const EVERYONE = "everyone"
 
 export function TaskFields({
   task,
@@ -45,18 +46,7 @@ export function TaskFields({
           required
         />
       </Field>
-      <ChoiceField
-        label="Untuk siapa"
-        name="person"
-        defaultValue={task?.personId ?? EVERYONE}
-        options={[
-          { value: EVERYONE, label: "Seluruh keluarga" },
-          ...persons.map(({ id, fullName }) => ({
-            value: id,
-            label: fullName,
-          })),
-        ]}
-      />
+      <ForWhomField defaultValue={task?.personId} persons={persons} />
       <DateField
         label="Tarikh (pilihan)"
         name="date"
@@ -73,10 +63,9 @@ export function TaskFields({
 }
 
 export function readTaskFields(form: FormData): TaskInput {
-  const person = String(form.get("person"))
   return {
     title: String(form.get("title")),
-    personId: person === EVERYONE ? null : person,
+    personId: readForWhomField(form),
     dueOn: String(form.get("date")) || null,
     assigneeId: readHelperField(form),
   }

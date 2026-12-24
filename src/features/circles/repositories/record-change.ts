@@ -22,11 +22,14 @@ export const holds = ({ circleId, userId, role }: MemberRef) => sql`exists (
     and m.role = ${role} and c.deleted_at is null
 )`
 
-/** Someone the circle cares for, not removed. */
-export const isPerson = (circleId: string, id: string) => sql`exists (
+/** The whole family, or someone the circle listed and did not remove. */
+export const isPersonOrAll = (
+  circleId: string,
+  id: string | null
+) => sql`(${id} is null or exists (
   select 1 from persons p where p.id = ${id}
     and p.circle_id = ${circleId} and p.deleted_at is null
-)`
+))`
 
 /** Nobody, or a member who may do tasks and shifts: see `canDoTasks`. */
 export const canBeGiven = (

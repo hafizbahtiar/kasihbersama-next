@@ -2,16 +2,13 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { WrenchIcon } from "lucide-react"
+import { PencilIcon, Trash2Icon, WrenchIcon } from "lucide-react"
 
 import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
@@ -120,21 +117,24 @@ export function ServicesTable({
             header: () => <span className="flex justify-end">Tindakan</span>,
             enableSorting: false,
             cell: ({ row: { original: service } }) => (
-              <TableActions>
-                <TableActionButton
-                  isDisabled={isBusy}
-                  onPress={() => setDialog({ kind: "edit", service })}
-                >
-                  Sunting
-                </TableActionButton>
-                <TableActionButton
-                  tone="danger"
-                  isDisabled={isBusy}
-                  onPress={() => setDialog({ kind: "remove", service })}
-                >
-                  Buang
-                </TableActionButton>
-              </TableActions>
+              <TableActions
+                about={formatDay(service.servicedOn)}
+                actions={[
+                  {
+                    label: "Sunting",
+                    icon: PencilIcon,
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "edit", service }),
+                  },
+                  {
+                    label: "Buang",
+                    icon: Trash2Icon,
+                    tone: "danger",
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "remove", service }),
+                  },
+                ]}
+              />
             ),
           }),
         ]
@@ -147,8 +147,8 @@ export function ServicesTable({
         columns={columns}
         data={services}
         getRowId={(service) => service.id}
+        detailTitle={(service) => SERVICE_KIND_LABELS[service.kind]}
         pageSize={10}
-        toolbarStart={<h2 className="text-lg font-semibold">Servis</h2>}
         searchable={false}
         filter={KIND_FILTER}
         onAdd={isOwner ? () => setDialog({ kind: "add" }) : undefined}

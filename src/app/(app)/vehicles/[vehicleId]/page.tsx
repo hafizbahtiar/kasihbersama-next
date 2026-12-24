@@ -3,10 +3,12 @@ import { notFound } from "next/navigation"
 
 import { requireUser } from "@/features/auth/services/session"
 import { ServicesTable } from "@/features/vehicles/components/services-table"
+import { ConflictNotice } from "@/features/vehicles/components/conflict-notice"
 import { VehicleDetails } from "@/features/vehicles/components/vehicle-details"
 import { VehicleSharing } from "@/features/vehicles/components/vehicle-sharing"
 import { VehicleStatusChip } from "@/features/vehicles/components/vehicle-status-chip"
 import { getVehicleService } from "@/features/vehicles/services"
+import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
 import { BackButton } from "@/shared/components/navigation/back-button"
 
 // Not its name or plate: a tab title is easily seen by others.
@@ -22,7 +24,7 @@ export default async function VehiclePage({
   if (!opened) {
     notFound()
   }
-  const { vehicle, isOwner, services } = opened
+  const { vehicle, isOwner, services, hasConflict } = opened
 
   return (
     <>
@@ -33,24 +35,46 @@ export default async function VehiclePage({
         </h1>
         <VehicleStatusChip status={vehicle.status} />
       </div>
-      <VehicleDetails vehicle={vehicle} isOwner={isOwner} />
-      {isOwner ? (
-        <VehicleSharing
-          vehicleId={vehicle.id}
-          shares={await service.listShares(user, vehicle.id)}
-        />
-      ) : null}
-      {services ? (
-        <ServicesTable
-          vehicleId={vehicle.id}
-          services={services}
-          isOwner={isOwner}
-        />
-      ) : (
-        <p className="text-muted-foreground">
-          Pemilik tidak mengongsi rekod servis kenderaan ini.
-        </p>
-      )}
+      {hasConflict ? <ConflictNotice /> : null}
+      <SettingsTabs
+        label="Bahagian kenderaan"
+        tabs={[
+          {
+            id: "info",
+            title: "Maklumat",
+            content: <VehicleDetails vehicle={vehicle} isOwner={isOwner} />,
+          },
+          {
+            id: "services",
+            title: "Servis",
+            content: services ? (
+              <ServicesTable
+                vehicleId={vehicle.id}
+                services={services}
+                isOwner={isOwner}
+              />
+            ) : (
+              <p className="text-muted-foreground">
+                Pemilik tidak mengongsi rekod servis kenderaan ini.
+              </p>
+            ),
+          },
+          ...(isOwner
+            ? [
+                {
+                  id: "sharing",
+                  title: "Perkongsian",
+                  content: (
+                    <VehicleSharing
+                      vehicleId={vehicle.id}
+                      shares={await service.listShares(user, vehicle.id)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
     </>
   )
 }

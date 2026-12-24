@@ -13,9 +13,9 @@ const FEATURES: {
       "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya.",
   },
   {
-    title: "Giliran menjaga",
+    title: "Giliran",
     description:
-      "Susun giliran yang berulang setiap minggu: siapa menjaga siapa, hari apa dan pukul berapa.",
+      "Kerja yang berulang setiap minggu, seperti hantar anak ke sekolah: siapa buat, hari apa dan pukul berapa.",
   },
   {
     title: "Kenderaan",
@@ -27,9 +27,9 @@ const FEATURES: {
     description: "Anda menentukan siapa yang dijemput dan peranan mereka.",
   },
   {
-    title: "Kalendar keluarga",
+    title: "Kalendar",
     description:
-      "Acara keluarga, tugasan, giliran dan tarikh kenderaan yang dikongsi, mengikut bulan atau minggu.",
+      "Semua circle anda dalam satu kalendar. Tambah acara untuk diri sendiri, satu circle atau semuanya. Cuti umum negeri anda sudah ada.",
   },
   {
     title: "Rekod kesihatan",

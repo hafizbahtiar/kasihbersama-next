@@ -33,7 +33,9 @@ export function PrivacyArticle() {
             berulang. Jika anda menghidupkan pengesahan dua langkah, kami juga
             menyimpan nama peranti yang anda pilih, kunci aplikasi pengesah yang
             disulitkan, dan hash kod sandaran. Semuanya dipadam apabila anda
-            mematikannya.
+            mematikannya. Jika anda menambah passkey, kami menyimpan namanya,
+            kunci awamnya, serta bila ia ditambah dan terakhir digunakan. Cap
+            jari, wajah dan PIN anda kekal pada peranti anda.
           </li>
           <li>
             <span className="text-foreground">Profil:</span> nombor telefon,
@@ -46,8 +48,10 @@ export function PrivacyArticle() {
             plat, jenis, model, warna dan butiran lain yang anda isi, tarikh
             cukai jalan dan insurans, serta rekod servis. Hanya anda melihatnya,
             kecuali circle yang anda pilih. Nombor casis dan enjin tidak pernah
-            ditunjukkan kepada circle. Apabila anda memadamnya, semuanya dipadam
-            terus.
+            ditunjukkan kepada circle. Kami membandingkan nombor plat dan casis
+            antara akaun. Jika nombor yang sama digunakan untuk kenderaan yang
+            berbeza, orang yang merekodkannya dahulu diberitahu, tanpa nama atau
+            butiran akaun lain. Apabila anda memadamnya, semuanya dipadam terus.
           </li>
           <li>
             <span className="text-foreground">Circle keluarga:</span> nama
@@ -57,7 +61,7 @@ export function PrivacyArticle() {
             boleh dibuka sesiapa; hubungi kami untuk memadam datanya terus.
           </li>
           <li>
-            <span className="text-foreground">Orang dijaga:</span> nama, dan
+            <span className="text-foreground">Profil keluarga:</span> nama, dan
             akaun mereka jika mereka ahli circle. Semua ahli circle boleh
             melihatnya. Apabila dibuang, nama itu hilang daripada senarai tetapi
             kekal dalam pangkalan data dan sejarah circle; hubungi kami untuk
@@ -70,17 +74,17 @@ export function PrivacyArticle() {
             dalam sejarah circle.
           </li>
           <li>
-            <span className="text-foreground">Giliran menjaga:</span> hari dan
-            masa, untuk siapa, dan siapa yang menambah dan menjaga. Semua ahli
-            circle boleh melihatnya. Giliran yang dibuang kekal dalam sejarah
-            circle.
+            <span className="text-foreground">Giliran:</span> nama, hari dan
+            masa, untuk siapa, dan siapa yang menambah dan membuatnya. Semua
+            ahli circle boleh melihatnya. Giliran yang dibuang kekal dalam
+            sejarah circle.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
-            tempat dan siapa yang menambahnya. Semua ahli circle boleh
-            melihatnya. Acara yang dibuang kekal dalam sejarah circle. Kalendar
-            juga memaparkan tugasan, giliran dan tarikh kenderaan yang dikongsi
-            dengan circle itu.
+            tempat, label, nota dan siapa yang menambahnya. Semua ahli circle
+            yang anda pilih boleh melihatnya. Butiran acara yang dibuang kekal
+            dalam sejarah circle itu. Acara untuk anda sahaja tidak dilihat ahli
+            lain, dan dipadam terus apabila dibuang.
           </li>
           <li>
             <span className="text-foreground">Rekod kesihatan:</span> apabila

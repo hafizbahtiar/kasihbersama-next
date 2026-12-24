@@ -36,9 +36,13 @@ const columns = helper.columns([
     header: () => <span className="flex justify-end">Tindakan</span>,
     enableSorting: false,
     cell: ({ row }) => (
-      <TableActions>
-        <TableActionButton onPress={...}>Buang</TableActionButton>
-      </TableActions>
+      <TableActions
+        about={row.original.name}
+        actions={[
+          { label: "Sunting", icon: PencilIcon, onPress: ... },
+          canRemove && { label: "Buang", icon: Trash2Icon, tone: "danger", onPress: ... },
+        ]}
+      />
     ),
   }),
 ])
@@ -47,6 +51,7 @@ const columns = helper.columns([
   columns={columns}
   data={rows}
   getRowId={(row) => row.id}
+  detailTitle={(row) => row.name}
   isLoading={...}
   errorMessage={error ? messageForError(error) : undefined}
   onRetry={() => void reload()}
@@ -61,7 +66,14 @@ dan penomboran sudah ada di dalamnya. Setiap senarai tulis tangan bermakna satu
 lagi salinan kelima-lima keadaan itu, dan setiap salinan terlupa sekurang-kurangnya
 satu daripadanya.
 
-- Lajur tindakan: `TableActions` + `TableActionButton` (`src/shared/components/data-table/table-actions.tsx`).
+- Lajur tindakan: `<TableActions about="nama baris" actions={[...]} />`
+  (`src/shared/components/data-table/table-actions.tsx`). Setiap tindakan ada `label`, `icon` dan
+  `onPress`; ia dilukis sebagai ikon dengan tooltip. Susun yang paling kerap digunakan dahulu: tiga
+  dipaparkan, selebihnya masuk menu "Tindakan lain". `TableActionButton` (dengan perkataan) hanya
+  untuk satu tindakan yang dijemput oleh sel itu sendiri, seperti "Saya buat".
+- Menekan baris membuka rekod itu. Rekod yang ada halaman sendiri: `rowHref`, tanpa butang "Buka".
+  Yang tiada halaman: `detailTitle`, dan jadual memaparkan setiap lajur serta tindakannya dalam
+  dialog. `onRowOpen` hanya jika butiran itu sudah ada dialog sendiri, seperti kalendar.
 - Tapisan lajur perlukan `filterFn: "equalsString"` pada lajur itu.
 - **Status ialah lajurnya sendiri**, bukan lencana yang disumbat ke dalam lajur nama.
   Ia ditapis (`filterFn: "equalsString"`) dan dirender dengan `StatusChip` (peraturan 3).
@@ -114,8 +126,11 @@ yang kena ingat ialah pemanggil yang akan terlupa.
 
 Dialog yang hanya dipasang semasa dibuka (`{isOpen ? <FormDialog … /> : null}`) dibalut dengan
 `DialogPresence` (`src/shared/components/dialog/dialog-presence.tsx`), supaya ia pudar keluar dan
-tidak hilang serta-merta. Keadaan dialog tidak boleh melukis semula halaman yang berat di
-belakangnya: asingkan halaman itu dengan `memo`, seperti `CalendarView`.
+tidak hilang serta-merta.
+
+React Compiler hidup (`reactCompiler` dalam `next.config.ts`) dan mengelakkan halaman di belakang
+dialog dilukis semula. Kod yang tidak difahaminya, seperti `try … finally` dalam hook, membatalkannya
+senyap-senyap; ESLint (`react-hooks/todo`) menolaknya.
 
 Borang panjang (lebih kurang tujuh medan ke atas) menghantar `sheet`: pada desktop ia menjadi
 sheet di sisi kanan setinggi skrin, dengan butang sentiasa kelihatan. Lebarnya boleh diseret,
@@ -205,25 +220,37 @@ kandungan utama.
 
 - Halaman memulangkan kandungannya sahaja. Jangan tambah `<main>`, header, `max-w-*`,
   padding luar atau butang log keluar sendiri: semuanya milik kad itu.
-- Halaman tetapan (`/profile`, `/security`) dibahagikan kepada tab dengan `SettingsTabs`, dan
+- Halaman satu rekod dengan beberapa bahagian (`/vehicles/<id>`) juga guna `SettingsTabs`. Halaman yang
+  hanya satu jadual tidak perlukan tab.
+- Halaman tetapan (`/profile`, `/security`, dan "Umum" circle tanpa `SettingsTabs`) dibahagikan kepada tab dengan `SettingsTabs`, dan
   setiap bahagian di dalamnya ialah `SettingsSection` (`src/shared/components/layout`): tajuk di
   kiri, kandungan di kanan. Tab yang dibuka ada dalam alamat (`?tab=<id>`).
 - Kad itu yang bergulir, bukan `window`.
 - Halaman baharu perlukan dua tempat: `NavLink` dalam `app-sidebar.tsx` dan nama dalam
   `app-breadcrumb.tsx`.
-- Setiap bahagian circle ialah halaman sendiri (`/circles/<id>/<bahagian>`), bukan tab.
-  Bahagian baharu: tambah dalam `src/features/circles/lib/sections.ts` (menu
-  sisi memaparkannya tanpa ikon), kemudian halaman yang memanggil `openSection()`, yang menyemak log
-  masuk, keahlian dan peranan.
-- Nama circle dalam menu sisi hanya buka/tutup; "Ringkasan" ialah pautan pertama di dalamnya.
+- Setiap bahagian circle ada alamat sendiri (`/circles/<id>/<bahagian>`). Bahagian baharu: tambah
+  dalam `src/features/circles/lib/sections.ts`, kemudian halaman yang memanggil `openSection()`,
+  yang menyemak log masuk, keahlian dan peranan.
+- Menu sisi circle mesti kekal pendek (lima pautan). Bahagian baharu menjadi tab pada halaman sedia
+  ada dengan `tabOf`; `SectionHeading` melukis tab itu. Pautan baharu hanya jika ia tidak sepadan
+  dengan mana-mana halaman.
+- Nama circle dalam menu sisi hanya buka/tutup, dan hanya satu circle terbuka pada satu masa.
+  "Ringkasan" ialah pautan pertama di dalamnya.
 - `/circles/<id>` sendiri ialah ringkasan circle. Jadual di situ ialah jadual bahagian yang
   sama dengan `summary`, bukan jadual baharu.
 - Nama dan e-mel dalam sel jadual guna `CellText` (satu baris, dipendekkan). Tajuk halaman
   ringkasan memaparkan nama penuh.
 - Menu sisi menyenaraikan circle. Selepas mencipta, menukar nama atau memadam, panggil
   `router.refresh()` (`useQuickAction` sudah melakukannya).
-- `/calendar` mengumpulkan kalendar setiap circle orang itu. Ia dan kalendar circle berkongsi
-  `buildCalendar`; ciri baharu yang ada tarikh ditambah di situ sahaja.
+- `/calendar` ialah satu-satunya kalendar: semua circle orang itu, kenderaannya dan acaranya sendiri.
+  Circle tiada halaman kalendar; `?circle=<id>` menapisnya. Ciri baharu yang ada tarikh ditambah dalam
+  `buildCalendar`.
+- Cuti umum (`calendar/lib/public-holidays.ts`) ditaip daripada PDF rasmi Bahagian Kabinet, kerana
+  tiada API. Tambah tahun baharu daripada PDF itu sahaja (sekitar Ogos), kemudian kiraan setiap
+  negeri dalam `holidays.test.ts`. Tanpa negeri dipilih, semuanya dipaparkan. Perayaan dalam
+  `OBSERVED` juga muncul di negeri yang tidak cuti, sebagai hari bekerja.
+- Acara untuk beberapa circle ialah satu rekod dalam setiap circle, dan kalendar mencantumkannya selagi
+  isinya sama. Acara "Saya sahaja" ada dalam `personal_events`, tanpa circle dan tanpa sejarah.
 - Warna circle (`circle_members.color`) milik setiap orang, seperti susunannya. Ambil melalui
   `colorsOf` (`src/features/circles/lib/colors.ts`), yang memberi warna kepada circle yang belum
   dipilih warnanya.
@@ -260,6 +287,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   atau `services`.
 - Setiap halaman dan action yang perlukan log masuk memanggil `requireUser` sendiri.
   Layout tidak cukup.
+- `/login` dan `/register` memanggil `skipIfSignedIn`: sesiapa yang masih log masuk terus ke dalam.
 - Sesiapa boleh memanggil server action dengan apa-apa nilai: service mesti menyemak input.
 - Setiap `<form>` ada `method="post"`. Tanpanya, borang yang dihantar sebelum JavaScript siap
   dimuat meletakkan isinya, termasuk kata laluan, dalam alamat halaman dan log.
@@ -281,11 +309,14 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.
 - Circle ialah tenant. Setiap jadual data keluarga ada `circle_id NOT NULL` dan merujuk
   jadual tenant lain melalui FK komposit `(x_id, circle_id)`. Setiap query menapis `circle_id`.
-- Pengecualian: data PERIBADI (`schema/personal.ts`: profil, alamat, kenderaan) milik pengguna, bukan
+- Pengecualian: data PERIBADI (`schema/personal.ts` dan `personal_events`: profil, alamat, kenderaan, acara sendiri) milik pengguna, bukan
   circle, jadi ia ada pemilik dan tiada `circle_id`. Circle hanya melihat apa yang dibenarkan
   oleh jadual `*_shares`, yang merujuk keahlian pemilik supaya perkongsian tamat apabila dia
   keluar. Lalai ialah tidak dikongsi, hanya pemilik mengubah, dan ia tidak masuk
   `circle_events`. Halamannya di luar circle (`/profile`, `/vehicles`).
+- Nombor plat dan casis unik bagi seorang pemilik, tetapi boleh berulang antara akaun: kami tidak tahu
+  siapa yang betul. Percanggahan (`hasConflict`) diberitahu kepada orang yang merekodkannya dahulu
+  sahaja, tanpa nama, supaya menaip nombor tidak mendedahkan sama ada ia sudah wujud.
 - Pengecualian kedua: data SISTEM (`schema/system.ts`: jenama, model, varian, poskod), senarai yang
   dipilih oleh semua orang. Tiada `circle_id` dan tiada pemilik. Hanya super admin menambah atau
   mengubahnya (`requireSuperAdmin` dalam service, `openSystemPage` pada halaman). Ia TIDAK PERNAH
@@ -313,6 +344,10 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   menulis `circle_events` dahulu dan menyemak semula peranan pelaku (`holds`) dalam SQL. Ciri baharu
   menyemak keahlian melalui `requireMember` (`services/access.ts`), yang juga menolak circle yang
   sudah dipadam. Contohnya `src/features/persons`.
+- Passkey (`passkey-service.ts`) menggantikan kata laluan sahaja, bukan langkah kedua. Cabarannya
+  disimpan sebagai hash, sekali guna, dan terikat pada orang serta tujuannya. Menetapkan semula kata
+  laluan membuang semua passkey. Sesi baharu, dengan apa-apa cara log masuk, dibuat melalui
+  `insertSession`.
 - Google/Apple dikenali melalui `(provider, subject)`, bukan e-mel. Paut kepada akaun sedia
   ada hanya bila orang itu sudah log masuk, atau e-mel disahkan di kedua-dua pihak.
 - `provider_keys` (kunci API luar milik circle) disulitkan, tidak pernah dihantar ke pelayar

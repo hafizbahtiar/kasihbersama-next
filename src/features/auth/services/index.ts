@@ -11,8 +11,10 @@ import { BreachedPasswords } from "@/infrastructure/security/breached-passwords"
 import { logError } from "@/shared/lib/log-error"
 
 import { D1AuthRepository } from "../repositories/d1-auth-repository"
+import { D1PasskeyRepository } from "../repositories/d1-passkey-repository"
 import { D1SecondStepRepository } from "../repositories/d1-second-step-repository"
 import { AuthService, SESSION_MS } from "./auth-service"
+import { PasskeyService } from "./passkey-service"
 import { SecondStepService } from "./second-step-service"
 
 const afterAnswer = (work: () => Promise<void>) =>
@@ -43,6 +45,17 @@ export function getSecondStepService() {
     limiter: new RateLimiter(db),
     getSecretBox,
     sessionMs: SESSION_MS,
+    getMailer,
+    appUrl: getAppUrl(),
+    defer: afterAnswer,
+  })
+}
+
+export function getPasskeyService() {
+  const db = getDatabase()
+  return new PasskeyService({
+    repository: new D1PasskeyRepository(db),
+    limiter: new RateLimiter(db),
     getMailer,
     appUrl: getAppUrl(),
     defer: afterAnswer,

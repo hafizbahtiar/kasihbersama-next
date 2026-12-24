@@ -6,20 +6,29 @@ import { formatTime } from "@/features/shifts/lib/week"
 import { Button } from "@/shared/components/ui/button"
 import { cn } from "@/shared/lib/utils"
 
-import { KINDS } from "../lib/kinds"
-import type { CalendarItem, CalendarKind } from "../types/calendar"
+import { ownerLabel } from "../lib/calendar"
+import { typeOf } from "../lib/kinds"
+import type { CalendarItem } from "../types/calendar"
 
-/** By kind, or by circle with all of them. None for the reader's own things. */
+const HOLIDAY = {
+  dot: "bg-destructive",
+  chip: "bg-transparent text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20",
+}
+
+/** That of its circle. None for the reader's own things. */
 export function colorOf(
-  { kind, circle }: CalendarItem,
-  colors?: Record<string, CircleColor>
+  { kind, circle, isWorkday }: CalendarItem,
+  colors: Record<string, CircleColor>
 ) {
-  const color = colors ? circle && colors[circle.id] : KINDS[kind].color
+  if (kind === "holiday") {
+    return isWorkday ? undefined : HOLIDAY
+  }
+  const color = circle && colors[circle.id]
   return color && COLORS[color]
 }
 
-export function KindIcon({ kind }: { kind: CalendarKind }) {
-  const Icon = KINDS[kind].icon
+export function TypeIcon({ item }: { item: CalendarItem }) {
+  const Icon = typeOf(item).icon
   return <Icon aria-hidden className="size-3.5 shrink-0" />
 }
 
@@ -33,7 +42,7 @@ export function ItemChip({
   style,
 }: {
   item: CalendarItem
-  colors?: Record<string, CircleColor>
+  colors: Record<string, CircleColor>
   onPress: (item: CalendarItem) => void
   /** As tall as it lasts: the title wraps, with the hours below it. */
   isBlock?: boolean
@@ -44,12 +53,7 @@ export function ItemChip({
   return (
     <Button
       variant="ghost"
-      aria-label={[
-        KINDS[item.kind].label,
-        item.title,
-        time,
-        colors && (item.circle?.name ?? "milik saya"),
-      ]
+      aria-label={[typeOf(item).label, item.title, time, ownerLabel(item)]
         .filter(Boolean)
         .join(", ")}
       onPress={() => onPress(item)}
@@ -62,7 +66,7 @@ export function ItemChip({
     >
       {isBlock ? (
         <span className="min-w-0 wrap-break-word whitespace-normal [&_svg]:mr-1 [&_svg]:inline">
-          <KindIcon kind={item.kind} />
+          <TypeIcon item={item} />
           <span className="font-medium">{item.title}</span>
           <span className="block">
             {time}
@@ -71,7 +75,7 @@ export function ItemChip({
         </span>
       ) : (
         <>
-          <KindIcon kind={item.kind} />
+          <TypeIcon item={item} />
           <span className="min-w-0 truncate">
             {time ? <span className="font-medium">{time} </span> : null}
             {item.title}

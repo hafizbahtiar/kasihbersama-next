@@ -1,13 +1,8 @@
 "use client"
 
-import {
-  canDoTasks,
-  canManagePersons,
-} from "@/features/circles/lib/permissions"
 import type { Circle } from "@/features/circles/types/circle"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
-import { ChoiceField } from "@/shared/components/form/choice-field"
 import { unwrap } from "@/shared/lib/action-result"
 
 import {
@@ -15,41 +10,50 @@ import {
   editEventAction,
   removeEventAction,
 } from "../actions/event-actions"
-import type { FamilyEvent, FamilyEventInput } from "../types/calendar"
+import type { EventId, EventRef, FamilyEventInput } from "../types/calendar"
+import { AudienceField, readAudienceField } from "./audience-field"
 import { EventFields, readEventFields } from "./event-fields"
 
-export type EventRef = { circle: Circle; event: FamilyEvent }
+const idsOf = (refs: EventRef[]): EventId[] =>
+  refs.map(({ circle, event }) => ({
+    circleId: circle?.id ?? null,
+    eventId: event.id,
+  }))
 
-export const canRemove = ({ circle, event }: EventRef, userId: string) =>
-  canDoTasks(circle.role) &&
-  (event.createdBy === userId || canManagePersons(circle.role))
+const circleNames = (refs: EventRef[]) =>
+  refs.flatMap(({ circle }) => circle?.name ?? []).join(", ")
 
-/** Adds an event, or changes `editing`. */
+/** Adds an event, or changes `editing`, which is one event in its circles. */
 export function EventForm({
-  writable,
+  writable = [],
+  circleId,
   day,
   editing,
-  isAll,
   onSaved,
   onClose,
 }: {
   /** The circles a new one can go in. */
-  writable: Circle[]
+  writable?: Circle[]
+  /** The circle a new one starts with. */
+  circleId?: string | null
   /** The date a new one starts with. */
   day: string
-  editing?: EventRef
-  isAll?: boolean
+  editing?: EventRef[]
   onSaved: (event: FamilyEventInput) => void
   onClose: () => void
 }) {
+  const names = editing && circleNames(editing)
   return (
     <FormDialog
       title={editing ? "Sunting acara" : "Tambah acara"}
       description={
-        editing && isAll
-          ? `Semua ahli ${editing.circle.name} boleh melihatnya.`
-          : "Semua ahli circle boleh melihatnya."
+        !editing
+          ? "Simpan untuk diri sendiri, satu circle atau semuanya."
+          : names
+            ? `Berubah untuk semua ahli ${names}.`
+            : "Hanya anda yang melihatnya."
       }
+      sheet={{ id: "event", width: 480, min: 400, max: 720 }}
       submitLabel={editing ? "Simpan" : "Tambah"}
       errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
       onClose={onClose}
@@ -57,25 +61,17 @@ export function EventForm({
         const input = readEventFields(form)
         await unwrap(
           editing
-            ? editEventAction(editing.circle.id, editing.event.id, input)
-            : addEventAction(
-                String(form.get("circleId") ?? writable[0].id),
-                input
-              )
+            ? editEventAction(idsOf(editing), input)
+            : addEventAction(readAudienceField(form, writable), input)
         )
         onClose()
         onSaved(input)
       }}
     >
-      {!editing && writable.length > 1 ? (
-        <ChoiceField
-          label="Circle"
-          name="circleId"
-          defaultValue={writable[0].id}
-          options={writable.map(({ id, name }) => ({ value: id, label: name }))}
-        />
+      <EventFields event={editing?.[0].event} day={day} />
+      {!editing && writable.length ? (
+        <AudienceField circles={writable} defaultCircleId={circleId} />
       ) : null}
-      <EventFields event={editing?.event} day={day} />
     </FormDialog>
   )
 }
@@ -85,22 +81,24 @@ export function RemoveEvent({
   run,
   onClose,
 }: {
-  removing: EventRef
+  removing: EventRef[]
   run: (work: () => Promise<unknown>, done: string) => Promise<void>
   onClose: () => void
 }) {
+  const names = circleNames(removing)
   return (
     <ConfirmDialog
       isOpen
       onOpenChange={onClose}
-      title={`Buang ${removing.event.title}?`}
-      description="Acara ini dibuang untuk semua ahli dan tidak boleh dipulihkan."
+      title={`Buang ${removing[0].event.title}?`}
+      description={`Acara ini dibuang${
+        names ? ` untuk semua ahli ${names}` : ""
+      } dan tidak boleh dipulihkan.`}
       confirmLabel="Buang"
       variant="destructive"
       onConfirm={() => {
         void run(
-          () =>
-            unwrap(removeEventAction(removing.circle.id, removing.event.id)),
+          () => unwrap(removeEventAction(idsOf(removing))),
           "Acara dibuang."
         )
       }}

@@ -1,12 +1,16 @@
 // npm run db:seed:system[:remote]
-// Fills the lists only super admins change: vehicle brands and models, and
-// postcodes. Safe to run again: it only adds what is missing, and never undoes a
+// Fills the lists only super admins change: vehicle brands, models and variants,
+// and postcodes. Safe to run again: it only adds what is missing, and never undoes a
 // new name or a row that was switched off.
 //
 // scripts/data/vehicles.json: brands and models registered from 2000 to 2026,
 // counted from JPJ's records. scripts/data/postcodes.csv: MCMC's list, from
 // https://storage.data.gov.my/dictionaries/postcodes.csv. Both are published at
 // https://data.gov.my under CC BY 4.0.
+//
+// scripts/data/variants.json: names alone, gathered in December 2026 from the
+// makers' Malaysian sites, Wikipedia and launch news. JPJ publishes none, so it
+// is not complete: super admins add the rest.
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -20,6 +24,7 @@ const quote = (text) => `'${text.replaceAll("'", "''")}'`
 const idOf = (...parts) =>
   quote(createHash("sha256").update(parts.join("/")).digest("hex").slice(0, 32))
 const now = Date.now()
+const variants = JSON.parse(read("variants.json"))
 const statements = []
 
 for (const [type, brands] of Object.entries(
@@ -35,6 +40,12 @@ for (const [type, brands] of Object.entries(
       statements.push(
         `INSERT INTO vehicle_models (id, brand_id, name, created_at) SELECT ${idOf(type, brand, model)}, id, ${quote(model)}, ${now} FROM vehicle_brands WHERE id = ${brandId} OR (type = ${quote(type)} AND lower(name) = lower(${quote(brand)})) ORDER BY id = ${brandId} DESC LIMIT 1 ON CONFLICT DO NOTHING`
       )
+      const modelId = idOf(type, brand, model)
+      for (const variant of variants[type]?.[brand]?.[model] ?? []) {
+        statements.push(
+          `INSERT INTO vehicle_variants (id, model_id, name, created_at) SELECT ${idOf(type, brand, model, variant)}, vehicle_models.id, ${quote(variant)}, ${now} FROM vehicle_models JOIN vehicle_brands ON vehicle_brands.id = brand_id WHERE vehicle_models.id = ${modelId} OR (type = ${quote(type)} AND lower(vehicle_brands.name) = lower(${quote(brand)}) AND lower(vehicle_models.name) = lower(${quote(model)})) ORDER BY vehicle_models.id = ${modelId} DESC LIMIT 1 ON CONFLICT DO NOTHING`
+        )
+      }
     }
   }
 }

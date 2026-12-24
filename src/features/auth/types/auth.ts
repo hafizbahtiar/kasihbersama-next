@@ -12,7 +12,7 @@ export type RegisterInput = {
 }
 
 /** The code is only read when two-step login is on. */
-type Proof = { password: string; code: string }
+export type Proof = { password: string; code: string }
 export type ChangePasswordInput = Proof & { newPassword: string }
 export type ChangeEmailInput = Proof & { email: string }
 

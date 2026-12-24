@@ -10,7 +10,7 @@ import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import {
   canBeGiven,
   holds,
-  isPerson,
+  isPersonOrAll,
   recordChange,
 } from "../../circles/repositories/record-change.ts"
 import type { CircleAction } from "../../circles/types/circle.ts"
@@ -28,6 +28,7 @@ export class D1ShiftRepository implements ShiftRepository {
     return this.db
       .select({
         id: shifts.id,
+        title: shifts.title,
         personId: shifts.personId,
         personName: persons.fullName,
         weekday: shifts.weekday,
@@ -38,29 +39,29 @@ export class D1ShiftRepository implements ShiftRepository {
         createdBy: shifts.createdBy,
       })
       .from(shifts)
-      .innerJoin(persons, eq(persons.id, shifts.personId))
+      .leftJoin(persons, eq(persons.id, shifts.personId))
       .leftJoin(users, eq(users.id, shifts.assigneeId))
       .where(and(eq(shifts.circleId, circleId), isNull(persons.deletedAt)))
       .orderBy(
         asc(shifts.weekday),
         asc(shifts.startsAt),
-        asc(persons.fullName),
+        asc(shifts.title),
         asc(shifts.createdAt)
       )
   }
 
   async add(actor: MemberRef, input: ShiftInput, subject: string) {
     const { circleId, userId: actorId } = actor
-    const { personId, weekdays, startsAt, endsAt, assigneeId } = input
+    const { title, personId, weekdays, startsAt, endsAt, assigneeId } = input
     return recordChange(
       this.db,
       { circleId, actorId, action: "shift_added", subject },
-      sql`${holds(actor)} and ${isPerson(circleId, personId)}
+      sql`${holds(actor)} and ${isPersonOrAll(circleId, personId)}
         and ${canBeGiven(circleId, assigneeId)}`,
       (recorded) =>
         weekdays.map((weekday) =>
           this.db.insert(shifts).select(sql`
-            select ${crypto.randomUUID()}, ${circleId}, ${personId}, ${weekday},
+            select ${crypto.randomUUID()}, ${circleId}, ${title}, ${personId}, ${weekday},
               ${startsAt}, ${endsAt}, ${assigneeId}, ${actorId}, ${Date.now()}
             where ${recorded}`)
         )
@@ -79,7 +80,10 @@ export class D1ShiftRepository implements ShiftRepository {
       this.db,
       { circleId, actorId, action, subject },
       sql`${holds(actor)} and ${this.isUnchanged(circleId, shift)}
-        and ${isPerson(circleId, change.personId ?? shift.personId)}
+        and ${isPersonOrAll(
+          circleId,
+          change.personId === undefined ? shift.personId : change.personId
+        )}
         and ${canBeGiven(circleId, change.assigneeId ?? null)}`,
       (recorded) => [
         this.db

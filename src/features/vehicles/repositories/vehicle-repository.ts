@@ -11,6 +11,17 @@ export interface VehicleRepository {
   listOwned(ownerId: string): Promise<Vehicle[]>
   listShared(circleId: string): Promise<(Vehicle & { level: ShareLevel })[]>
   find(id: string): Promise<Vehicle | undefined>
+  /** Shared by someone else, with this plate, in a circle `userId` is in. */
+  findSharedPlate(
+    userId: string,
+    plate: string
+  ): Promise<{ ownerName: string; circleName: string } | undefined>
+  /**
+   * Whether another account later wrote down the same plate or chassis number
+   * for what must be a different vehicle. Only the earlier one is told, so
+   * typing a number in does not reveal whether it is here already.
+   */
+  hasConflict(id: string): Promise<boolean>
   /** What `userId` may see of it through the circles both are in. */
   listLevels(id: string, userId: string): Promise<ShareLevel[]>
   listServices(vehicleId: string): Promise<VehicleService[]>

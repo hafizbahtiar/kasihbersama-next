@@ -1,3 +1,4 @@
+import { sql, type SQLWrapper } from "drizzle-orm"
 import { integer, text } from "drizzle-orm/sqlite-core"
 
 export const id = () =>
@@ -12,3 +13,7 @@ export const createdAt = () =>
   timestamp()
     .notNull()
     .$defaultFn(() => new Date())
+
+export /** Also passes null, which a `notNull` column refuses by itself. */
+const isOneOf = (column: SQLWrapper, values: readonly string[]) =>
+  sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`

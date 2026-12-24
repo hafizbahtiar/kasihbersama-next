@@ -1,32 +1,31 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { CalendarDaysIcon } from "lucide-react"
+import { CalendarDaysIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
-import { canDoTasks } from "@/features/circles/lib/permissions"
 import type { CircleColor } from "@/features/circles/types/circle"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
-import { LinkButton } from "@/shared/components/ui/button"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { cn } from "@/shared/lib/utils"
 
-import { formatShortDay, UPCOMING_DAYS } from "../lib/calendar"
-import { KINDS } from "../lib/kinds"
-import type { CalendarItem, CalendarRange } from "../types/calendar"
-import { canRemove, type EventRef } from "./event-dialogs"
-import { colorOf, KindIcon } from "./item-chip"
+import { formatShortDay, ownerLabel, UPCOMING_DAYS } from "../lib/calendar"
+import { canEdit, canRemove } from "../lib/event-rights"
+import { KINDS, typeOf } from "../lib/kinds"
+import { LABELS } from "../lib/labels"
+import type { CalendarItem, CalendarRange, EventRef } from "../types/calendar"
+import { colorOf, TypeIcon } from "./item-chip"
 
 const KIND_FILTER = {
   columnId: "kind",
   label: "Jenis",
-  options: Object.values(KINDS).map(({ label }) => ({ value: label, label })),
+  options: Object.values({ ...KINDS, ...LABELS }).map(({ label }) => ({
+    value: label,
+    label,
+  })),
 }
 
 const helper = createDataTableColumnHelper<CalendarItem>()
@@ -39,10 +38,11 @@ export function CalendarTable({
   items,
   isBusy,
   onAdd,
+  onOpen,
   onEdit,
   onRemove,
 }: {
-  /** Set for all circles at once. Says which one each thing is from. */
+  /** Says which circle each thing is from. Not needed within one. */
   colors?: Record<string, CircleColor>
   userId: string
   range?: CalendarRange
@@ -51,39 +51,48 @@ export function CalendarTable({
   items: CalendarItem[]
   isBusy: boolean
   onAdd?: () => void
-  onEdit: (change: EventRef) => void
-  onRemove: (change: EventRef) => void
+  onOpen: (item: CalendarItem) => void
+  onEdit: (refs: EventRef[]) => void
+  onRemove: (refs: EventRef[]) => void
 }) {
   const period = range === "week" ? "minggu ini" : "bulan ini"
 
   const columns = helper.columns([
     // When it began, which may be before this month.
-    helper.accessor(({ event, day }) => event?.day ?? day, {
+    helper.accessor(({ refs, day }) => refs?.[0].event.day ?? day, {
       id: "day",
       header: "Tarikh",
       cell: ({ getValue }) => formatShortDay(getValue()),
     }),
-    helper.accessor(({ title, note }) => `${title} ${note}`, {
-      id: "title",
-      header: "Perkara",
-      enableSorting: false,
-      cell: ({ row: { original: item } }) => (
-        <div className="max-w-96 min-w-40 whitespace-normal">
-          <p className="wrap-break-word">{item.title}</p>
-          <p className="wrap-break-word text-muted-foreground">{item.note}</p>
-        </div>
-      ),
-    }),
+    helper.accessor(
+      ({ title, note, refs }) =>
+        `${title} ${note} ${refs?.[0].event.notes ?? ""}`,
+      {
+        id: "title",
+        header: "Perkara",
+        enableSorting: false,
+        cell: ({ row: { original: item } }) => (
+          <div className="max-w-96 min-w-40 whitespace-normal">
+            <p className="wrap-break-word">{item.title}</p>
+            <p className="wrap-break-word text-muted-foreground">{item.note}</p>
+          </div>
+        ),
+      }
+    ),
     ...(summary
       ? []
       : [
-          helper.accessor(({ kind }) => KINDS[kind].label, {
+          helper.accessor((item) => typeOf(item).label, {
             id: "kind",
             header: "Jenis",
-            filterFn: "equalsString",
+            // "Acara" is every event, also those with a label.
+            filterFn: ({ original }, _, value) =>
+              [KINDS[original.kind].label, typeOf(original).label].includes(
+                value
+              ),
             cell: ({ row, getValue }) => (
               <span className="flex items-center gap-1.5">
-                <KindIcon kind={row.original.kind} />
+                <TypeIcon item={row.original} />
                 {getValue()}
               </span>
             ),
@@ -91,7 +100,7 @@ export function CalendarTable({
         ]),
     ...(colors
       ? [
-          helper.accessor(({ circle }) => circle?.name ?? "Milik saya", {
+          helper.accessor(ownerLabel, {
             id: "circle",
             header: "Circle",
             cell: ({ row: { original }, getValue }) => (
@@ -113,42 +122,29 @@ export function CalendarTable({
       header: () => <span className="flex justify-end">Tindakan</span>,
       enableSorting: false,
       cell: ({ row: { original: item } }) => {
-        const { circle, event, href } = item
-        if (!circle || !event) {
-          return (
-            <TableActions>
-              <LinkButton
-                href={href}
-                variant="outline"
-                size="sm"
-                className="px-2"
-                aria-label={`Buka: ${item.title}`}
-              >
-                Buka
-              </LinkButton>
-            </TableActions>
-          )
-        }
-        return canDoTasks(circle.role) ? (
-          <TableActions>
-            <TableActionButton
-              isDisabled={isBusy}
-              aria-label={`Sunting: ${item.title}`}
-              onPress={() => onEdit({ circle, event })}
-            >
-              Sunting
-            </TableActionButton>
-            {canRemove({ circle, event }, userId) ? (
-              <TableActionButton
-                tone="danger"
-                isDisabled={isBusy}
-                aria-label={`Buang: ${item.title}`}
-                onPress={() => onRemove({ circle, event })}
-              >
-                Buang
-              </TableActionButton>
-            ) : null}
-          </TableActions>
+        const editable = (item.refs ?? []).filter(canEdit)
+        const removable = (item.refs ?? []).filter((ref) =>
+          canRemove(ref, userId)
+        )
+        return editable.length ? (
+          <TableActions
+            about={item.title}
+            actions={[
+              {
+                label: "Sunting",
+                icon: PencilIcon,
+                isDisabled: isBusy,
+                onPress: () => onEdit(editable),
+              },
+              removable.length > 0 && {
+                label: "Buang",
+                icon: Trash2Icon,
+                tone: "danger",
+                isDisabled: isBusy,
+                onPress: () => onRemove(removable),
+              },
+            ]}
+          />
         ) : null
       },
     }),
@@ -159,6 +155,7 @@ export function CalendarTable({
       columns={columns}
       data={items}
       getRowId={(item) => item.id}
+      onRowOpen={onOpen}
       pageSize={20}
       searchPlaceholder={`Cari dalam ${period}...`}
       filter={summary ? undefined : KIND_FILTER}

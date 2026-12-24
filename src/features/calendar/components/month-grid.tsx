@@ -23,7 +23,7 @@ export function MonthGrid({
   days: string[]
   today: string
   items: CalendarItem[]
-  colors?: Record<string, CircleColor>
+  colors: Record<string, CircleColor>
   onDay: (day: string) => void
   onItem: (item: CalendarItem) => void
 }) {
@@ -60,7 +60,7 @@ export function MonthGrid({
                 onPress={() => onDay(day)}
                 className="absolute inset-0 size-full rounded-none focus-visible:ring-inset"
               />
-              <DayNumber day={day} today={today} />
+              <DayNumber day={day} today={today} items={own} />
               <span className="pointer-events-none relative flex flex-wrap justify-center gap-1 @3xl:hidden">
                 {own.slice(0, SHOWN).map((item) => (
                   <span
@@ -102,12 +102,24 @@ export const dayLabel = (day: string, today: string, count: number) =>
     count ? `${count} perkara` : "tiada apa-apa"
   }`
 
-export function DayNumber({ day, today }: { day: string; today: string }) {
+export function DayNumber({
+  day,
+  today,
+  items,
+}: {
+  day: string
+  today: string
+  items: CalendarItem[]
+}) {
+  const isHoliday = items.some(
+    ({ kind, isWorkday }) => kind === "holiday" && !isWorkday
+  )
   return (
     <span
       aria-hidden
       className={cn(
         "pointer-events-none relative flex size-6 items-center justify-center self-center rounded-full text-xs tabular-nums",
+        isHoliday && "font-semibold text-destructive",
         day === today && "bg-primary font-semibold text-primary-foreground"
       )}
     >

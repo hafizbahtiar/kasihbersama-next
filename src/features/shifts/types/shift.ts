@@ -1,7 +1,10 @@
 export type Shift = {
   id: string
-  personId: string
-  personName: string
+  /** The duty, such as "Hantar anak ke sekolah". */
+  title: string
+  /** Null for the whole family. */
+  personId: string | null
+  personName: string | null
   /** 1 is Monday, 7 is Sunday. */
   weekday: number
   /** `HH:MM` in Malaysia. Ends the next day if `endsAt` is not later. */
@@ -14,7 +17,7 @@ export type Shift = {
 
 export type ShiftDetails = Pick<
   Shift,
-  "personId" | "startsAt" | "endsAt" | "assigneeId"
+  "title" | "personId" | "startsAt" | "endsAt" | "assigneeId"
 >
 
 /** What the form fills in. Adding may repeat it on several days. */

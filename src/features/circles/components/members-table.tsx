@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { CrownIcon, Trash2Icon, UserCogIcon } from "lucide-react"
 
 import type { SharedProfile } from "@/features/profile/types/profile"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
@@ -11,10 +12,7 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import {
-  TableActionButton,
-  TableActions,
-} from "@/shared/components/data-table/table-actions"
+import { TableActions } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { unwrap } from "@/shared/lib/action-result"
 
@@ -112,29 +110,30 @@ export function MembersTable({
             enableSorting: false,
             cell: ({ row: { original: member } }) =>
               canManage(circle.role, member.role) ? (
-                <TableActions>
-                  <TableActionButton
-                    isDisabled={isBusy}
-                    onPress={ask("role", member)}
-                  >
-                    Tukar peranan
-                  </TableActionButton>
-                  {circle.role === "owner" ? (
-                    <TableActionButton
-                      isDisabled={isBusy}
-                      onPress={ask("owner", member)}
-                    >
-                      Jadikan pemilik
-                    </TableActionButton>
-                  ) : null}
-                  <TableActionButton
-                    tone="danger"
-                    isDisabled={isBusy}
-                    onPress={ask("remove", member)}
-                  >
-                    Buang
-                  </TableActionButton>
-                </TableActions>
+                <TableActions
+                  about={member.displayName}
+                  actions={[
+                    {
+                      label: "Tukar peranan",
+                      icon: UserCogIcon,
+                      isDisabled: isBusy,
+                      onPress: ask("role", member),
+                    },
+                    circle.role === "owner" && {
+                      label: "Jadikan pemilik",
+                      icon: CrownIcon,
+                      isDisabled: isBusy,
+                      onPress: ask("owner", member),
+                    },
+                    {
+                      label: "Buang",
+                      icon: Trash2Icon,
+                      tone: "danger",
+                      isDisabled: isBusy,
+                      onPress: ask("remove", member),
+                    },
+                  ]}
+                />
               ) : null,
           }),
         ]
@@ -147,6 +146,7 @@ export function MembersTable({
         columns={columns}
         data={members}
         getRowId={(member) => member.userId}
+        detailTitle={(member) => member.displayName}
         pageSize={10}
         searchable
         searchPlaceholder="Cari ahli..."

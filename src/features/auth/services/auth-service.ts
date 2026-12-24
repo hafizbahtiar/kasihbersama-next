@@ -35,7 +35,7 @@ const DAY = 24 * HOUR
 
 export const SESSION_MS = 30 * DAY
 /** How long there is to pass the second step. */
-const PENDING_SESSION_MS = 15 * MINUTE
+export const PENDING_SESSION_MS = 15 * MINUTE
 const PASSWORD_WINDOW = 15 * MINUTE
 const TRIES_PER_NETWORK = 5
 /** Across all networks. High, or a few strangers could lock the owner out. */
@@ -369,7 +369,10 @@ export class AuthService {
     await this.deps.limiter.clear(passwordTries(email))
   }
 
-  /** Also ends every session, in case someone else had the old password. */
+  /**
+   * Also ends every session and removes every passkey, in case someone else had
+   * the old password.
+   */
   async resetPassword(rawToken: string, rawPassword: string) {
     const tokenHash = hashToken(parseToken(rawToken))
     const { repository } = this.deps

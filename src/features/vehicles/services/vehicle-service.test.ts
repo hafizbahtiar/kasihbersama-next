@@ -99,7 +99,10 @@ beforeEach(async () => {
 })
 
 test("the latest service is the last by date, for the right vehicle", async () => {
-  const axia = await service.add(owner, car({ name: "Axia" }))
+  const axia = await service.add(
+    owner,
+    car({ name: "Axia", plate: "axi 1", chassisNumber: "" })
+  )
   await service.addService(owner, myvi, work())
   await service.addService(
     owner,
@@ -196,7 +199,7 @@ test("nobody but the owner changes it, shared or not", async () => {
   assert.equal(await service.open(chief, myvi), undefined)
 
   // Nor through a vehicle of their own.
-  const own = await service.add(member, car({ name: "Saga" }))
+  const own = await service.add(member, car({ name: "Saga", plate: "sag 1" }))
   await assert.rejects(
     service.editService(member, own, serviceId, work()),
     NOT_FOUND
@@ -243,7 +246,10 @@ test("brand, model and plate are kept in one spelling", async () => {
   const [proton] = await catalog.list("brand")
   await catalog.add("model", proton.id, "Saga")
   const typed = { brand: "PROTON", model: "saga", variant: "Buatan sendiri" }
-  const id = await service.add(owner, car({ plate: "wa1234b", ...typed }))
+  const id = await service.add(
+    owner,
+    car({ plate: "wa1234b", chassisNumber: "", ...typed })
+  )
   const names = async () => {
     const saved = (await service.open(owner, id))?.vehicle
     return [saved?.plate, saved?.brand, saved?.model, saved?.variant]
@@ -260,15 +266,37 @@ test("brand, model and plate are kept in one spelling", async () => {
   await catalog.rename("brand", proton.id, "PROTON Berhad")
   await catalog.setActive("brand", proton.id, false)
   assert.equal((await names())[1], "PROTON Berhad")
-  await service.edit(owner, id, car({ ...typed, brand: "proton berhad" }))
+  await service.edit(
+    owner,
+    id,
+    car({
+      plate: "wa1234b",
+      chassisNumber: "",
+      ...typed,
+      brand: "proton berhad",
+    })
+  )
   const [row] = await db.select().from(vehicles).where(eq(vehicles.id, id))
   assert.deepEqual([row.brandId, row.brand], [proton.id, null])
 
   // The same name for a motorcycle is another brand, so it stays as typed.
-  await service.edit(owner, id, car({ ...typed, kind: "motorcycle" }))
+  await service.edit(
+    owner,
+    id,
+    car({ plate: "wa1234b", chassisNumber: "", ...typed, kind: "motorcycle" })
+  )
   assert.equal((await names())[1], "PROTON")
   // Nothing in use can be deleted by mistake.
-  await service.edit(owner, id, car({ brand: "PROTON Berhad", model: "" }))
+  await service.edit(
+    owner,
+    id,
+    car({
+      plate: "wa1234b",
+      chassisNumber: "",
+      brand: "PROTON Berhad",
+      model: "",
+    })
+  )
   await assert.rejects(async () => db.delete(vehicleBrands))
 })
 
@@ -331,4 +359,68 @@ test("the status follows the most urgent date", () => {
   assert.equal(status("2026-07-16", "2027-01-01"), "ok")
   // An overdue service is no expired paper.
   assert.equal(status("2027-01-01", null, "2026-01-01"), "soon")
+})
+
+test("one vehicle is written down once, and shared from there", async () => {
+  const DUPLICATE = code("vehicle.duplicate")
+  await assert.rejects(
+    service.add(owner, car({ chassisNumber: "" })),
+    DUPLICATE
+  )
+  await assert.rejects(service.add(owner, car({ plate: "ABC 1" })), DUPLICATE)
+  const saga = await service.add(
+    owner,
+    car({ plate: "ABC 1", chassisNumber: "" })
+  )
+  await assert.rejects(service.edit(owner, saga, car()), DUPLICATE)
+  // Its own numbers are no duplicate.
+  await service.edit(owner, myvi, car({ color: "Merah" }))
+
+  // Named only to someone who sees it already.
+  await service.share(owner, myvi, circleId, "info")
+  await assert.rejects(service.add(member, car()), DUPLICATE)
+  await service.add(outsider, car())
+  await service.share(owner, myvi, circleId, null)
+  await service.add(member, car())
+})
+
+test("only whoever wrote the numbers down first is told of a clash", async () => {
+  const clash = async (user: AuthUser, id: string) =>
+    (await service.open(user, id))?.hasConflict
+  const soon = () => new Promise((resolve) => setTimeout(resolve, 5))
+  const other = async (change: object) => {
+    await soon()
+    const id = await service.add(outsider, car(change))
+    const told = [await clash(owner, myvi), await clash(outsider, id)]
+    await service.remove(outsider, id)
+    return told
+  }
+  // The same vehicle, or not enough to tell.
+  assert.deepEqual(await other({}), [false, false])
+  assert.deepEqual(await other({ chassisNumber: "" }), [false, false])
+  assert.deepEqual(await other({ brand: "" }), [false, false])
+  // A copied plate, a copied chassis number, and both on another brand.
+  assert.deepEqual(await other({ chassisNumber: "XX999" }), [true, false])
+  assert.deepEqual(await other({ plate: "ABC 1" }), [true, false])
+  assert.deepEqual(await other({ brand: "Honda" }), [true, false])
+
+  // Putting the number on an older record does not make it the first.
+  const old = await service.add(
+    outsider,
+    car({ plate: "OLD 1", chassisNumber: "" })
+  )
+  await db
+    .update(vehicles)
+    .set({ numbersAt: new Date(0) })
+    .where(eq(vehicles.id, old))
+  await service.edit(outsider, old, car({ chassisNumber: "XX999" }))
+  assert.deepEqual(
+    [await clash(owner, myvi), await clash(outsider, old)],
+    [true, false]
+  )
+  // Any other edit keeps the first one first, and a circle is not told.
+  await service.edit(owner, myvi, car({ color: "Merah" }))
+  assert.equal(await clash(owner, myvi), true)
+  await service.share(owner, myvi, circleId, "services")
+  assert.equal(await clash(member, myvi), false)
 })

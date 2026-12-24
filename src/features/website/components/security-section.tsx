@@ -27,7 +27,7 @@ const FACTS = [
     icon: ShieldCheckIcon,
     title: "Akaun dilindungi",
     description:
-      "E-mel mesti disahkan, dan lima kata laluan salah berturut-turut menyekat cubaan dari rangkaian itu selama 15 minit. Anda juga boleh meminta kod daripada telefon pada setiap log masuk.",
+      "E-mel mesti disahkan, dan lima kata laluan salah berturut-turut menyekat cubaan dari rangkaian itu selama 15 minit. Anda juga boleh meminta kod daripada telefon pada setiap log masuk, atau log masuk dengan passkey.",
   },
   {
     icon: MegaphoneOffIcon,

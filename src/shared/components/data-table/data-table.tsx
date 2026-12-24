@@ -1,8 +1,9 @@
 "use client"
 
-import { type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import {
   ChevronDownIcon,
+  ChevronRightIcon,
   ChevronUpIcon,
   ChevronsUpDownIcon,
 } from "lucide-react"
@@ -32,6 +33,11 @@ import {
   type DataTableColumnToggle,
   type DataTableFilter,
 } from "@/shared/components/data-table/toolbar"
+import {
+  RowDetails,
+  type OpenedRow,
+} from "@/shared/components/data-table/row-details"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { Button } from "@/shared/components/ui/button"
 import { Skeleton } from "@/shared/components/ui/skeleton"
 import {
@@ -73,7 +79,40 @@ export function createDataTableColumnHelper<TData extends RowData>() {
   return createColumnHelper<DataTableFeatures, TData>()
 }
 
-interface DataTableProps<TData extends RowData> {
+interface DataTableProps<TData extends RowData> extends TableViewProps<TData> {
+  /**
+   * For records without a page: pressing a row shows all of it in a dialog with
+   * this title. Those with a page have `rowHref`.
+   */
+  detailTitle?: (row: TData) => string
+}
+
+/**
+ * The open details live apart from the table, so that opening them does not draw
+ * every row again first.
+ */
+export function DataTable<TData extends RowData>({
+  detailTitle,
+  ...props
+}: DataTableProps<TData>) {
+  const [opened, setOpened] = useState<OpenedRow>()
+  return (
+    <>
+      <TableView {...props} detailTitle={detailTitle} onDetails={setOpened} />
+      <DialogPresence>
+        {opened ? (
+          <RowDetails row={opened} onClose={() => setOpened(undefined)} />
+        ) : null}
+      </DialogPresence>
+    </>
+  )
+}
+
+interface TableViewProps<TData extends RowData> {
+  /** The page a row opens. */
+  rowHref?: (row: TData) => string
+  /** For a table that shows a row's details its own way. */
+  onRowOpen?: (row: TData) => void
   columns: Array<ColumnDef<DataTableFeatures, TData, unknown>>
   data: TData[]
   emptyState?: ReactNode
@@ -106,7 +145,11 @@ interface DataTableProps<TData extends RowData> {
   onPageSizeChange?: (pageSize: number) => void
 }
 
-export function DataTable<TData extends RowData>({
+function TableView<TData extends RowData>({
+  rowHref,
+  onRowOpen,
+  detailTitle,
+  onDetails,
   columns,
   data,
   emptyState,
@@ -135,7 +178,11 @@ export function DataTable<TData extends RowData>({
   rowCount: controlledRowCount,
   onPageChange,
   onPageSizeChange,
-}: DataTableProps<TData>) {
+}: DataTableProps<TData> & { onDetails: (row: OpenedRow) => void }) {
+  // The table changes inside while staying the same object, which the React
+  // Compiler cannot see. It still skips this whole table when no prop changed.
+  "use no memo"
+
   const table = useTable(
     {
       features: dataTableFeatures,
@@ -211,6 +258,24 @@ export function DataTable<TData extends RowData>({
           toggle: () => column.toggleVisibility(),
         }))
     : []
+
+  function openRow(row: (typeof rows)[number]) {
+    if (onRowOpen) {
+      onRowOpen(row.original)
+      return
+    }
+    const cells = row.getAllCells().map((cell) => ({
+      id: cell.column.id,
+      label: String(cell.column.columnDef.header),
+      value: <table.FlexRender cell={cell} />,
+    }))
+    onDetails({
+      title: detailTitle?.(row.original) ?? "",
+      fields: cells.filter(({ id }) => id !== "action"),
+      actions: cells.find(({ id }) => id === "action")?.value,
+    })
+  }
+  const canOpen = Boolean(rowHref ?? onRowOpen ?? detailTitle)
 
   const sourceEmpty = data.length === 0 && !isLoading && !errorMessage
 
@@ -320,18 +385,39 @@ export function DataTable<TData extends RowData>({
                     )
                   })
                 )}
+                {rowHref ? (
+                  <TableHead id="open" className="w-0">
+                    <span className="sr-only">Buka</span>
+                  </TableHead>
+                ) : null}
               </TableHeader>
               <TableBody
                 className="data-empty:h-auto"
                 renderEmptyState={() => defaultEmpty}
               >
                 {rows.map((row) => (
-                  <TableRow key={row.id} id={row.id}>
-                    {row.getAllCells().map((cell) => (
+                  <TableRow
+                    key={row.id}
+                    id={row.id}
+                    href={rowHref?.(row.original)}
+                    onAction={
+                      canOpen && !rowHref ? () => openRow(row) : undefined
+                    }
+                    className={cn(
+                      "outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                      canOpen && "cursor-pointer"
+                    )}
+                  >
+                    {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} id={cell.id}>
                         <table.FlexRender cell={cell} />
                       </TableCell>
                     ))}
+                    {rowHref ? (
+                      <TableCell id={`${row.id}-open`} className="pl-0">
+                        <ChevronRightIcon className="size-4 text-muted-foreground" />
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>

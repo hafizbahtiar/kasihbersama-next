@@ -10,8 +10,6 @@ import {
   createDataTableColumnHelper,
   DataTable,
 } from "@/shared/components/data-table/data-table"
-import { TableActions } from "@/shared/components/data-table/table-actions"
-import { LinkButton } from "@/shared/components/ui/button"
 import { unwrap } from "@/shared/lib/action-result"
 
 import { createCircleAction } from "../actions/circle-actions"
@@ -31,23 +29,6 @@ const columns = helper.columns([
     header: "Peranan anda",
   }),
   helper.accessor("memberCount", { header: "Ahli" }),
-  helper.display({
-    id: "action",
-    header: () => <span className="flex justify-end">Tindakan</span>,
-    enableSorting: false,
-    cell: ({ row }) => (
-      <TableActions>
-        <LinkButton
-          href={`/circles/${row.original.id}`}
-          variant="outline"
-          size="sm"
-          aria-label={`Buka ${row.original.name}`}
-        >
-          Buka
-        </LinkButton>
-      </TableActions>
-    ),
-  }),
 ])
 
 export function CircleList({ circles }: { circles: CircleSummary[] }) {
@@ -60,6 +41,7 @@ export function CircleList({ circles }: { circles: CircleSummary[] }) {
         columns={columns}
         data={circles}
         getRowId={(circle) => circle.id}
+        rowHref={(circle) => `/circles/${circle.id}`}
         toolbarStart={
           <h2 className="text-lg font-semibold">Circle keluarga</h2>
         }

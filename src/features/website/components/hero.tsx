@@ -9,9 +9,9 @@ export function Hero() {
         Urus hal keluarga di satu tempat, bersama-sama
       </h1>
       <p className="mt-6 max-w-[58ch] text-lg leading-relaxed text-muted-foreground">
-        Bil yang perlu dibayar, urusan yang perlu dibuat, giliran menemani mak.
-        Semua ahli tahu siapa buat apa dan bila, dan hanya orang yang anda
-        jemput boleh melihatnya.
+        Bil yang perlu dibayar, urusan yang perlu dibuat, giliran hantar anak ke
+        sekolah. Semua ahli tahu siapa buat apa dan bila, dan hanya orang yang
+        anda jemput boleh melihatnya.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
         <LinkButton href="/register" size="xl" className="px-5 text-base">
@@ -27,8 +27,8 @@ export function Hero() {
         </LinkButton>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        Masih dalam pembangunan. Circle keluarga, kalendar, tugasan, giliran
-        menjaga dan kenderaan sudah boleh digunakan. Rekod kesihatan belum siap.
+        Masih dalam pembangunan. Circle keluarga, kalendar, tugasan, giliran dan
+        kenderaan sudah boleh digunakan. Rekod kesihatan belum siap.
       </p>
       <ProductPreview />
     </section>

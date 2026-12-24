@@ -1,5 +1,7 @@
 import { cn } from "@/shared/lib/utils"
 
+import { BRAND_COLOR } from "./color"
+
 /**
  * Two shapes leaning together into a heart. Drawn in place, so the front one
  * takes the text colour and can be read in both themes. The same shapes are in
@@ -10,7 +12,8 @@ export function LogoMark({ className }: { className?: string }) {
     <svg
       viewBox="-27 -27 54 45"
       aria-hidden
-      className={cn("shrink-0 text-primary dark:text-foreground", className)}
+      style={BRAND_COLOR}
+      className={cn("shrink-0", className)}
     >
       <g transform="rotate(45)">
         <path

@@ -4,30 +4,25 @@ import { requireUser } from "@/features/auth/services/session"
 import { toActionResult } from "@/shared/lib/action-result"
 
 import { getEventService } from "../services"
-import type { FamilyEventInput } from "../types/calendar"
+import type { EventId, FamilyEventInput } from "../types/calendar"
 
 // `requireUser` stays outside `toActionResult`, which would swallow the redirect.
 
+/** Without a circle, only the person themself sees it. */
 export async function addEventAction(
-  circleId: string,
+  circleIds: string[],
   input: FamilyEventInput
 ) {
-  const user = await requireUser("/home")
-  return toActionResult(() => getEventService().add(user, circleId, input))
+  const user = await requireUser("/calendar")
+  return toActionResult(() => getEventService().add(user, circleIds, input))
 }
 
-export async function editEventAction(
-  circleId: string,
-  eventId: string,
-  input: FamilyEventInput
-) {
-  const user = await requireUser("/home")
-  return toActionResult(() =>
-    getEventService().edit(user, circleId, eventId, input)
-  )
+export async function editEventAction(ids: EventId[], input: FamilyEventInput) {
+  const user = await requireUser("/calendar")
+  return toActionResult(() => getEventService().edit(user, ids, input))
 }
 
-export async function removeEventAction(circleId: string, eventId: string) {
-  const user = await requireUser("/home")
-  return toActionResult(() => getEventService().remove(user, circleId, eventId))
+export async function removeEventAction(ids: EventId[]) {
+  const user = await requireUser("/calendar")
+  return toActionResult(() => getEventService().remove(user, ids))
 }

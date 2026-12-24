@@ -7,8 +7,13 @@ import {
   readHelperField,
 } from "@/features/circles/components/helper-field"
 import type { CircleMember } from "@/features/circles/types/circle"
+import {
+  ForWhomField,
+  readForWhomField,
+} from "@/features/persons/components/for-whom-field"
 import type { Person } from "@/features/persons/types/person"
 import { ChoiceField } from "@/shared/components/form/choice-field"
+import { TextField } from "@/shared/components/form/text-field"
 import { Checkbox } from "@/shared/components/ui/checkbox"
 import {
   Field,
@@ -37,15 +42,16 @@ export function ShiftFields({
 
   return (
     <>
-      <ChoiceField
-        label="Jaga siapa"
-        name="person"
-        defaultValue={shift?.personId ?? persons[0].id}
-        options={persons.map((person) => ({
-          value: person.id,
-          label: person.fullName,
-        }))}
+      <TextField
+        label="Giliran"
+        name="title"
+        defaultValue={shift?.title}
+        placeholder="Hantar anak ke sekolah"
+        maxLength={100}
+        autoFocus
+        required
       />
+      <ForWhomField defaultValue={shift?.personId} persons={persons} />
       {shift ? (
         <ChoiceField
           label="Hari"
@@ -100,7 +106,7 @@ export function ShiftFields({
         </FieldDescription>
       </div>
       <HelperField
-        label="Siapa yang jaga"
+        label="Siapa yang buat"
         defaultValue={shift?.assigneeId}
         members={members}
         userId={userId}
@@ -111,7 +117,8 @@ export function ShiftFields({
 
 export function readShiftFields(form: FormData): ShiftInput {
   return {
-    personId: String(form.get("person")),
+    title: String(form.get("title")),
+    personId: readForWhomField(form),
     weekdays: form.getAll("day").map(Number),
     startsAt: String(form.get("start")),
     endsAt: String(form.get("end")),

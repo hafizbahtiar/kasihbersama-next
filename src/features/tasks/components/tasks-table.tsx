@@ -2,7 +2,13 @@
 
 import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { ListChecksIcon } from "lucide-react"
+import {
+  CheckIcon,
+  ListChecksIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import {
   canDoTasks,
@@ -141,52 +147,47 @@ export function TasksTable({
             header: () => <span className="flex justify-end">Tindakan</span>,
             enableSorting: false,
             cell: ({ row: { original: task } }) => (
-              <TableActions>
-                {task.completedAt ? (
-                  <TableActionButton
-                    isDisabled={isBusy}
-                    aria-label={`Buka semula: ${task.title}`}
-                    onPress={() =>
-                      void run(
-                        () => unwrap(reopenTaskAction(circle.id, task.id)),
-                        "Tugasan dibuka semula."
-                      )
-                    }
-                  >
-                    Buka semula
-                  </TableActionButton>
-                ) : (
-                  <TableActionButton
-                    isDisabled={isBusy}
-                    aria-label={`Selesai: ${task.title}`}
-                    onPress={() =>
-                      void run(
-                        () => unwrap(completeTaskAction(circle.id, task.id)),
-                        "Tugasan selesai."
-                      )
-                    }
-                  >
-                    Selesai
-                  </TableActionButton>
-                )}
-                {task.completedAt ? null : (
-                  <TableActionButton
-                    isDisabled={isBusy}
-                    onPress={() => setDialog({ kind: "edit", task })}
-                  >
-                    Sunting
-                  </TableActionButton>
-                )}
-                {task.createdBy === userId || canManagePersons(circle.role) ? (
-                  <TableActionButton
-                    tone="danger"
-                    isDisabled={isBusy}
-                    onPress={() => setDialog({ kind: "remove", task })}
-                  >
-                    Buang
-                  </TableActionButton>
-                ) : null}
-              </TableActions>
+              <TableActions
+                about={task.title}
+                actions={[
+                  task.completedAt
+                    ? {
+                        label: "Buka semula",
+                        icon: RotateCcwIcon,
+                        isDisabled: isBusy,
+                        onPress: () =>
+                          void run(
+                            () => unwrap(reopenTaskAction(circle.id, task.id)),
+                            "Tugasan dibuka semula."
+                          ),
+                      }
+                    : {
+                        label: "Selesai",
+                        icon: CheckIcon,
+                        isDisabled: isBusy,
+                        onPress: () =>
+                          void run(
+                            () =>
+                              unwrap(completeTaskAction(circle.id, task.id)),
+                            "Tugasan selesai."
+                          ),
+                      },
+                  !task.completedAt && {
+                    label: "Sunting",
+                    icon: PencilIcon,
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "edit", task }),
+                  },
+                  (task.createdBy === userId ||
+                    canManagePersons(circle.role)) && {
+                    label: "Buang",
+                    icon: Trash2Icon,
+                    tone: "danger",
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "remove", task }),
+                  },
+                ]}
+              />
             ),
           }),
         ]
@@ -199,6 +200,7 @@ export function TasksTable({
         columns={columns}
         data={tasks}
         getRowId={(task) => task.id}
+        detailTitle={(task) => task.title}
         pageSize={10}
         toolbarStart={summary}
         paginate={!summary}

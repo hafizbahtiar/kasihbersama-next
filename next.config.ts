@@ -32,6 +32,8 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // The code relies on it: nothing is memoized by hand.
+  reactCompiler: true,
   poweredByHeader: false,
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   allowedDevOrigins: ["kasihbersama-next.test"],

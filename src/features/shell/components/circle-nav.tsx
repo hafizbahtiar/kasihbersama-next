@@ -13,6 +13,8 @@ import { reorderCirclesAction } from "@/features/circles/actions/circle-actions"
 import {
   circlePath,
   OVERVIEW_TITLE,
+  pageOf,
+  pagesFor,
   sectionsFor,
 } from "@/features/circles/lib/sections"
 import {
@@ -43,6 +45,18 @@ export function CircleNav({ circles }: { circles: ShellCircle[] }) {
     ? circles.toSorted((a, b) => place(a.id) - place(b.id))
     : circles
 
+  const pathname = usePathname()
+  const insideId = circles.find(({ id }) =>
+    `${pathname}/`.startsWith(`${circlePath(id)}/`)
+  )?.id
+  // One at a time, so the list stays short. What someone opened or closed holds
+  // until they go into another circle, which then opens by itself.
+  const [choice, setChoice] = useState<{ insideId?: string; openId?: string }>()
+  const openId =
+    choice && choice.insideId === insideId
+      ? choice.openId
+      : (insideId ?? (circles.length === 1 ? circles[0].id : undefined))
+
   const { draggingId, itemRef, handleProps } = useReorder({
     ids: sorted.map(({ id }) => id),
     onChange: setOrder,
@@ -69,7 +83,12 @@ export function CircleNav({ circles }: { circles: ShellCircle[] }) {
         >
           <CircleLinks
             circle={circle}
-            isOnly={circles.length === 1}
+            pathname={pathname}
+            isInside={circle.id === insideId}
+            isOpen={circle.id === openId}
+            onOpenChange={(isOpen) =>
+              setChoice({ insideId, openId: isOpen ? circle.id : undefined })
+            }
             handleProps={
               circles.length > 1
                 ? (onTap) => handleProps(circle.id, onTap)
@@ -82,33 +101,38 @@ export function CircleNav({ circles }: { circles: ShellCircle[] }) {
   )
 }
 
-/**
- * The name only shows or hides the circle's pages. They show by themselves in
- * the circle that is open, until someone says otherwise.
- */
+/** The name only shows or hides the circle's pages. */
 function CircleLinks({
   circle: { id, name, role },
-  isOnly,
+  pathname,
+  isInside,
+  isOpen,
+  onOpenChange,
   handleProps,
 }: {
   circle: ShellCircle
-  isOnly: boolean
+  pathname: string
+  isInside: boolean
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
   handleProps?: (
     onTap: () => void
   ) => ReturnType<ReturnType<typeof useReorder>["handleProps"]>
 }) {
   const path = circlePath(id)
-  const pathname = usePathname()
-  const isInside = pathname === path || pathname.startsWith(`${path}/`)
-  const [choice, setChoice] = useState<boolean>()
-  const isOpen = choice ?? (isInside || isOnly)
+  const section = sectionsFor(role).find(
+    ({ slug }) => circlePath(id, slug) === pathname
+  )
+  const currentHref = section
+    ? circlePath(id, pageOf(section.slug).slug)
+    : pathname
   const { state, isMobile, setOpen } = useSidebar()
   const isIcons = state === "collapsed" && !isMobile
 
   function toggle() {
     // The pages are text, so icons alone have no room for them.
     setOpen(true)
-    setChoice(isIcons || !isOpen)
+    onOpenChange(isIcons || !isOpen)
   }
 
   return (
@@ -163,10 +187,10 @@ function CircleLinks({
       >
         <div className="min-w-0 overflow-hidden">
           <CircleTree
-            pathname={pathname}
+            currentHref={currentHref}
             pages={[
               { href: path, title: OVERVIEW_TITLE },
-              ...sectionsFor(role).map(({ slug, title }) => ({
+              ...pagesFor(role).map(({ slug, title }) => ({
                 href: circlePath(id, slug),
                 title,
               })),
@@ -180,28 +204,25 @@ function CircleLinks({
 
 /** Branches from under the circle's icon, coloured down to the current page. */
 function CircleTree({
-  pathname,
+  currentHref,
   pages,
 }: {
-  pathname: string
+  /** The page itself, or the one that the open tab is on. */
+  currentHref: string
   pages: { href: string; title: string }[]
 }) {
   const { setOpenMobile } = useSidebar()
-  const current = pages.findIndex(({ href }) => href === pathname)
+  const current = pages.findIndex(({ href }) => href === currentHref)
 
   return (
     <div className="ml-4 pb-1">
       {pages.map(({ href, title }, index) => (
-        <SidebarMenuItem
-          key={href}
-          className={cn(
-            "pl-4 before:absolute before:top-0 before:left-0 before:h-1/2 before:w-3 before:rounded-bl-lg before:border-b before:border-l before:border-sidebar-border before:transition-colors",
-            "after:absolute after:inset-y-0 after:left-0 after:w-px after:bg-sidebar-border after:transition-colors last:after:hidden",
-            index < current && "after:bg-primary dark:after:bg-foreground/60",
-            index === current &&
-              "before:border-primary after:top-1/2 dark:before:border-foreground/60"
-          )}
-        >
+        <SidebarMenuItem key={href} className="group/branch pl-4">
+          <Branch
+            isPassed={index < current}
+            isCurrent={index === current}
+            isLast={index === pages.length - 1}
+          />
           <SidebarMenuButton
             href={href}
             isActive={index === current}
@@ -215,5 +236,59 @@ function CircleTree({
         </SidebarMenuItem>
       ))}
     </div>
+  )
+}
+
+/** Dashed while a later page, or this one, is pointed at or focused. */
+const LATER_HINT =
+  "group-has-[~*_:focus-visible]/branch:stroke-brand group-has-[~*_:focus-visible]/branch:[stroke-dasharray:5_3] pointer-fine:group-has-[~*:hover]/branch:stroke-brand pointer-fine:group-has-[~*:hover]/branch:[stroke-dasharray:5_3]"
+const OWN_HINT =
+  "group-has-focus-visible/branch:stroke-brand group-has-focus-visible/branch:[stroke-dasharray:5_3] pointer-fine:group-hover/branch:stroke-brand pointer-fine:group-hover/branch:[stroke-dasharray:5_3]"
+
+/**
+ * One page's piece of the tree: solid down to the current page. The three parts
+ * do not overlap, or a grey one would break the coloured line it lies on.
+ */
+function Branch({
+  isPassed,
+  isCurrent,
+  isLast,
+}: {
+  isPassed: boolean
+  isCurrent: boolean
+  isLast: boolean
+}) {
+  const bend = (
+    <path
+      key="bend"
+      d="M.5 10A6 6 0 0 0 6.5 16H12"
+      strokeDashoffset={2}
+      className={isCurrent ? "stroke-brand" : OWN_HINT}
+    />
+  )
+  const below = isLast ? null : (
+    <path
+      key="below"
+      d="M.5 10V32"
+      strokeDashoffset={2}
+      className={isPassed ? "stroke-brand" : LATER_HINT}
+    />
+  )
+
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 12 32"
+      className="pointer-events-none absolute top-0 left-0 h-8 w-3 fill-none stroke-sidebar-branch transition-[stroke]"
+    >
+      <path
+        d="M.5 0V10"
+        className={
+          isPassed || isCurrent ? "stroke-brand" : cn(LATER_HINT, OWN_HINT)
+        }
+      />
+      {/* They touch where the bend starts: the coloured one goes on top. */}
+      {isPassed ? [bend, below] : [below, bend]}
+    </svg>
   )
 }

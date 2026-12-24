@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
@@ -98,6 +98,48 @@ export class D1VehicleRepository implements VehicleRepository {
       .get()
   }
 
+  async findSharedPlate(userId: string, plate: string) {
+    return this.db
+      .select({ ownerName: users.displayName, circleName: circles.name })
+      .from(vehicles)
+      .innerJoin(users, eq(users.id, vehicles.ownerId))
+      .innerJoin(vehicleShares, eq(vehicleShares.vehicleId, vehicles.id))
+      .innerJoin(circles, eq(circles.id, vehicleShares.circleId))
+      .innerJoin(circleMembers, eq(circleMembers.circleId, circles.id))
+      .where(
+        and(
+          eq(vehicles.plate, plate),
+          ne(vehicles.ownerId, userId),
+          eq(circleMembers.userId, userId),
+          isNull(circles.deletedAt)
+        )
+      )
+      .limit(1)
+      .get()
+  }
+
+  async hasConflict(id: string) {
+    const brand = (of: string) =>
+      sql.raw(`lower(coalesce(${of}.brand, (
+        select c.name from vehicle_brands c where c.id = ${of}.brand_id)))`)
+    const row = await this.db.get(sql`
+      select 1 from vehicles mine
+      join vehicles other on other.owner_id <> mine.owner_id
+        and other.numbers_at > mine.numbers_at
+        and (other.plate = mine.plate
+          or other.chassis_number = mine.chassis_number)
+      where mine.id = ${id} and (
+        (other.chassis_number = mine.chassis_number and (
+          other.plate <> mine.plate
+          or ${brand("other")} <> ${brand("mine")}
+          or other.model_id <> mine.model_id))
+        -- Without both chassis numbers it may well be the same vehicle.
+        or (other.plate = mine.plate
+          and other.chassis_number <> mine.chassis_number))
+      limit 1`)
+    return Boolean(row)
+  }
+
   async listLevels(id: string, userId: string) {
     const rows = await this.db
       .select({ level: vehicleShares.level })
@@ -149,7 +191,16 @@ export class D1VehicleRepository implements VehicleRepository {
   }
 
   async update(id: string, vehicle: StoredVehicle) {
-    await this.db.update(vehicles).set(vehicle).where(eq(vehicles.id, id))
+    const { plate, chassisNumber } = vehicle
+    await this.db
+      .update(vehicles)
+      .set({
+        ...vehicle,
+        numbersAt: sql`case when ${vehicles.plate} = ${plate}
+          and ${vehicles.chassisNumber} is ${chassisNumber}
+          then ${vehicles.numbersAt} else ${Date.now()} end`,
+      })
+      .where(eq(vehicles.id, id))
   }
 
   async remove(id: string) {

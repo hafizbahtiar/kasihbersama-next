@@ -23,6 +23,11 @@ const forbidImports = (files, layers) => ({
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    // Code the React Compiler gives up on still works, but redraws every time:
+    // one such hook made every table redraw before a dialog could open.
+    rules: { "react-hooks/todo": "error" },
+  },
   forbidImports("src/features/**", ["app"]),
   {
     // Last match wins per rule, so this repeats the features rule above.

@@ -62,7 +62,9 @@ export function ResponsiveDialog({
 }: ResponsiveDialogProps) {
   const isOpen = useIsPresent() && isWanted
   const isMobile = useIsMobile()
-  // The drawer slides in only when it was there, closed, a moment before.
+  // Building a form takes several frames. Answer the press first, by dimming the
+  // page, and build after that. The drawer also needs it: it slides in only when
+  // it was there, closed, a moment before.
   const [isReady, setIsReady] = useState(false)
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIsReady(true))
@@ -111,6 +113,7 @@ export function ResponsiveDialog({
       <SideSheet
         size={sheet}
         isOpen={isOpen}
+        isReady={isReady}
         onOpenChange={onOpenChange}
         title={title}
         description={description}
@@ -124,6 +127,7 @@ export function ResponsiveDialog({
   return (
     <Dialog
       isOpen={isOpen}
+      isReady={isReady}
       onOpenChange={onOpenChange}
       className={cn("sm:max-w-lg", className)}
     >

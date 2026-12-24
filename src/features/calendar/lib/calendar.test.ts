@@ -8,6 +8,7 @@ import {
   daysOf,
   itemDays,
   listItems,
+  ownerLabel,
   parsePeriod,
   stepDay,
 } from "./calendar.ts"
@@ -23,13 +24,19 @@ test("months and weeks: their days, and what the address may ask", () => {
   assert.deepEqual(daysOf("2027-01-03", "week"), week)
 
   assert.deepEqual(
-    parsePeriod({ date: "2027-03-09", range: "week", view: "list" }, TODAY),
-    { day: "2027-03-09", range: "week", view: "list" }
+    parsePeriod(
+      { date: "2027-03-09", range: "week", view: "list", circle: "c" },
+      TODAY
+    ),
+    { day: "2027-03-09", range: "week", view: "list", circleId: "c" }
   )
   for (const wrong of ["2026-02-30", "1999-01-01", "x", ["2027-03-01"], null]) {
     assert.deepEqual(
-      parsePeriod({ date: wrong, range: wrong, view: wrong }, TODAY),
-      { day: TODAY, range: "month", view: "grid" }
+      parsePeriod(
+        { date: wrong, range: wrong, view: wrong, circle: undefined },
+        TODAY
+      ),
+      { day: TODAY, range: "month", view: "grid", circleId: null }
     )
   }
 })
@@ -69,6 +76,8 @@ test("a month gathers everything with a date", () => {
         endsOn: null,
         endsAt: null,
         place: "Dewan",
+        label: null,
+        notes: null,
         createdBy: null,
       },
     ],
@@ -91,6 +100,7 @@ test("a month gathers everything with a date", () => {
     shifts: [
       {
         id: "s",
+        title: "Teman ke klinik",
         personId: "p",
         personName: "Mak",
         // Thursday: 24 and 31 December are left, 17 is over.
@@ -111,9 +121,9 @@ test("a month gathers everything with a date", () => {
       "24 Cukai jalan tamat: Myvi (WXY 1234, milik Along)",
       "24 Insurans tamat: Myvi (WXY 1234, milik Along)",
       "24 Bayar bil (untuk seluruh keluarga, belum ada orang)",
-      "24 Jaga Mak (8 pagi hingga 6 petang, belum ada orang)",
+      "24 Teman ke klinik (8 pagi hingga 6 petang, untuk Mak, belum ada orang)",
       "24 Kenduri (8 malam, Dewan)",
-      "31 Jaga Mak (8 pagi hingga 6 petang, belum ada orang)",
+      "31 Teman ke klinik (8 pagi hingga 6 petang, untuk Mak, belum ada orang)",
     ]
   )
   assert.equal(new Set(items.map(({ id }) => id)).size, items.length)
@@ -143,10 +153,59 @@ test("a month gathers everything with a date", () => {
       "Insurans tamat: Myvi (undefined)",
       "Bayar bil (Keluarga)",
       "Sarapan (Mertua)",
-      "Jaga Mak (Keluarga)",
+      "Teman ke klinik (Keluarga)",
       "Kenduri (Keluarga)",
     ]
   )
+})
+
+test("one event in several circles shows once, until they differ", () => {
+  const event = (id: string, change: object = {}): FamilyEvent => ({
+    id,
+    title: "Kenduri",
+    day: TODAY,
+    startsAt: null,
+    endsOn: null,
+    endsAt: null,
+    place: null,
+    label: null,
+    notes: null,
+    createdBy: "along",
+    ...change,
+  })
+  const source = (id: string, events: FamilyEvent[]): CalendarSource => ({
+    circle: { id, name: id, role: "owner" },
+    events,
+    vehicles: [],
+    tasks: [],
+    shifts: [],
+  })
+  const show = (...sources: CalendarSource[]) =>
+    buildCalendar({
+      days: [TODAY],
+      today: TODAY,
+      sources,
+      ownEvents: [event("mine")],
+    }).map((item) => `${item.id}: ${ownerLabel(item)}`)
+
+  assert.deepEqual(show(source("A", [event("a")]), source("B", [event("b")])), [
+    "a: A, B",
+    "mine: Saya sahaja",
+  ])
+  for (const other of [{ place: "Dewan" }, { createdBy: "angah" }]) {
+    assert.deepEqual(
+      show(source("A", [event("a")]), source("B", [event("b", other)])),
+      ["a: A", "b: B", "mine: Saya sahaja"]
+    )
+  }
+  // Nobody known to have made both, or made twice in one circle.
+  const orphan = { createdBy: null }
+  assert.equal(
+    show(source("A", [event("a", orphan)]), source("B", [event("b", orphan)]))
+      .length,
+    3
+  )
+  assert.equal(show(source("A", [event("a"), event("a2")])).length, 3)
 })
 
 test("a trip is on each of its days, a late night only on its first", () => {
@@ -158,10 +217,17 @@ test("a trip is on each of its days, a late night only on its first", () => {
     endsOn: "2026-12-22",
     endsAt: "14:00",
     place: null,
+    label: null,
+    notes: null,
     createdBy: null,
   }
   // The week from Monday 21 December, with the night before it.
-  const period = { day: "2026-12-21", range: "week", view: "grid" } as const
+  const period = {
+    day: "2026-12-21",
+    range: "week",
+    view: "grid",
+    circleId: null,
+  } as const
   const build = (event: FamilyEvent) =>
     buildCalendar({
       days: itemDays(period),
