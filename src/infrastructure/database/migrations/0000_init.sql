@@ -133,7 +133,9 @@ CREATE TABLE `circle_events` (
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed', 'list_added', 'list_renamed', 'list_removed'))
+	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed')),
+	CONSTRAINT "circle_events_from_role_valid" CHECK("circle_events"."from_role" in ('owner', 'admin', 'caregiver', 'viewer')),
+	CONSTRAINT "circle_events_to_role_valid" CHECK("circle_events"."to_role" in ('owner', 'admin', 'caregiver', 'viewer'))
 );
 --> statement-breakpoint
 CREATE INDEX `circle_events_circle_idx` ON `circle_events` (`circle_id`,`created_at`);--> statement-breakpoint
@@ -266,74 +268,6 @@ CREATE INDEX `tasks_person_idx` ON `tasks` (`person_id`);--> statement-breakpoin
 CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> statement-breakpoint
 CREATE INDEX `tasks_created_by_idx` ON `tasks` (`created_by`);--> statement-breakpoint
 CREATE INDEX `tasks_completed_by_idx` ON `tasks` (`completed_by`);--> statement-breakpoint
-CREATE TABLE `list_items` (
-	`id` text PRIMARY KEY NOT NULL,
-	`circle_id` text NOT NULL,
-	`list_id` text NOT NULL,
-	`name` text NOT NULL,
-	`quantity` real DEFAULT 1 NOT NULL,
-	`unit` text,
-	`price_sen` integer,
-	`created_at` integer NOT NULL,
-	`done_at` integer,
-	`done_by` text,
-	FOREIGN KEY (`done_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`list_id`,`circle_id`) REFERENCES `lists`(`id`,`circle_id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "list_items_name_length" CHECK(length(trim("list_items"."name")) between 1 and 200),
-	CONSTRAINT "list_items_quantity_valid" CHECK("list_items"."quantity" > 0 and "list_items"."quantity" <= 9999),
-	CONSTRAINT "list_items_unit_length" CHECK("list_items"."unit" is null or length(trim("list_items"."unit")) between 1 and 20),
-	CONSTRAINT "list_items_price_valid" CHECK(coalesce("list_items"."price_sen", 0) >= 0)
-);
---> statement-breakpoint
-CREATE INDEX `list_items_list_idx` ON `list_items` (`circle_id`,`list_id`);--> statement-breakpoint
-CREATE INDEX `list_items_done_by_idx` ON `list_items` (`done_by`);--> statement-breakpoint
-CREATE TABLE `lists` (
-	`id` text PRIMARY KEY NOT NULL,
-	`circle_id` text NOT NULL,
-	`type` text NOT NULL,
-	`title` text NOT NULL,
-	`created_at` integer NOT NULL,
-	`created_by` text,
-	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	CONSTRAINT "lists_type_valid" CHECK("lists"."type" in ('shopping', 'checklist')),
-	CONSTRAINT "lists_title_length" CHECK(length(trim("lists"."title")) between 1 and 100)
-);
---> statement-breakpoint
-CREATE INDEX `lists_circle_idx` ON `lists` (`circle_id`);--> statement-breakpoint
-CREATE INDEX `lists_created_by_idx` ON `lists` (`created_by`);--> statement-breakpoint
-CREATE UNIQUE INDEX `lists_id_circle_key` ON `lists` (`id`,`circle_id`);--> statement-breakpoint
-CREATE TABLE `personal_list_items` (
-	`id` text PRIMARY KEY NOT NULL,
-	`owner_id` text NOT NULL,
-	`list_id` text NOT NULL,
-	`name` text NOT NULL,
-	`quantity` real DEFAULT 1 NOT NULL,
-	`unit` text,
-	`price_sen` integer,
-	`created_at` integer NOT NULL,
-	`done_at` integer,
-	FOREIGN KEY (`list_id`,`owner_id`) REFERENCES `personal_lists`(`id`,`owner_id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "personal_list_items_name_length" CHECK(length(trim("personal_list_items"."name")) between 1 and 200),
-	CONSTRAINT "personal_list_items_quantity_valid" CHECK("personal_list_items"."quantity" > 0 and "personal_list_items"."quantity" <= 9999),
-	CONSTRAINT "personal_list_items_unit_length" CHECK("personal_list_items"."unit" is null or length(trim("personal_list_items"."unit")) between 1 and 20),
-	CONSTRAINT "personal_list_items_price_valid" CHECK(coalesce("personal_list_items"."price_sen", 0) >= 0)
-);
---> statement-breakpoint
-CREATE INDEX `personal_list_items_list_idx` ON `personal_list_items` (`owner_id`,`list_id`);--> statement-breakpoint
-CREATE TABLE `personal_lists` (
-	`id` text PRIMARY KEY NOT NULL,
-	`owner_id` text NOT NULL,
-	`type` text NOT NULL,
-	`title` text NOT NULL,
-	`created_at` integer NOT NULL,
-	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "personal_lists_type_valid" CHECK("personal_lists"."type" in ('shopping', 'checklist')),
-	CONSTRAINT "personal_lists_title_length" CHECK(length(trim("personal_lists"."title")) between 1 and 100)
-);
---> statement-breakpoint
-CREATE INDEX `personal_lists_owner_idx` ON `personal_lists` (`owner_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `personal_lists_id_owner_key` ON `personal_lists` (`id`,`owner_id`);--> statement-breakpoint
 CREATE TABLE `calendar_events` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,

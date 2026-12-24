@@ -91,8 +91,7 @@ satu daripadanya.
 Pengecualian: paparan yang BUKAN senarai rekod - kad tetapan, borang, keutamaan
 kategori × saluran - kekal sebagai `Card`/`Field`. Grid bulan dan minggu
 kalendar juga bukan senarai, termasuk isi satu hari yang dibuka daripadanya; di situ sahaja
-butang Tambah berada dalam bar kalendar. Paparan "Senarai" tetap `DataTable`. Ciri `lists` (barang dapur,
-senarai semak) juga bukan jadual: ia ditanda satu demi satu, selalunya pada telefon.
+butang Tambah berada dalam bar kalendar. Paparan "Senarai" tetap `DataTable`.
 
 ## 2. Borang dalam dialog guna `ResponsiveDialog`
 
@@ -320,7 +319,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.
 - Circle ialah tenant. Setiap jadual data keluarga ada `circle_id NOT NULL` dan merujuk
   jadual tenant lain melalui FK komposit `(x_id, circle_id)`. Setiap query menapis `circle_id`.
-- Pengecualian: data PERIBADI (`schema/personal.ts`, `personal_events`, `personal_tasks` dan `personal_lists`: profil, alamat, kenderaan, acara, tugasan dan senarai sendiri) milik pengguna, bukan
+- Pengecualian: data PERIBADI (`schema/personal.ts`, `personal_events` dan `personal_tasks`: profil, alamat, kenderaan, acara dan tugasan sendiri) milik pengguna, bukan
   circle, jadi ia ada pemilik dan tiada `circle_id`. Circle hanya melihat apa yang dibenarkan
   oleh jadual `*_shares`, yang merujuk keahlian pemilik supaya perkongsian tamat apabila dia
   keluar. Lalai ialah tidak dikongsi, hanya pemilik mengubah, dan ia tidak masuk
@@ -360,11 +359,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   `recordChanges()`: semuanya berubah, atau tiada langsung.
 - `experimental.useOffline` mesti kekal hidup: tanpanya, `router.refresh()` semasa talian putus menggantikan
   halaman dengan halaman ralat pelayar. Server action yang gagal kerana talian dihantar semula, jadi yang
-  menambah sesuatu selamat diulang jika pelayar memilih id-nya, seperti `addItems` dalam `lists`.
-- **Tugasan** ada tarikh atau orang; **Senarai** (`src/features/lists`) ialah perkara kecil yang ditanda.
-  Jangan beri tarikh atau orang kepada isi senarai. Senarai masuk sejarah circle, tetapi isinya tidak:
-  perubahan isi menyemak peranan (`holds`) dalam SQL tanpa `recordChange()`. Itu satu-satunya
-  pengecualian. Satu service untuk circle dan peribadi: `circleId` ialah `null` untuk yang peribadi.
+  menambah sesuatu selamat diulang jika pelayar memilih id-nya.
 - Had penggunaan yang mungkin berbeza mengikut pelan (circle, alamat) ditanya melalui `planOf()`
   (`src/features/plans/lib/plan.ts`) dan dipaparkan pada tab "Penggunaan" di `/profile`. Had disemak
   dalam SQL, supaya beberapa permintaan serentak tidak melepasinya. Sesiapa yang sudah melebihi had

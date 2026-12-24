@@ -10,6 +10,8 @@ const EVENT = 60
 /** In minutes from midnight. `lane` is its place among `lanes` side by side. */
 export type Block = {
   item: CalendarItem
+  /** The rest of one that began the night before. */
+  isRest: boolean
   start: number
   end: number
   lane: number
@@ -18,6 +20,17 @@ export type Block = {
 
 const minutes = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+
+/** Whether it began the evening before `day` and ends on it, after midnight. */
+export const isRestOn = (
+  { day: began, startsAt, endsAt }: CalendarItem,
+  day: string
+) =>
+  !!startsAt &&
+  !!endsAt &&
+  endsAt <= startsAt &&
+  endsAt > "00:00" &&
+  addDays(began, 1) === day
 
 /** What has a time on `day`, with the rest of what began the night before. */
 export function blocksOf(items: CalendarItem[], day: string): Block[] {
@@ -30,16 +43,14 @@ export function blocksOf(items: CalendarItem[], day: string): Block[] {
       const end = item.endsAt ? minutes(item.endsAt) : start + EVENT
       const isOvernight = end <= start
       if (item.day === day) {
-        return [{ item, start, end: isOvernight ? DAY : end }]
+        return [{ item, isRest: false, start, end: isOvernight ? DAY : end }]
       }
-      return isOvernight && end > 0 && addDays(item.day, 1) === day
-        ? [{ item, start: 0, end }]
-        : []
+      return isRestOn(item, day) ? [{ item, isRest: true, start: 0, end }] : []
     })
-    .map(({ item, ...block }) => {
+    .map(({ item, isRest, ...block }) => {
       const start = Math.min(block.start, DAY - SHORTEST)
       const end = Math.min(Math.max(block.end, start + SHORTEST), DAY)
-      return { item, start, end, lane: 0, lanes: 1 }
+      return { item, isRest, start, end, lane: 0, lanes: 1 }
     })
     .sort((a, b) => a.start - b.start || b.end - a.end)
 

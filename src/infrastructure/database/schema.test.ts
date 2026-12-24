@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm"
 
 import { createTestDatabase } from "./test-database.ts"
 import {
+  circleEvents,
   circleMembers,
   circles,
   linkedAccounts,
@@ -82,6 +83,13 @@ test("the database itself refuses broken circles", async (t) => {
         .values({ circleId, userId: ali.id, role: "owner" }),
     "deleting the owner's account": () =>
       db.delete(users).where(eq(users.id, siti.id)),
+    "an unknown role in the history": () =>
+      db.insert(circleEvents).values({
+        circleId,
+        action: "role_changed",
+        subject: "Ali",
+        toRole: "raja",
+      }),
     "a person linked to a non-member": () =>
       db
         .insert(persons)

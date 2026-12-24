@@ -38,6 +38,7 @@ export function ItemChip({
   colors,
   onPress,
   isBlock,
+  isRest,
   className,
   style,
 }: {
@@ -46,10 +47,15 @@ export function ItemChip({
   onPress: (item: CalendarItem) => void
   /** As tall as it lasts: the title wraps, with the hours below it. */
   isBlock?: boolean
+  /** On the morning after it began. */
+  isRest?: boolean
   className?: string
   style?: React.CSSProperties
 }) {
-  const time = item.startsAt && formatTime(item.startsAt)
+  const time =
+    isRest && item.endsAt
+      ? `hingga ${formatTime(item.endsAt)}`
+      : item.startsAt && formatTime(item.startsAt)
   return (
     <Button
       variant="ghost"
@@ -70,7 +76,7 @@ export function ItemChip({
           <span className="font-medium">{item.title}</span>
           <span className="block">
             {time}
-            {item.endsAt ? ` – ${formatTime(item.endsAt)}` : null}
+            {item.endsAt && !isRest ? ` – ${formatTime(item.endsAt)}` : null}
           </span>
         </span>
       ) : (

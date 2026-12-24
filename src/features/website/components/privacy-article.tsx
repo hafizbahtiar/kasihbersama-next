@@ -83,14 +83,6 @@ export function PrivacyArticle() {
             lebih 30 hari.
           </li>
           <li>
-            <span className="text-foreground">Senarai:</span> nama senarai dan
-            isinya, jumlah, unit, harga, siapa yang menciptanya dan siapa yang
-            menanda setiap perkara. Semua ahli circle boleh melihatnya. Nama
-            senarai kekal dalam sejarah circle selepas dipadam, tetapi bukan
-            isinya. Senarai untuk anda sahaja tidak dilihat ahli lain, dan
-            dipadam terus.
-          </li>
-          <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
             ulangan, tempat, label, nota dan siapa yang menambahnya. Semua ahli
             circle yang anda pilih boleh melihatnya. Nama, tarikh, masa dan

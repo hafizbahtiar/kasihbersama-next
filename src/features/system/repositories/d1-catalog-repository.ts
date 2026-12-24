@@ -92,23 +92,12 @@ export class D1CatalogRepository implements CatalogRepository {
   }
 
   async rename(level: CatalogLevel, id: string, name: string) {
-    const { table, parent } = TABLES[level]
-    const taken = await this.db
-      .select({ id: table.id })
-      .from(table)
-      .where(
-        and(
-          isNamed(table.name, name),
-          sql`${table.id} <> ${id}`,
-          sql`${parent} = (select ${parent} from ${table} where ${table.id} = ${id})`
-        )
-      )
-      .get()
-    if (taken) {
-      return false
-    }
-    await this.db.update(table).set({ name }).where(eq(table.id, id))
-    return true
+    const { table } = TABLES[level]
+    // The unique index refuses a name that is taken, also for two at once.
+    const renamed = await this.db.all(sql`
+      update or ignore ${table} set name = ${name} where id = ${id}
+      returning id`)
+    return renamed.length > 0
   }
 
   async setActive(level: CatalogLevel, id: string, isActive: boolean) {

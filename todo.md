@@ -17,11 +17,13 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
   - **25 Dis 2026:** Dibetulkan. Senarai yang mencampurkan acara peribadi dan circle ditolak; kalendar tidak pernah menghantarnya.
 - [x] **M3** — Dedupe/canonicalise `ids` dalam `find()`; tambah rate limit untuk `edit` dan `remove`. Fail: `event-service.ts:84-166`
   - **25 Dis 2026:** Dibetulkan. Acara yang disebut berkali-kali diubah sekali sahaja. Had 500 perubahan sehari.
-- [-] **L13** — Hasilkan continuation item untuk overnight event (day esok, 00:00 → endsAt) supaya list/day dialog/month/overview konsisten; betulkan label/day dalam week grid. Fail: `calendar/lib/calendar.ts:139,148-160,50-53`, `week-grid.tsx:117-131`, `item-chip.tsx:52-75`, `item-details.tsx:25-34`
+- [x] **L13** — Hasilkan continuation item untuk overnight event (day esok, 00:00 → endsAt) supaya list/day dialog/month/overview konsisten; betulkan label/day dalam week grid. Fail: `calendar/lib/calendar.ts:139,148-160,50-53`, `week-grid.tsx:117-131`, `item-chip.tsx:52-75`, `item-details.tsx:25-34`
   - **25 Dis 2026:** Tidak perlu. Disengajakan: acara malam yang tamat selepas tengah malam milik hari ia bermula. Jadual minggu menyambungnya.
   - **Verifikasi:** Reka bentuk diterima. Residu UI kecil: blok sambungan week grid masih papar label masa asal (`20:00 – 01:00` dalam kotak 00:00–01:00) dan `ItemDetails` tunjuk tarikh hari mula (Ahad) bila diklik dari kolum Isnin; day dialog Isnin tak senaraikannya.
-- [ ] **L14** — Simpan explicit `group_id` untuk salinan multi-circle; group ikut itu (bukan `createdBy` yang boleh NULL). Fail: `calendar/lib/calendar.ts:212-229`, `schema/calendar.ts:75`
+  - **Semakan akhir (25 Dis 2026):** Label sambungan kini `hingga 1 pagi`, dan hari esoknya menyenaraikannya dalam dialog hari (juga pada 1 hb dalam paparan bulan). Butiran kekal menunjukkan tarikh mula, dengan masa `… esoknya`: itu tarikh acara yang sebenar.
+- [x] **L14** — Simpan explicit `group_id` untuk salinan multi-circle; group ikut itu (bukan `createdBy` yang boleh NULL). Fail: `calendar/lib/calendar.ts:212-229`, `schema/calendar.ts:75`
   - **25 Dis 2026:** Ditangguhkan. Penting hanya apabila akaun boleh dipadam. Ciri itu belum ada; selesaikan bersama ciri itu.
+  - **Semakan akhir (25 Dis 2026):** Dibetulkan tanpa lajur baharu: salinan yang sama tanpa pencipta kini dicantumkan juga (`groupEvents`). `group_id` tidak perlu: salinan memang sengaja berpisah apabila isinya berbeza. Ada test.
 - [x] **L15** — Betulkan `readEventFields` supaya field hilang jadi `null`, bukan string `"null"`. Fail: `calendar/components/event-fields.tsx:92-103`
   - **25 Dis 2026:** Dibetulkan. Medan yang tiada menjadi kosong.
 - [x] **L16** — Semak `typeof` dalam `parse()` sebelum coercion; reject nilai bukan-string. Fail: `event-service.ts:179-235`
@@ -34,6 +36,7 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 - [x] **M5** — Guard statement 2–4 dalam `changePassword` batch pada update credential berjaya. Fail: `auth/repositories/d1-auth-repository.ts:240-268`
   - **25 Dis 2026:** Dibetulkan. Setiap langkah selepas kata laluan hanya berlaku jika kata laluan itu benar-benar bertukar.
   - **Verifikasi:** Residu kecil: `changePassword` pulangkan `true` jika credential berubah walaupun update `session_tokens` 0 row (boleh ter-log keluar, bukan keselamatan).
+  - **Semakan akhir (25 Dis 2026):** Residu disemak, tidak diubah: `true` itu betul kerana kata laluan memang sudah bertukar. Memulangkan `false` akan memberitahu orang itu sebaliknya.
 - [x] **M6** — Condition `deleteLinks` dalam `changeEmail` pada update email berjaya. Fail: `d1-auth-repository.ts:216-238`
   - **25 Dis 2026:** Dibetulkan. Pautan dipadam hanya jika e-mel benar-benar bertukar.
 - [x] **M7** — Betulkan mesej/return `changeEmail` bila target email sudah ada akaun (jangan janji link dihantar). Fail: `auth/services/auth-service.ts:265-285`, `auth/components/email-settings.tsx:38-40`
@@ -65,11 +68,13 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 - [x] **M13** — Guna `.returning()`/affected rows dalam postcode & catalog `update`/`rename`/`setActive`; map unique conflict ke domain error. Fail: `d1-postcode-repository.ts:47-72`, `d1-catalog-repository.ts:94-117`
   - **25 Dis 2026:** Dibetulkan. Poskod yang tiada kini memberi ralat. Katalog sudah menyemaknya sebelum ini.
   - **Verifikasi:** Residu kecil: `catalog.rename`/`setActive` masih pre-check + update tanpa `.returning()`; race dua admin boleh lempar unique error mentah.
+  - **Semakan akhir (25 Dis 2026):** Residu dibetulkan: `rename` ialah satu `update or ignore … returning`, jadi index unik yang memutuskan. Dua serentak diuji. `setActive` tidak menyentuh nama, jadi tiada konflik unik.
 - [x] **M14** — Preflight semak `DATA_KEY`/`RESEND_API_KEY`; tambah `DATA_KEY` dalam `.env.example`; strip trailing dot untuk `LOCAL_HOST`. Fail: `scripts/check-deploy.mjs:6-13`, `config/env.ts:13-33`, `.env.example`
   - **25 Dis 2026:** Dibetulkan. `secrets.required` dalam `wrangler.jsonc` menghentikan deploy. `DATA_KEY` ada dalam `.env.example`.
 - [x] **L17** — Tambah CHECK `email = lower(email)` untuk `circle_invitations` dan CHECK enum untuk `circle_events`. Fail: `schema/circle.ts:89-164`
   - **25 Dis 2026:** Dibetulkan. Kedua-dua CHECK ditambah.
   - **Verifikasi:** `circle_invitations.email` lowercase + `circle_events.action` CHECK ada; `from_role`/`to_role` masih tiada CHECK SQL.
+  - **Semakan akhir (25 Dis 2026):** Residu dibetulkan: CHECK untuk `from_role` dan `to_role` ditambah dalam `0000_init`. Ada test.
 - [x] **L18** — Tambah index `profile_shares_user_idx`, `tasks_created_by_idx`, `tasks_completed_by_idx` (migration baru). Fail: `schema/personal.ts:89-104`, `schema/task.ts:29-37`
   - **25 Dis 2026:** Dibetulkan. Tiga index ditambah.
 - [x] **L21** — Bungkus `JSON.parse` dalam `seed-superadmin` dengan try/catch; `chmodSync(CREDENTIALS.md, 0o600)` selepas tulis. Fail: `scripts/seed-superadmin.mjs:52,78-96`
@@ -99,9 +104,11 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 - [x] **L19** — Unique index nama authenticator; batch `renewBackupCodes` spend+replace; batch connect+pass. Fail: `auth/services/second-step-service.ts:77-81,119-152,182-195`
   - **25 Dis 2026:** Dibetulkan. Nama peranti unik dalam pangkalan data. Selebihnya hanya menghabiskan satu kod jika gagal di tengah jalan.
   - **Verifikasi:** Residu kecil: `renewBackupCodes` masih `spendCode()` kemudian `replaceBackupCodes()` (dua concurrent renew → set pertama invalid); `addAnother` boleh habiskan kod jika insert conflict.
+  - **Semakan akhir (25 Dis 2026):** Residu disemak, tidak diubah: dua permintaan perlukan dua kod sah daripada orang yang sama, dan set terakhir yang sah. Kod aplikasi yang terpakai diganti dalam 30 saat. Tiada pintu terbuka.
 - [x] **L25** — Tambah `ownerId`/`circleId` pada predikat repo kenderaan; pilih kolum selamat dalam `listShared`. Fail: `vehicles/repositories/d1-vehicle-repository.ts:82-99,143-208`, `vehicles/services/vehicle-service.ts:251-257`
   - **25 Dis 2026:** Dibetulkan. Nombor casis dan enjin tidak lagi dibaca untuk circle. Pemilik tetap disemak dalam service.
   - **Verifikasi:** `listShared` pilih null chassis/engine di SQL; repo masih guna `id` sahaja, owner/circle check kekal di service.
+  - **Semakan akhir (25 Dis 2026):** Residu disemak, tidak diubah: pemilik kenderaan tidak pernah bertukar, jadi predikat tambahan tidak boleh gagal selepas semakan service. Perkongsian dikawal oleh FK keahlian.
 
 ## P2 — Produk & Kualiti
 
@@ -114,6 +121,7 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 
 - [ ] **I1** — Review CSP `script-src 'unsafe-inline'` (kekal text nodes; pertimbang hash/nonce). Fail: `next.config.ts:8-17`
   - **25 Dis 2026:** Ditangguhkan. Perlu keputusan: menyekat skrip sebaris bermakna setiap halaman dibina semula pada setiap lawatan.
+  - **Semakan akhir (25 Dis 2026):** Disemak semula: tiada HTML mentah daripada pengguna dirender. Nonce memerlukan setiap halaman dibina pada setiap lawatan. Menunggu keputusan pemilik; cadangan: kekalkan.
 - [-] **I2** — Dokumen/ubah `staticAssetsIncrementalCache` sebelum aktifkan ISR. Fail: `open-next.config.ts`
   - **25 Dis 2026:** Tidak perlu. Tiada halaman yang dimuat semula secara berkala. Konfigurasi sudah menerangkannya; log ralatnya tidak menjejaskan apa-apa.
 - [-] **I3** — Cipta `src/infrastructure/database/rollbacks/` + rollback SQL untuk migration baru. Fail: `scripts/db.mjs:19,143-147`
@@ -129,7 +137,7 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 
 ## Verifikasi ciri baharu (25 Dis 2026)
 
-- [x] **Lists** (`src/features/lists`) — tenant/role via `holds(actor)` SQL, `id` item UUID + `on conflict do nothing` (retry idempotent), personal owner-scoped; nota kecil: `rename` untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
+- [x] **Lists** (`src/features/lists`) (**ciri ini dibuang pada 25 Dis 2026**; kod terakhir dalam commit `ec694f7`) — tenant/role via `holds(actor)` SQL, `id` item UUID + `on conflict do nothing` (retry idempotent), personal owner-scoped; nota kecil: `rename` untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
 - [x] **Avatar/R2** (`src/app/avatars/[avatarId]/route.ts`, `src/infrastructure/storage`, `avatar-service.ts`) — bucket private, route semak sesi + `canSee`, JPEG magic + 800 KB + rate limit 20/hari, id baharu setiap tukar, fail lama dipadam, `avatar_id` unique.
 - [x] **Personal tasks** — owner-scoped, optimistic concurrency, `completeOnce` batch, cleanup selepas 30 hari.
 - [x] **Repeat tasks/events** — diuji termasuk 29 Feb dan sempadan tahun (212 test lulus).
@@ -141,6 +149,7 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 - [x] Semua item P1 siap + test cover untuk setiap fix (terutama calendar multi-circle & auth batch).
 - [x] `npm run typecheck` lulus.
 - [x] `npm run lint` lulus.
-- [x] `npm test` lulus (semua test, 212/212).
+- [x] `npm test` lulus (semua test, 214/214).
 - [x] `vulnerable.md` dikemas kini — tanda item yang siap/berubah.
 - [x] Verifikasi bebas (25 Dis 2026) selesai — 31 `[x]` disahkan, 12 `[-]` diterima, 2 ditangguh; residu kecil dicatat.
+- [x] Semakan akhir (25 Dis 2026): L14 dan residu L13, L17, M13 dibetulkan; residu M5, L19, L25 tidak perlu diubah. Tinggal **I1**, yang memerlukan keputusan.

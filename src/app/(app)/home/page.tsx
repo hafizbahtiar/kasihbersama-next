@@ -14,8 +14,6 @@ import { NoCircles } from "@/features/circles/components/create-circle"
 import { ReceivedInvitations } from "@/features/circles/components/received-invitations"
 import { colorsOf } from "@/features/circles/lib/colors"
 import { getCircleService } from "@/features/circles/services"
-import { ListsBoard } from "@/features/lists/components/lists-board"
-import { getListService } from "@/features/lists/services"
 import { getPersonService } from "@/features/persons/services"
 import { TasksTable } from "@/features/tasks/components/tasks-table"
 import { sortMyTasks } from "@/features/tasks/lib/my-tasks"
@@ -35,26 +33,23 @@ export default async function HomePage() {
   const today = inMalaysia(new Date()).day
   const days = upcomingDays(today)
   const period = [today, days[days.length - 1]] as const
-  const [circles, invitations, ownTasks, ownEvents, ownLists] =
-    await Promise.all([
-      service.listCircles(user),
-      service.listReceivedInvitations(user),
-      getPersonalTaskService().list(user),
-      getEventService().listOwn(user, ...period),
-      getListService().list(user, null),
-    ])
+  const [circles, invitations, ownTasks, ownEvents] = await Promise.all([
+    service.listCircles(user),
+    service.listReceivedInvitations(user),
+    getPersonalTaskService().list(user),
+    getEventService().listOwn(user, ...period),
+  ])
   // shortcut: a few queries for each circle, which the plan keeps to a few.
   const places = await Promise.all(
     circles.map(async (circle) => {
-      const [details, persons, tasks, events, lists] = await Promise.all([
+      const [details, persons, tasks, events] = await Promise.all([
         service.getCircle(user, circle.id),
         getPersonService().list(user, circle.id),
         getTaskService().list(user, circle.id),
         getEventService().list(user, circle.id, ...period),
-        getListService().list(user, circle.id),
       ])
       const members = details?.members ?? []
-      return { circle, members, persons, tasks, events, lists }
+      return { circle, members, persons, tasks, events }
     })
   )
   const { mine, free } = sortMyTasks(user.id, places, ownTasks)
@@ -82,11 +77,8 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="group/page space-y-10">
-      {/* On a phone, an open list needs the room. */}
-      <div className="max-sm:group-has-data-list-open/page:hidden">
-        <AccountGreeting user={user} />
-      </div>
+    <div className="space-y-10">
+      <AccountGreeting user={user} />
       {invitations.length ? (
         <ReceivedInvitations invitations={invitations} />
       ) : null}
@@ -110,19 +102,6 @@ export default async function HomePage() {
                 },
               ]
             : []),
-          {
-            id: "lists",
-            title: "Senarai",
-            content: (
-              <ListsBoard
-                places={[
-                  { circle: null, lists: ownLists },
-                  ...places.map(({ circle, lists }) => ({ circle, lists })),
-                ]}
-                user={user}
-              />
-            ),
-          },
           {
             id: "events",
             title: "Acara",

@@ -129,6 +129,16 @@ test("no name is listed twice, and only sound values are kept", async () => {
   // Its own name in another spelling is not a duplicate.
   await catalog.rename(admin, "brand", perodua.id, "PERODUA")
   assert.equal((await catalog.listBrands(admin)).length, 2)
+
+  // Two at once for the same name: one gets it, the other is told why not.
+  const results = await Promise.allSettled(
+    (await catalog.listBrands(admin)).map(({ id }) =>
+      catalog.rename(admin, "brand", id, "Baharu")
+    )
+  )
+  const [failed, ...others] = results.filter((it) => it.status === "rejected")
+  assert.ok(failed && !others.length)
+  assert.ok(code("system.duplicate")(failed.reason))
 })
 
 test("a postcode answers with its towns, unless switched off", async () => {

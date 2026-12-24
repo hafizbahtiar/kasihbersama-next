@@ -61,9 +61,6 @@ export type CircleAction =
   | "event_added"
   | "event_updated"
   | "event_removed"
-  | "list_added"
-  | "list_renamed"
-  | "list_removed"
 
 export type CircleEvent = {
   id: string

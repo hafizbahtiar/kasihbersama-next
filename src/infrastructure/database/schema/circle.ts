@@ -14,6 +14,8 @@ import {
 import { users } from "./auth.ts"
 import { createdAt, id, isOneOf, timestamp } from "./columns.ts"
 
+const ROLES = ["owner", "admin", "caregiver", "viewer"]
+
 /**
  * A circle is the tenant. Every table holding family data carries `circle_id`,
  * and points at another tenant table through (id, circle_id), so the database
@@ -71,10 +73,7 @@ export const circleMembers = sqliteTable(
     uniqueIndex("circle_members_owner_key")
       .on(t.circleId)
       .where(sql`${t.role} = 'owner'`),
-    check(
-      "circle_members_role_valid",
-      sql`${t.role} in ('owner', 'admin', 'caregiver', 'viewer')`
-    ),
+    check("circle_members_role_valid", isOneOf(t.role, ROLES)),
     check(
       "circle_members_color_valid",
       sql`${t.color} in ('teal', 'blue', 'violet', 'pink', 'red', 'orange', 'lime', 'cyan')`
@@ -139,9 +138,6 @@ const CIRCLE_ACTIONS = [
   "event_added",
   "event_updated",
   "event_removed",
-  "list_added",
-  "list_renamed",
-  "list_removed",
 ] as const
 
 /** Who changed what in a circle. Only ever added to. */
@@ -164,6 +160,8 @@ export const circleEvents = sqliteTable(
     index("circle_events_circle_idx").on(t.circleId, t.createdAt),
     index("circle_events_actor_idx").on(t.actorId),
     check("circle_events_action_valid", isOneOf(t.action, CIRCLE_ACTIONS)),
+    check("circle_events_from_role_valid", isOneOf(t.fromRole, ROLES)),
+    check("circle_events_to_role_valid", isOneOf(t.toRole, ROLES)),
   ]
 )
 

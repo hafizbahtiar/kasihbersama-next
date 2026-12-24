@@ -10,8 +10,8 @@
 
 ## Semakan semula (25 Dis 2026)
 
-Setiap penemuan di bawah disemak dalam kod. 31 dibetulkan, 12 tidak perlu dibetulkan, 2
-ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod sebelum pembetulan.
+Setiap penemuan di bawah disemak dalam kod. 32 dibetulkan, 12 tidak perlu dibetulkan, 1
+ditangguhkan (I1). Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod sebelum pembetulan.
 
 **Verifikasi bebas (25 Dis 2026):** kesemua 31 pembetulan disemak semula dalam kod terkini; 12
 `Tidak perlu` diterima dengan justifikasi; 2 ditangguhkan. Branch semasa `development`. Static
@@ -64,7 +64,7 @@ baharu yang masuk selepas audit dicatat selepas jadual.
 | I3 | Tidak perlu | Folder diperlukan hanya pada migrasi kedua, dan `db:down` memberitahunya. |
 | I5 | Tidak perlu | Jika sesi gagal dibuat, passkey itu masih boleh digunakan sekali lagi. |
 | I6 | Tidak perlu | Service sudah membuang baris kosong dan menyemak tahun. |
-| L14 | Ditangguhkan | Penting hanya apabila akaun boleh dipadam. Ciri itu belum ada; selesaikan bersama ciri itu. |
+| L14 | Dibetulkan | Salinan yang sama tanpa pencipta kini dicantumkan juga, tanpa lajur baharu. |
 | I1 | Ditangguhkan | Perlu keputusan: menyekat skrip sebaris bermakna setiap halaman dibina semula pada setiap lawatan. |
 
 ### Residu selepas verifikasi bebas (25 Dis 2026)
@@ -77,7 +77,15 @@ baharu yang masuk selepas audit dicatat selepas jadual.
 - **M13** — `catalog.rename`/`setActive` masih pre-check + update tanpa `.returning()`; race dua admin boleh lempar unique error mentah.
 - **L10** — Fallback `"unknown"` dalam `client-ip.ts` dikekalkan (didokumen).
 - **M10** — Trigger `users_suspended` masih di hujung `0000_init.sql`; mitigasi: `scripts/db.test.mjs` assert kewujudannya selepas `db:up`.
-- **Masih terbuka:** **L14** (ditangguh bersama ciri padam akaun) dan **I1** (CSP `'unsafe-inline'`, ditangguh).
+
+**Semakan akhir (25 Dis 2026), 214 test lulus:**
+
+- **Dibetulkan:** L14, dan residu L13 (label serta dialog hari esoknya), L17 (CHECK peranan) dan
+  M13 (`rename` diputuskan oleh index unik).
+- **Disemak, tidak perlu diubah:** residu M5 (kata laluan memang bertukar, jadi `true` betul), L19
+  (perlukan dua kod sah daripada orang yang sama; set terakhir yang sah), L25 (pemilik kenderaan
+  tidak pernah bertukar), L10 dan M10 (diterima seperti di atas).
+- **Masih terbuka:** hanya **I1** (CSP `'unsafe-inline'`), menunggu keputusan pemilik.
 
 ---
 
@@ -555,7 +563,7 @@ baharu yang masuk selepas audit dicatat selepas jadual.
 
 Ciri yang masuk selepas audit asal turut disemak — tiada CRITICAL/HIGH.
 
-- **Lists** (`src/features/lists`): tenant/role disemak dalam SQL melalui `holds(actor)`; id item UUID + `on conflict (id) do nothing` untuk retry idempotent; personal list owner-scoped; `done_by` diisi hanya pada tick pertama. Nota kecil: `rename` dibenarkan untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
+- **Lists** (`src/features/lists`) (**ciri ini dibuang pada 25 Dis 2026**; kod terakhir dalam commit `ec694f7`): tenant/role disemak dalam SQL melalui `holds(actor)`; id item UUID + `on conflict (id) do nothing` untuk retry idempotent; personal list owner-scoped; `done_by` diisi hanya pada tick pertama. Nota kecil: `rename` dibenarkan untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
 - **Avatar** (`src/features/profile/.../avatar-*`, `src/app/avatars/[avatarId]/route.ts`, `src/infrastructure/storage`): bucket R2 `FILES` private; route semak sesi + `canSee` (diri atau ahli circle yang sama, circle belum dipadam); `Cache-Control: private, immutable`; JPEG magic + had 800 KB + rate limit 20/hari; id baharu setiap tukar, fail lama dipadam selepas DB berubah; `users.avatar_id` unique.
 - **Personal tasks** (`src/features/tasks/services/personal-task-service.ts`, `d1-personal-task-repository.ts`): owner-scoped, optimistic concurrency (`isUnchanged`), `completeOnce` dalam satu batch, cleanup selepas 30 hari.
 - **Repeat tasks/events** (`src/features/tasks/lib/repeat.ts`, `calendar/lib/event-time.ts`): diuji (212 test lulus), termasuk 29 Feb dan sempadan tahun.

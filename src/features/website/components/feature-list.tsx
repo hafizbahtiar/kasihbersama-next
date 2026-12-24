@@ -13,11 +13,6 @@ const FEATURES: {
       "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya. Boleh berulang setiap minggu, bulan atau tahun, seperti hantar anak ke sekolah atau bayar bil.",
   },
   {
-    title: "Senarai",
-    description:
-      "Barang dapur dengan jumlah, harga dan jumlah belanja, atau apa-apa yang ditanda satu demi satu. Kongsi dengan keluarga, atau simpan untuk diri sendiri.",
-  },
-  {
     title: "Kenderaan",
     description:
       "Tarikh cukai jalan dan insurans, serta sejarah servis. Milik anda sendiri, dan anda pilih circle yang boleh melihatnya.",

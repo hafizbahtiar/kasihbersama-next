@@ -203,12 +203,12 @@ test("one event in several circles shows once, until they differ", () => {
       ["a: A", "b: B", "mine: Saya sahaja"]
     )
   }
-  // Nobody known to have made both, or made twice in one circle.
+  // Its maker's account is gone. Made twice in one circle, it was meant.
   const orphan = { createdBy: null }
   assert.equal(
     show(source("A", [event("a", orphan)]), source("B", [event("b", orphan)]))
       .length,
-    3
+    2
   )
   assert.equal(show(source("A", [event("a"), event("a2")])).length, 3)
 })

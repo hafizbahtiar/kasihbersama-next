@@ -53,10 +53,10 @@ export function daysOf(day: string, range: CalendarRange) {
   )
 }
 
-/** Also the night before a week, which its first morning may be the end of. */
+/** Also the night before, which the first morning may be the end of. */
 export function itemDays({ day, range }: CalendarPeriod) {
   const days = daysOf(day, range)
-  return range === "week" ? [addDays(days[0], -1), ...days] : days
+  return [addDays(days[0], -1), ...days]
 }
 
 /**
@@ -216,15 +216,15 @@ const vehicleItems = (vehicle: Vehicle, circle?: Circle) =>
   )
 
 /**
- * One person's same event in several circles is one event. Once a circle
- * changes its own, they differ and show apart.
+ * One person's same event in several circles is one event, also after that
+ * account is gone. Once a circle changes its own, they differ and show apart.
  */
 function groupEvents(sources: CalendarSource[], ownEvents: FamilyEvent[]) {
   const groups = new Map<string, EventRef[]>()
   for (const { circle, events } of sources) {
     for (const event of events) {
       const { id, createdBy, ...content } = event
-      const key = createdBy ? JSON.stringify([createdBy, content]) : id
+      const key = JSON.stringify([createdBy, content])
       const group = groups.get(key)
       if (!group) {
         groups.set(key, [{ circle, event }])

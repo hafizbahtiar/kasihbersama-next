@@ -113,22 +113,25 @@ export function WeekGrid({
             {HOURS.map((hour) => (
               <div key={hour} className="h-12 border-b border-border/60" />
             ))}
-            {blocksOf(items, day).map(({ item, start, end, lane, lanes }) => (
-              <ItemChip
-                key={item.id}
-                item={item}
-                colors={colors}
-                onPress={onItem}
-                isBlock
-                className="absolute items-start overflow-hidden border border-card"
-                style={{
-                  top: (start / 60) * HOUR_PX,
-                  height: ((end - start) / 60) * HOUR_PX,
-                  left: `${(lane / lanes) * 100}%`,
-                  width: `${100 / lanes}%`,
-                }}
-              />
-            ))}
+            {blocksOf(items, day).map(
+              ({ item, isRest, start, end, lane, lanes }) => (
+                <ItemChip
+                  key={item.id}
+                  item={item}
+                  colors={colors}
+                  onPress={onItem}
+                  isBlock
+                  isRest={isRest}
+                  className="absolute items-start overflow-hidden border border-card"
+                  style={{
+                    top: (start / 60) * HOUR_PX,
+                    height: ((end - start) / 60) * HOUR_PX,
+                    left: `${(lane / lanes) * 100}%`,
+                    width: `${100 / lanes}%`,
+                  }}
+                />
+              )
+            )}
           </div>
         ))}
       </div>

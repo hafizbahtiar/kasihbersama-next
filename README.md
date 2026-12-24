@@ -70,7 +70,6 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `circles`  | Family circles, invitations, four roles, handing over ownership, history                   |
 | `persons`  | Profiles of the family, with or without an account                                         |
 | `tasks`    | What needs doing, once or every week, month or year, for whom, by when, by whom            |
-| `lists`    | Shopping lists and checklists to tick off, in a circle or private                          |
 | `calendar` | One calendar of all that has a date, in every circle and for oneself, with public holidays |
 | `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow          |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what             |

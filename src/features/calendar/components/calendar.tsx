@@ -31,6 +31,7 @@ import {
   listItems,
   stepDay,
 } from "../lib/calendar"
+import { isRestOn } from "../lib/week-grid"
 import { NO_HOLIDAYS, unknownYears } from "../lib/holidays"
 import type { CalendarItem, CalendarPeriod, EventRef } from "../types/calendar"
 import { CalendarFilter } from "./calendar-filter"
@@ -99,7 +100,8 @@ export function Calendar(props: CalendarProps) {
             }
           >
             <DayItems
-              items={items.filter((item) => item.day === dialog.day)}
+              day={dialog.day}
+              items={items}
               colors={colors}
               onItem={(item) => setDialog({ kind: "item", item })}
             />
@@ -304,22 +306,31 @@ function CalendarView({
 }
 
 function DayItems({
+  day,
   items,
   colors,
   onItem,
 }: {
+  day: string
+  /** Of the whole period. */
   items: CalendarItem[]
   colors: Record<string, CircleColor>
   onItem: (item: CalendarItem) => void
 }) {
-  return items.length ? (
+  // What still goes on from the night before comes first.
+  const shown = [
+    ...items.filter((item) => isRestOn(item, day)),
+    ...items.filter((item) => item.day === day),
+  ]
+  return shown.length ? (
     <div className="flex flex-col gap-1.5">
-      {items.map((item) => (
+      {shown.map((item) => (
         <ItemChip
           key={item.id}
           item={item}
           colors={colors}
           onPress={onItem}
+          isRest={item.day !== day}
           className="gap-2 rounded-md px-3 py-2 text-sm"
         />
       ))}
