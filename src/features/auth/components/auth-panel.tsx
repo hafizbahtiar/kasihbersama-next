@@ -1,9 +1,9 @@
-import { CalendarDaysIcon, ListChecksIcon, PillIcon } from "lucide-react"
+import { CalendarDaysIcon, ListChecksIcon, UsersRoundIcon } from "lucide-react"
 
 const FEATURES = [
   { icon: ListChecksIcon, text: "Tugasan keluarga, dengan nama dan tarikh" },
-  { icon: PillIcon, text: "Ubat, bacaan vital dan rekod kesihatan" },
   { icon: CalendarDaysIcon, text: "Giliran menjaga untuk setiap minggu" },
+  { icon: UsersRoundIcon, text: "Hanya ahli yang dijemput boleh melihatnya" },
 ]
 
 export function AuthPanel() {
@@ -11,7 +11,7 @@ export function AuthPanel() {
     <aside className="hidden flex-col justify-center bg-primary p-12 text-primary-foreground lg:flex xl:p-16">
       <div className="max-w-md space-y-8">
         <h2 className="font-heading text-3xl leading-tight font-semibold tracking-tight text-balance xl:text-4xl">
-          Jaga orang tersayang bersama-sama, bukan seorang diri.
+          Urus hal keluarga bersama-sama, bukan seorang diri.
         </h2>
         <ul className="space-y-4">
           {FEATURES.map(({ icon: Icon, text }) => (

@@ -7,6 +7,7 @@ import {
   circleMembers,
   circles,
   persons,
+  shifts,
   tasks,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
@@ -34,7 +35,23 @@ export class D1CircleRepository implements CircleRepository {
       .from(circleMembers)
       .innerJoin(circles, eq(circles.id, circleMembers.circleId))
       .where(and(eq(circleMembers.userId, userId), isNull(circles.deletedAt)))
-      .orderBy(asc(circles.name))
+      .orderBy(
+        sql`${circleMembers.position} is null`,
+        asc(circleMembers.position),
+        asc(circles.name)
+      )
+  }
+
+  async reorder(userId: string, circleIds: string[]) {
+    await this.db
+      .update(circleMembers)
+      .set({
+        position: sql`(
+          select key from json_each(${JSON.stringify(circleIds)})
+          where value = ${circleMembers.circleId}
+        )`,
+      })
+      .where(eq(circleMembers.userId, userId))
   }
 
   async findForUser(circleId: string, userId: string) {
@@ -90,7 +107,8 @@ export class D1CircleRepository implements CircleRepository {
   }
 
   async listEvents(circleId: string) {
-    const isTask = sql`${circleEvents.action} glob 'task_*'`
+    const isWork = sql`(${circleEvents.action} glob 'task_*'
+      or ${circleEvents.action} glob 'shift_*')`
     const latest = (kind: SQL) =>
       this.db
         .select({
@@ -108,12 +126,12 @@ export class D1CircleRepository implements CircleRepository {
         .orderBy(desc(circleEvents.createdAt))
         // shortcut: the latest 200 only, page them when a circle outgrows it.
         .limit(200)
-    // Counted apart, so busy tasks cannot push a role change out of sight.
-    const [taskEvents, otherEvents] = await Promise.all([
-      latest(isTask),
-      latest(sql`not ${isTask}`),
+    // Counted apart, so busy work cannot push a role change out of sight.
+    const [workEvents, otherEvents] = await Promise.all([
+      latest(isWork),
+      latest(sql`not ${isWork}`),
     ])
-    return [...taskEvents, ...otherEvents].sort(
+    return [...workEvents, ...otherEvents].sort(
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     )
   }
@@ -287,7 +305,7 @@ export class D1CircleRepository implements CircleRepository {
       )`,
       (recorded) => [
         this.db.insert(circleMembers).select(sql`
-          select ${circleId}, ${user.id}, ${role}, ${Date.now()}
+          select ${circleId}, ${user.id}, ${role}, ${Date.now()}, null
           where ${recorded}`),
         this.db
           .delete(circleInvitations)
@@ -342,7 +360,7 @@ export class D1CircleRepository implements CircleRepository {
       (recorded) => [
         this.withdrawInvitationsBy(target, recorded),
         // Viewers do no tasks: see `canDoTasks`.
-        ...(role === "viewer" ? [this.releaseTasks(target, recorded)] : []),
+        ...(role === "viewer" ? this.releaseWork(target, recorded) : []),
         this.setRole(target, role, recorded),
       ]
     )
@@ -446,23 +464,25 @@ export class D1CircleRepository implements CircleRepository {
   }
 
   /** Theirs become nobody's. Finished ones still say who finished them. */
-  private releaseTasks(member: MemberRef, recorded: SQL) {
-    return this.db
-      .update(tasks)
-      .set({ assigneeId: null })
-      .where(
-        and(
-          eq(tasks.circleId, member.circleId),
-          eq(tasks.assigneeId, member.userId),
-          recorded
+  private releaseWork(member: MemberRef, recorded: SQL) {
+    return [tasks, shifts].map((table) =>
+      this.db
+        .update(table)
+        .set({ assigneeId: null })
+        .where(
+          and(
+            eq(table.circleId, member.circleId),
+            eq(table.assigneeId, member.userId),
+            recorded
+          )
         )
-      )
+    )
   }
 
   private dropMember(member: MemberRef, recorded: SQL) {
     return [
       this.withdrawInvitationsBy(member, recorded),
-      this.releaseTasks(member, recorded),
+      ...this.releaseWork(member, recorded),
       this.db
         .update(persons)
         .set({ linkedUserId: null })

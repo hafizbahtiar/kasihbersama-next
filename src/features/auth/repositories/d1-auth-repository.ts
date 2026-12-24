@@ -231,9 +231,71 @@ export class D1AuthRepository implements AuthRepository {
       this.markVerified(owner),
       this.db.delete(sessions).where(sql`${sessions.userId} in ${owner}`),
       // Last: the statements above find the person through this row.
-      this.spendToken(tokenHash, "reset_password"),
+      this.deleteLinks(owner),
     ])
     return spent.length > 0
+  }
+
+  async changeEmail(tokenHash: string) {
+    const owner = this.tokenOwner(tokenHash, "change_email")
+    const newEmail = this.db
+      .select({ newEmail: emailTokens.newEmail })
+      .from(emailTokens)
+      .where(this.liveToken(tokenHash, "change_email"))
+    const [changed] = await this.db.batch([
+      this.db
+        .update(users)
+        .set({ email: sql`${newEmail}`, emailVerifiedAt: new Date() })
+        .where(
+          and(
+            sql`${users.id} in ${owner}`,
+            eq(users.status, "active"),
+            sql`not exists (select 1 from users taken where taken.email = ${newEmail})`
+          )
+        )
+        .returning({ id: users.id }),
+      // A reset link in the old inbox must not open the account any more.
+      this.deleteLinks(owner),
+    ])
+    return changed.length > 0
+  }
+
+  async changePassword({
+    userId,
+    oldHash,
+    newHash,
+    sessionTokenHash,
+    newSessionTokenHash,
+  }: Parameters<AuthRepository["changePassword"]>[0]) {
+    const [changed] = await this.db.batch([
+      this.db
+        .update(userCredentials)
+        .set({ passwordHash: newHash })
+        .where(
+          and(
+            eq(userCredentials.userId, userId),
+            eq(userCredentials.passwordHash, oldHash)
+          )
+        )
+        .returning({ userId: userCredentials.userId }),
+      this.db
+        .delete(sessions)
+        .where(this.otherSessions(userId, sessionTokenHash)),
+      this.db.delete(emailTokens).where(eq(emailTokens.userId, userId)),
+      this.db
+        .update(sessionTokens)
+        .set({ tokenHash: newSessionTokenHash })
+        .where(eq(sessionTokens.tokenHash, sessionTokenHash)),
+    ])
+    return changed.length > 0
+  }
+
+  /** Every unused link of this person, whatever it is for. */
+  private deleteLinks(owner: ReturnType<D1AuthRepository["tokenOwner"]>) {
+    return this.db
+      .delete(emailTokens)
+      .where(sql`${emailTokens.userId} in ${owner}`)
+      .returning({ userId: emailTokens.userId })
   }
 
   private insertPassword(passwordHash: string, who: ReturnType<typeof eq>) {

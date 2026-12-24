@@ -1,6 +1,7 @@
 # Kasih Bersama
 
-Families share the care of someone they love: who does what, for whom, and by when.
+Families run their shared life in one place: who does what, for whom, and by when. Caring for
+someone is one part of it, not the whole app.
 Full-stack Next.js 16 app on Cloudflare Workers, with a D1 database through Drizzle.
 Needs Node 22.18 or newer.
 
@@ -41,14 +42,17 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 
 ## What works today
 
-| Feature   | Does                                                                     |
-| --------- | ------------------------------------------------------------------------ |
-| `website` | Public home page, privacy policy and terms                               |
-| `auth`    | Register, verify email, log in, reset password, two-step login           |
-| `circles` | Family circles, invitations, four roles, handing over ownership, history |
-| `persons` | The people a circle cares for                                            |
-| `tasks`   | What needs doing, for whom, by when, and who will do it                  |
-| `shell`   | The frame around signed-in pages: sidebar, header and content card       |
+| Feature    | Does                                                                           |
+| ---------- | ------------------------------------------------------------------------------ |
+| `website`  | Public home page, privacy policy and terms                                     |
+| `auth`     | Register, log in, reset or change password, change email, two-step login       |
+| `circles`  | Family circles, invitations, four roles, handing over ownership, history       |
+| `persons`  | The people a circle cares for                                                  |
+| `tasks`    | What needs doing, for one person or the whole family, by when, by whom         |
+| `shifts`   | Who looks after whom, on which day and at what time, every week                |
+| `profile`  | A person's own name, phone and birth date, and which circle sees what          |
+| `vehicles` | A person's own vehicles, their papers and services, and which circle sees what |
+| `shell`    | The frame around signed-in pages: sidebar, header and content card             |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change
@@ -69,6 +73,10 @@ src/
 Routes are grouped by who sees them: `(website)` is public, `(auth)` holds login and
 account recovery, and `(app)` needs a signed-in user. Each page inside `(app)` calls
 `requireUser()` itself; its layout only adds the frame.
+
+Each part of a circle is its own page, such as `/circles/<id>/tasks`, listed under that circle
+in the sidebar; `/circles/<id>` is its overview. `src/features/circles/lib/sections.ts` names them and who may open them.
+Each person drags their circles into their own order, saved in `circle_members.position`.
 
 The sidebar can be dragged wider or narrower (double-click its edge to reset), and closed to
 icons with the button in the header or Ctrl/Cmd+B. Cookies remember both. On phones it opens

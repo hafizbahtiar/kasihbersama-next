@@ -11,7 +11,7 @@ import { users } from "./auth.ts"
 import { circleMembers, circles, persons } from "./circle.ts"
 import { createdAt, id, timestamp } from "./columns.ts"
 
-/** Something to do for one person being cared for. */
+/** Something to do, for one person or for the whole family. */
 export const tasks = sqliteTable(
   "tasks",
   {
@@ -19,7 +19,8 @@ export const tasks = sqliteTable(
     circleId: text()
       .notNull()
       .references(() => circles.id, { onDelete: "cascade" }),
-    personId: text().notNull(),
+    /** Null for the whole family. */
+    personId: text(),
     title: text().notNull(),
     /** A day in Malaysia as `YYYY-MM-DD`, not a moment. */
     dueOn: text(),

@@ -66,7 +66,7 @@ export function VerifyEmailForm() {
         </p>
       }
     >
-      <form onSubmit={onSubmit}>
+      <form method="post" onSubmit={onSubmit}>
         <FieldGroup>
           <FormError title="E-mel tidak disahkan" error={error} />
           <PasswordField />

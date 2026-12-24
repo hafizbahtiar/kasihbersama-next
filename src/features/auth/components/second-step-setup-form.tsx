@@ -90,7 +90,7 @@ export function SecondStepSetupForm({
       {...TEXTS[purpose]}
       footer={purpose === "required" ? <LogoutButton /> : undefined}
     >
-      <form onSubmit={onFinish}>
+      <form method="post" onSubmit={onFinish}>
         <ol className="list-decimal space-y-8 pl-5 marker:font-semibold">
           <li className="space-y-3">
             <p className="font-medium">

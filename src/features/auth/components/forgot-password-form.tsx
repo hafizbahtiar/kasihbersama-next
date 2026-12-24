@@ -43,7 +43,7 @@ export function ForgotPasswordForm() {
       description="Kami akan menghantar pautan untuk memilih kata laluan baharu."
       footer={footer}
     >
-      <form onSubmit={onSubmit}>
+      <form method="post" onSubmit={onSubmit}>
         <FieldGroup>
           <FormError title="Pautan tidak dihantar" error={error} />
           <EmailField />

@@ -118,6 +118,8 @@ test("outsiders, super admins included, see and change nothing", async () => {
   for (const user of [outsider, chief]) {
     assert.equal(await service.getCircle(user, circleId), undefined)
     assert.deepEqual(await service.listCircles(user), [])
+    assert.deepEqual(await service.listInvitations(user, circleId), [])
+    assert.deepEqual(await service.listEvents(user, circleId), [])
     const results = await Promise.allSettled([
       service.rename(user, circleId, "Milik saya"),
       service.delete(user, circleId),
@@ -293,13 +295,15 @@ test("only managers see emails, invitations and history", async () => {
   await fill()
   await service.invite(owner, circleId, outsider.email, "viewer")
   const seen = await service.getCircle(admin, circleId)
-  assert.equal(seen?.invitations.length, 1)
-  assert.ok(seen.events.length > 0 && seen.members.every((m) => m.email))
+  assert.equal((await service.listInvitations(admin, circleId)).length, 1)
+  assert.ok((await service.listEvents(admin, circleId)).length > 0)
+  assert.ok(seen?.members.every((m) => m.email))
   for (const user of [caregiver, viewer]) {
     const details = await service.getCircle(user, circleId)
     assert.equal(details?.members.length, 4)
     assert.ok(!JSON.stringify(details).includes("@example.com"))
-    assert.deepEqual([details.invitations, details.events], [[], []])
+    assert.deepEqual(await service.listInvitations(user, circleId), [])
+    assert.deepEqual(await service.listEvents(user, circleId), [])
   }
 })
 
@@ -348,4 +352,29 @@ test("circle names cannot be empty, hidden or official", async () => {
   await service.rename(owner, circleId, "Keluarga Haji Omar")
   assert.equal((await db.select().from(circles))[0].name, "Keluarga Haji Omar")
   assert.equal((await db.select().from(circleMembers)).length, 1)
+})
+
+test("everyone keeps their own order of circles", async () => {
+  await join(viewer, "viewer")
+  const second = await service.create(owner, "Aaa")
+  const third = await service.create(owner, "Bbb")
+  const names = async (user: AuthUser) =>
+    (await service.listCircles(user)).map(({ name }) => name)
+  assert.deepEqual(await names(owner), ["Aaa", "Bbb", "Keluarga Mak"])
+
+  await service.reorder(owner, [third, circleId, second])
+  assert.deepEqual(await names(owner), ["Bbb", "Keluarga Mak", "Aaa"])
+  // A new one goes last. Someone else's circle is ignored, not joined.
+  await service.create(owner, "Aa")
+  assert.deepEqual(await names(owner), ["Bbb", "Keluarga Mak", "Aaa", "Aa"])
+  await service.reorder(viewer, [second, circleId])
+  assert.deepEqual(await names(viewer), ["Keluarga Mak"])
+  assert.deepEqual(await names(owner), ["Bbb", "Keluarga Mak", "Aaa", "Aa"])
+
+  for (const bad of [null, "x", [1], [{}], Array(501).fill("x")]) {
+    await assert.rejects(
+      service.reorder(owner, bad),
+      code("circle.order.invalid")
+    )
+  }
 })

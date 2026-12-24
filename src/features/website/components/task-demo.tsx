@@ -5,13 +5,21 @@ import { useState } from "react"
 import { StatusChip } from "@/shared/components/feedback/status-chip"
 import { Button } from "@/shared/components/ui/button"
 
-type DemoTask = { title: string; when: string; assignee?: string }
+type DemoTask = { title: string; forWhom: string; assignee?: string }
 
 const EXAMPLE: DemoTask[] = [
-  { title: "Beri ubat darah tinggi", when: "8:00 pagi", assignee: "Along" },
-  { title: "Hantar mak ke klinik", when: "10:30 pagi" },
-  { title: "Ambil ubat di farmasi", when: "Selepas klinik", assignee: "Achik" },
-  { title: "Temankan mak malam", when: "Dari 9:00 malam" },
+  {
+    title: "Bayar bil elektrik",
+    forWhom: "seluruh keluarga",
+    assignee: "Along",
+  },
+  { title: "Hantar mak ke klinik", forWhom: "Mak" },
+  {
+    title: "Hantar kereta ke bengkel",
+    forWhom: "seluruh keluarga",
+    assignee: "Achik",
+  },
+  { title: "Beli barang dapur", forWhom: "seluruh keluarga" },
 ]
 
 /** Taking a task shows what the app is for. */
@@ -36,14 +44,14 @@ export function TaskDemo() {
           : "Semua tugasan sudah ada orang"}
       </p>
       <ul className="mt-4 divide-y">
-        {tasks.map(({ title, when, assignee }) => (
+        {tasks.map(({ title, forWhom, assignee }) => (
           <li
             key={title}
             className="flex min-h-14 items-center justify-between gap-4 py-2"
           >
             <div>
               <p className="font-medium">{title}</p>
-              <p className="text-sm text-muted-foreground">{when}</p>
+              <p className="text-sm text-muted-foreground">Untuk {forWhom}</p>
             </div>
             {assignee ? (
               <StatusChip

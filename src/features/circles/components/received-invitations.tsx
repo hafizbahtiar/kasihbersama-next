@@ -1,5 +1,6 @@
 "use client"
 
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -28,10 +29,14 @@ export function ReceivedInvitations({
 }) {
   const { run, isBusy } = useQuickAction()
   const columns = helper.columns([
-    helper.accessor("circleName", { header: "Circle" }),
+    helper.accessor("circleName", {
+      header: "Circle",
+      cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+    }),
     helper.accessor((row) => row.invitedBy ?? "Akaun yang sudah dipadam", {
       id: "invitedBy",
       header: "Dijemput oleh",
+      cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
     }),
     helper.accessor((row) => ROLE_LABELS[row.role], {
       id: "role",

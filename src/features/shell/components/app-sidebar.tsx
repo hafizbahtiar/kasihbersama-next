@@ -1,12 +1,11 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { usePathname } from "next/navigation"
 import {
-  HouseIcon,
+  CarIcon,
+  CircleUserRoundIcon,
   ChevronsUpDownIcon,
-  UsersRoundIcon,
-  type LucideIcon,
+  HouseIcon,
 } from "lucide-react"
 
 import { DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu"
@@ -25,6 +24,8 @@ import {
 
 import type { ShellCircle, ShellUser } from "../types/shell"
 import { AccountMenu, UserAvatar } from "./account-menu"
+import { CircleNav } from "./circle-nav"
+import { NavLink } from "./nav-link"
 import { SidebarLogo } from "./sidebar-logo"
 
 type AppSidebarProps = {
@@ -61,21 +62,18 @@ export function AppSidebar({ user, circles, handle }: AppSidebarProps) {
           <SidebarGroup>
             <SidebarMenu>
               <NavLink href="/home" icon={HouseIcon} title="Laman utama" />
+              <NavLink
+                href="/profile"
+                icon={CircleUserRoundIcon}
+                title="Profil saya"
+              />
+              <NavLink href="/vehicles" icon={CarIcon} title="Kenderaan saya" />
             </SidebarMenu>
           </SidebarGroup>
           {circles.length ? (
             <SidebarGroup>
               <SidebarGroupLabel>Circle keluarga</SidebarGroupLabel>
-              <SidebarMenu>
-                {circles.map(({ id, name }) => (
-                  <NavLink
-                    key={id}
-                    href={`/circles/${id}`}
-                    icon={UsersRoundIcon}
-                    title={name}
-                  />
-                ))}
-              </SidebarMenu>
+              <CircleNav circles={circles} />
             </SidebarGroup>
           ) : null}
         </nav>
@@ -115,35 +113,5 @@ export function AppSidebar({ user, circles, handle }: AppSidebarProps) {
       </SidebarFooter>
       {handle}
     </Sidebar>
-  )
-}
-
-function NavLink({
-  href,
-  icon: Icon,
-  title,
-}: {
-  href: string
-  icon: LucideIcon
-  title: string
-}) {
-  const isActive = usePathname() === href
-  const { setOpenMobile } = useSidebar()
-
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        href={href}
-        isActive={isActive}
-        aria-current={isActive ? "page" : undefined}
-        tooltip={title}
-        onPress={() => setOpenMobile(false)}
-        // A short bar on the left marks the current page.
-        className="relative before:absolute before:left-0 before:h-0 before:w-0.75 before:rounded-r-full before:bg-primary before:transition-[height] data-active:before:h-5 data-active:[&>svg]:text-primary dark:data-active:[&>svg]:text-foreground"
-      >
-        <Icon />
-        <span>{title}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
   )
 }

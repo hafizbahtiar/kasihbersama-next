@@ -17,6 +17,7 @@ type FormDialogProps = {
   onClose: () => void
   onSubmit: (form: FormData) => Promise<void>
   children: ReactNode
+  isLong?: boolean
 }
 
 /** Mount it only while open, so each opening starts empty. */
@@ -28,6 +29,7 @@ export function FormDialog({
   onClose,
   onSubmit,
   children,
+  isLong,
 }: FormDialogProps) {
   const formId = useId()
   const { submit, isSubmitting, error } = useSubmit()
@@ -35,6 +37,7 @@ export function FormDialog({
   return (
     <ResponsiveDialog
       isOpen
+      isLong={isLong}
       onOpenChange={(isOpen) => {
         if (!isOpen) {
           onClose()
@@ -54,6 +57,7 @@ export function FormDialog({
       }
     >
       <form
+        method="post"
         id={formId}
         onSubmit={(event) => {
           event.preventDefault()

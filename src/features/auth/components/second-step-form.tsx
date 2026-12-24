@@ -37,7 +37,7 @@ export function SecondStepForm() {
       }
       footer={<LogoutButton />}
     >
-      <form onSubmit={onConfirm}>
+      <form method="post" onSubmit={onConfirm}>
         <FieldGroup>
           <FormError title="Tidak dapat mengesahkan" error={error} />
           {/* The key empties the field when switching between the two. */}

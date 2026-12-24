@@ -28,6 +28,8 @@ export function getAuthService() {
     repository: new D1AuthRepository(db),
     limiter: new RateLimiter(db),
     getMailer,
+    confirmSecondStep: (userId, code) =>
+      getSecondStepService().confirmIfOn(userId, code),
     breachedPasswords: new BreachedPasswords(),
     appUrl: getAppUrl(),
     defer: afterAnswer,

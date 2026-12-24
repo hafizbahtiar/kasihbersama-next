@@ -1,13 +1,16 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { isDay } from "../../../shared/lib/format-date.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
-import { canDoTasks, canManagePersons } from "../../circles/lib/permissions.ts"
+import { canManagePersons } from "../../circles/lib/permissions.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
 import {
   asId,
   changed,
   forbidden,
   mustApply,
-  requireMember,
+  pickHelper,
+  pickPerson,
+  requireHelper,
 } from "../../circles/services/access.ts"
 import type { PersonRepository } from "../../persons/repositories/person-repository.ts"
 import { statusOf } from "../lib/status.ts"
@@ -17,6 +20,7 @@ import type { ListedTask, Task } from "../types/task.ts"
 const DAY = 24 * 60 * 60_000
 /** Finished tasks stay on the list this long. */
 const FINISHED_MS = 30 * DAY
+const EVERYONE = "seluruh keluarga"
 
 type Dependencies = {
   repository: TaskRepository
@@ -49,7 +53,7 @@ export class TaskService {
   }
 
   async add(user: AuthUser, circleId: unknown, rawInput: unknown) {
-    const actor = await this.asHelper(user, circleId)
+    const actor = await requireHelper(this.deps.circles, user, circleId)
     const { input, person, assignee } = await this.parse(
       actor.circleId,
       rawInput
@@ -62,7 +66,7 @@ export class TaskService {
     }
     const subject = [
       input.title,
-      `untuk ${person.fullName}`,
+      `untuk ${person?.fullName ?? EVERYONE}`,
       assignee && `dibuat oleh ${assignee.displayName}`,
     ]
       .filter(Boolean)
@@ -81,7 +85,7 @@ export class TaskService {
     rawInput: unknown,
     seenAssigneeId: unknown
   ) {
-    const actor = await this.asHelper(user, circleId)
+    const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     if (task.assigneeId !== seenAssigneeId) {
       throw changed()
@@ -92,7 +96,8 @@ export class TaskService {
     )
     const details = [
       input.title !== task.title && `kepada ${input.title}`,
-      input.personId !== task.personId && `untuk ${person.fullName}`,
+      input.personId !== task.personId &&
+        `untuk ${person?.fullName ?? EVERYONE}`,
       input.dueOn !== task.dueOn &&
         (input.dueOn ? `tarikh ${input.dueOn}` : "tanpa tarikh"),
       input.assigneeId !== task.assigneeId &&
@@ -113,7 +118,7 @@ export class TaskService {
 
   /** "Saya buat". Only a task nobody has: of two people, one gets it. */
   async take(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await this.asHelper(user, circleId)
+    const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     if (task.assigneeId) {
       throw new AppError("task.taken", "Tugasan ini sudah diambil orang lain.")
@@ -131,7 +136,7 @@ export class TaskService {
 
   /** Anyone who does tasks may, not only whoever has it: families help out. */
   async complete(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await this.asHelper(user, circleId)
+    const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     mustApply(
       await this.deps.repository.update(
@@ -145,7 +150,7 @@ export class TaskService {
   }
 
   async reopen(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await this.asHelper(user, circleId)
+    const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.find(actor.circleId, taskId)
     if (!task.completedAt) {
       throw changed()
@@ -163,20 +168,12 @@ export class TaskService {
 
   /** Whoever added it, or the owner and admins. */
   async remove(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await this.asHelper(user, circleId)
+    const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.find(actor.circleId, taskId)
     if (task.createdBy !== user.id && !canManagePersons(actor.role)) {
       throw forbidden()
     }
     mustApply(await this.deps.repository.remove(actor, task))
-  }
-
-  private async asHelper(user: AuthUser, circleId: unknown) {
-    const { actor } = await requireMember(this.deps.circles, user, circleId)
-    if (!canDoTasks(actor.role)) {
-      throw forbidden()
-    }
-    return actor
   }
 
   private read(circleId: string) {
@@ -210,17 +207,13 @@ export class TaskService {
       this.deps.persons.list(circleId),
       this.deps.circles.listMembers(circleId),
     ])
-    const person = persons.find(({ id }) => id === fields.personId)
-    const assignee = members.find(
-      ({ userId, role }) => userId === fields.assigneeId && canDoTasks(role)
-    )
-    if (!person || (!assignee && fields.assigneeId !== null)) {
-      throw changed()
-    }
+    const person =
+      fields.personId === null ? null : pickPerson(persons, fields.personId)
+    const assignee = pickHelper(members, fields.assigneeId)
     const input = {
       title,
       dueOn,
-      personId: person.id,
+      personId: person?.id ?? null,
       assigneeId: assignee?.userId ?? null,
     }
     return { input, person, assignee }
@@ -245,15 +238,8 @@ function parseDay(value: unknown) {
   if (value === null) {
     return null
   }
-  const day = asId(value)
-  const date = new Date(`${day}T00:00:00Z`)
-  if (
-    !/^20\d\d-\d\d-\d\d$/.test(day) ||
-    Number.isNaN(date.getTime()) ||
-    // 31 February would roll over to March.
-    date.toISOString().slice(0, 10) !== day
-  ) {
+  if (!isDay(value) || value < "2000") {
     throw new AppError("task.date.invalid", "Pilih tarikh yang betul.")
   }
-  return day
+  return value
 }

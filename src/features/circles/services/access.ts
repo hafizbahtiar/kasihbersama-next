@@ -1,9 +1,11 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
+import { canDoTasks } from "../lib/permissions.ts"
 import type {
   CircleRepository,
   MemberRef,
 } from "../repositories/circle-repository.ts"
+import type { CircleMember } from "../types/circle.ts"
 
 /** What every feature inside a circle checks first. */
 export async function requireMember(
@@ -22,6 +24,42 @@ export async function requireMember(
     displayName: user.displayName,
   }
   return { circle, actor }
+}
+
+/** A member who may do tasks and shifts. */
+export async function requireHelper(
+  circles: Pick<CircleRepository, "findForUser">,
+  user: AuthUser,
+  circleId: unknown
+) {
+  const { actor } = await requireMember(circles, user, circleId)
+  if (!canDoTasks(actor.role)) {
+    throw forbidden()
+  }
+  return actor
+}
+
+/** Who some work is for. */
+export function pickPerson<P extends { id: string }>(
+  persons: P[],
+  personId: unknown
+) {
+  const person = persons.find(({ id }) => id === personId)
+  if (!person) {
+    throw changed()
+  }
+  return person
+}
+
+/** Who does some work. Undefined for nobody yet, which is null in the input. */
+export function pickHelper(members: CircleMember[], assigneeId: unknown) {
+  const helper = members.find(
+    ({ userId, role }) => userId === assigneeId && canDoTasks(role)
+  )
+  if (!helper && assigneeId !== null) {
+    throw changed()
+  }
+  return helper
 }
 
 export const asId = (value: unknown) => (typeof value === "string" ? value : "")

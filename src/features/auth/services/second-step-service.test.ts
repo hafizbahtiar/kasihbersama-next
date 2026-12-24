@@ -104,6 +104,7 @@ beforeEach(async (t) => {
     repository: new D1AuthRepository(db),
     limiter,
     getMailer: () => ({ send: async () => {} }),
+    confirmSecondStep: (userId, typed) => second.confirmIfOn(userId, typed),
     breachedPasswords: { has: async () => false },
     appUrl: "https://app.test",
     defer: () => {},
@@ -564,4 +565,40 @@ test("changing it asks for the right password, a few times only", async () => {
     auth.confirmPassword(EMAIL, PASSWORD, IP),
     code("auth.account.locked")
   )
+})
+
+test("with an app connected, account changes need its code too", async () => {
+  const mine = "angah@example.com"
+  const wanted = "angah.baharu@example.com"
+  await addUser(mine, null)
+  const session = await login(mine)
+  const user = (await auth.currentUser(session))!
+  const setup = await second.startAdding(user, true)
+  const token = await second.turnOn(
+    user,
+    session,
+    input(setup, appCode(setup, -1))
+  )
+  const newPassword = "kopi-payung-sungai"
+  const change = (typed: string) =>
+    auth.changePassword(
+      user,
+      token,
+      { password: PASSWORD, newPassword, code: typed },
+      IP
+    )
+  const move = (typed: string) =>
+    auth.changeEmail(
+      user,
+      { email: wanted, password: PASSWORD, code: typed },
+      IP
+    )
+
+  for (const typed of ["", wrongCodeFor(setup)]) {
+    await assert.rejects(change(typed), INVALID)
+    await assert.rejects(move(typed), INVALID)
+  }
+  assert.equal(await move(setup.backupCodes[0]), wanted)
+  await assert.rejects(change(setup.backupCodes[0]), INVALID)
+  assert.ok(await auth.currentUser(await change(appCode(setup))))
 })

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { MailIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -42,7 +43,10 @@ export function InvitationsTable({
   const [revoking, setRevoking] = useState<CircleInvitation>()
 
   const columns = helper.columns([
-    helper.accessor("email", { header: "E-mel" }),
+    helper.accessor("email", {
+      header: "E-mel",
+      cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+    }),
     helper.accessor((invitation) => ROLE_LABELS[invitation.role], {
       id: "role",
       header: "Peranan",

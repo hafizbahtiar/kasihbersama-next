@@ -9,37 +9,78 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/shared/components/ui/breadcrumb"
+import { cn } from "@/shared/lib/utils"
+
+import { circlePath, sectionsFor } from "@/features/circles/lib/sections"
 
 import type { ShellCircle } from "../types/shell"
 
-export function AppBreadcrumb({ circles }: { circles: ShellCircle[] }) {
-  const pathname = usePathname()
+type Crumb = { title: string; href?: string }
 
+/** The last one is the page itself, so it has no link. */
+function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
+  const home = { title: "Laman utama", href: "/home" }
   if (pathname === "/home") {
-    return (
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage>Laman utama</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-    )
+    return [{ title: home.title }]
   }
+  if (pathname.startsWith("/security")) {
+    return [home, { title: "Keselamatan" }]
+  }
+  if (pathname === "/profile") {
+    return [home, { title: "Profil saya" }]
+  }
+  if (pathname.startsWith("/vehicles")) {
+    // One vehicle may be someone else's, so it is not under "saya".
+    const isList = pathname === "/vehicles"
+    return [home, { title: isList ? "Kenderaan saya" : "Kenderaan" }]
+  }
+  const circle = circles.find(({ id }) =>
+    `${pathname}/`.startsWith(`${circlePath(id)}/`)
+  )
+  if (circle && pathname === circlePath(circle.id)) {
+    return [home, { title: circle.name }]
+  }
+  const section =
+    circle &&
+    sectionsFor(circle.role).find(
+      ({ slug }) => pathname === circlePath(circle.id, slug)
+    )
+  return circle && section
+    ? [
+        home,
+        { title: circle.name, href: circlePath(circle.id) },
+        { title: section.title },
+      ]
+    : [home, { title: "Circle" }]
+}
 
-  const circle = circles.find(({ id }) => pathname === `/circles/${id}`)
-  const title = pathname.startsWith("/security")
-    ? "Keselamatan"
-    : (circle?.name ?? "Circle")
+export function AppBreadcrumb({ circles }: { circles: ShellCircle[] }) {
+  const crumbs = crumbsFor(usePathname(), circles)
+
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
-        <BreadcrumbItem className="shrink-0">
-          <BreadcrumbLink href="/home">Laman utama</BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbItem className="min-w-0">
-          <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
-        </BreadcrumbItem>
+        {crumbs.map(({ title, href }, index) => (
+          <BreadcrumbItem
+            key={href ?? title}
+            className={cn(
+              // Only a circle's name can be long.
+              index === 1 ? "min-w-0" : "shrink-0",
+              // No room for all three on a phone.
+              crumbs.length > 2 && index === 0 && "max-sm:hidden"
+            )}
+          >
+            {href ? (
+              <BreadcrumbLink href={href} className="max-w-64 truncate">
+                <span title={title}>{title}</span>
+              </BreadcrumbLink>
+            ) : (
+              <BreadcrumbPage title={title} className="truncate">
+                {title}
+              </BreadcrumbPage>
+            )}
+          </BreadcrumbItem>
+        ))}
       </BreadcrumbList>
     </Breadcrumb>
   )

@@ -1,8 +1,5 @@
+import { inMalaysia } from "../../../shared/lib/format-date.ts"
 import type { Task, TaskStatus } from "../types/task.ts"
-
-/** Malaysia is UTC+8 all year. */
-export const dayInMalaysia = (now: Date) =>
-  new Date(now.getTime() + 8 * 60 * 60_000).toISOString().slice(0, 10)
 
 export function statusOf(
   { completedAt, dueOn, assigneeId }: Task,
@@ -12,8 +9,18 @@ export function statusOf(
     return "done"
   }
   // Not late until the day itself is over.
-  if (dueOn && dueOn < dayInMalaysia(now)) {
+  if (dueOn && dueOn < inMalaysia(now).day) {
     return "late"
   }
   return assigneeId ? "assigned" : "unassigned"
+}
+
+/** Late, for today, or nobody has it. */
+export function needsAttention(task: Task, now: Date) {
+  const status = statusOf(task, now)
+  return (
+    status === "late" ||
+    status === "unassigned" ||
+    (status === "assigned" && task.dueOn === inMalaysia(now).day)
+  )
 }

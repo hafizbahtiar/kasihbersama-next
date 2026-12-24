@@ -14,7 +14,7 @@ export function ProductPreview() {
       <div className="grid overflow-hidden rounded-xl border bg-card shadow-sm lg:grid-cols-2">
         <div className="p-5 sm:p-8">
           <h2 className="text-lg font-semibold">Jadual menjaga mak</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Minggu ini</p>
+          <p className="mt-1 text-sm text-muted-foreground">Setiap minggu</p>
           <ul className="mt-4 divide-y">
             {ROTA.map(({ day, carer, hours }) => (
               <li

@@ -64,7 +64,7 @@ export function RegisterForm() {
   return (
     <AuthCard
       title="Daftar akaun"
-      description="Mula berkongsi penjagaan dengan keluarga anda."
+      description="Mula mengurus hal keluarga bersama-sama."
       footer={
         <>
           Sudah ada akaun?{" "}
@@ -72,7 +72,7 @@ export function RegisterForm() {
         </>
       }
     >
-      <form onSubmit={onSubmit}>
+      <form method="post" onSubmit={onSubmit}>
         <FieldGroup>
           <FormError title="Akaun tidak didaftarkan" error={error} />
           <Field>

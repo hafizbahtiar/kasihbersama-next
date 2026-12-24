@@ -30,6 +30,14 @@ type Dependencies = {
  * comes from the browser and is not trusted.
  */
 export class CircleService {
+  private async managedCircleId(user: AuthUser, circleId: unknown) {
+    const circle = await this.deps.repository.findForUser(
+      asId(circleId),
+      user.id
+    )
+    return circle && managedRoles(circle.role).length ? circle.id : undefined
+  }
+
   private readonly deps: Dependencies
 
   constructor(deps: Dependencies) {
@@ -38,6 +46,18 @@ export class CircleService {
 
   listCircles(user: AuthUser) {
     return this.deps.repository.listForUser(user.id)
+  }
+
+  /** Personal, so it is not in the circle's history. */
+  async reorder(user: AuthUser, circleIds: unknown) {
+    if (
+      !Array.isArray(circleIds) ||
+      circleIds.length > 500 ||
+      !circleIds.every((id) => typeof id === "string" && id.length <= 64)
+    ) {
+      throw new AppError("circle.order.invalid", "Susunan ini tidak sah.")
+    }
+    await this.deps.repository.reorder(user.id, circleIds)
   }
 
   /** Their email is confirmed: nobody can sign in before that. */
@@ -56,19 +76,24 @@ export class CircleService {
       return undefined
     }
     const members = await repository.listMembers(circle.id)
-    if (!managedRoles(circle.role).length) {
-      return {
-        circle,
-        members: members.map((member) => ({ ...member, email: undefined })),
-        invitations: [],
-        events: [],
-      }
+    return {
+      circle,
+      members: managedRoles(circle.role).length
+        ? members
+        : members.map((member) => ({ ...member, email: undefined })),
     }
-    const [invitations, events] = await Promise.all([
-      repository.listInvitations(circle.id),
-      repository.listEvents(circle.id),
-    ])
-    return { circle, members, invitations, events }
+  }
+
+  /** Empty for anyone who does not manage others. */
+  async listInvitations(user: AuthUser, circleId: unknown) {
+    const id = await this.managedCircleId(user, circleId)
+    return id ? this.deps.repository.listInvitations(id) : []
+  }
+
+  /** Empty for anyone who does not manage others. */
+  async listEvents(user: AuthUser, circleId: unknown) {
+    const id = await this.managedCircleId(user, circleId)
+    return id ? this.deps.repository.listEvents(id) : []
   }
 
   async create(user: AuthUser, rawName: unknown) {
@@ -134,7 +159,7 @@ export class CircleService {
         subject: "Jemputan ke circle keluarga",
         heading: "Anda dijemput ke circle keluarga",
         // No circle name or display name: both are free text from a stranger.
-        body: `${user.email} menjemput anda berkongsi penjagaan di Kasih Bersama. Log masuk atau daftar dengan alamat e-mel ini untuk menerima atau menolak. Jemputan ini sah selama 14 hari. Jika anda tidak mengenali pengirimnya, abaikan e-mel ini.`,
+        body: `${user.email} menjemput anda berkongsi urusan keluarga di Kasih Bersama. Log masuk atau daftar dengan alamat e-mel ini untuk menerima atau menolak. Jemputan ini sah selama 14 hari. Jika anda tidak mengenali pengirimnya, abaikan e-mel ini.`,
         action: { label: "Lihat jemputan", url: `${this.deps.appUrl}/home` },
       })
       return true

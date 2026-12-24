@@ -6,6 +6,7 @@ import { HeartHandshakeIcon } from "lucide-react"
 
 import { canManagePersons } from "@/features/circles/lib/permissions"
 import type { Circle, CircleMember } from "@/features/circles/types/circle"
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -49,10 +50,14 @@ export function PersonsTable({
   const removing = dialog?.kind === "remove" ? dialog.person : undefined
 
   const columns = helper.columns([
-    helper.accessor("fullName", { header: "Nama" }),
+    helper.accessor("fullName", {
+      header: "Nama",
+      cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+    }),
     helper.accessor((person) => person.linkedName ?? "Tiada", {
       id: "account",
       header: "Akaun",
+      cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
     }),
     ...(isManager
       ? [

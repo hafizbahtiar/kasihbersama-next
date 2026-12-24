@@ -22,8 +22,8 @@ export function TermsArticle() {
           Apa ini, dan apa bukan
         </h2>
         <p>
-          Kasih Bersama ialah alat penyelarasan jagaan keluarga: log, ubat,
-          temujanji, dan dokumen dalam satu tempat.
+          Kasih Bersama ialah alat untuk keluarga mengurus hal bersama: tugasan
+          dan giliran dalam satu tempat.
         </p>
         <p className="text-foreground">
           Ia bukan alat perubatan. Ia tidak mendiagnosis, merawat, atau
@@ -53,8 +53,8 @@ export function TermsArticle() {
           Data anda
         </h2>
         <p>
-          Rekod jagaan yang anda masukkan kekal milik keluarga. Kami
-          memprosesnya hanya untuk menyediakan perkhidmatan. Lihat{" "}
+          Rekod yang anda masukkan kekal milik keluarga. Kami memprosesnya hanya
+          untuk menyediakan perkhidmatan. Lihat{" "}
           <Link
             href="/privacy"
             className="font-medium text-primary underline underline-offset-4 dark:text-foreground"

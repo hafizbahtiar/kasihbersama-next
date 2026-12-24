@@ -4,8 +4,14 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
-import { BackButton } from "@/shared/components/navigation/back-button"
 import { Button } from "@/shared/components/ui/button"
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/components/ui/card"
 import { unwrap } from "@/shared/lib/action-result"
 
 import {
@@ -19,41 +25,56 @@ import type { Circle } from "../types/circle"
 import { CircleNameField } from "./circle-name-field"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 
-export function CircleHeader({ circle }: { circle: Circle }) {
+export function CircleSettings({ circle }: { circle: Circle }) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
   const [isRenaming, setIsRenaming] = useState(false)
   const [isEnding, setIsEnding] = useState(false)
   const isOwner = circle.role === "owner"
+  const ending = isOwner
+    ? "Semua ahli, termasuk anda, tidak lagi boleh membukanya. Anda tidak boleh memulihkannya sendiri."
+    : "Anda perlu dijemput semula untuk membukanya."
 
   return (
-    <header className="space-y-4">
-      <BackButton href="/home" />
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Nama circle</CardTitle>
+          <CardDescription className="wrap-break-word">
             {circle.name}
-          </h1>
-          <p className="text-muted-foreground">
-            Anda {ROLE_LABELS[circle.role].toLowerCase()}.{" "}
-            {ROLE_DESCRIPTIONS[circle.role]}
-          </p>
-        </div>
-        <div className="flex gap-2">
+          </CardDescription>
           {isOwner ? (
-            <Button variant="outline" onPress={() => setIsRenaming(true)}>
-              Tukar nama
-            </Button>
+            <CardAction>
+              <Button variant="outline" onPress={() => setIsRenaming(true)}>
+                Tukar nama
+              </Button>
+            </CardAction>
           ) : null}
-          <Button
-            variant="destructive"
-            isDisabled={isBusy}
-            onPress={() => setIsEnding(true)}
-          >
-            {isOwner ? "Padam circle" : "Keluar"}
-          </Button>
-        </div>
-      </div>
+        </CardHeader>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Peranan anda: {ROLE_LABELS[circle.role]}</CardTitle>
+          <CardDescription>{ROLE_DESCRIPTIONS[circle.role]}</CardDescription>
+        </CardHeader>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {isOwner ? "Padam circle" : "Keluar dari circle"}
+          </CardTitle>
+          <CardDescription>{ending}</CardDescription>
+          <CardAction>
+            <Button
+              variant="destructive"
+              isDisabled={isBusy}
+              onPress={() => setIsEnding(true)}
+            >
+              {isOwner ? "Padam circle" : "Keluar"}
+            </Button>
+          </CardAction>
+        </CardHeader>
+      </Card>
       {isRenaming ? (
         <FormDialog
           title="Tukar nama circle"
@@ -78,11 +99,7 @@ export function CircleHeader({ circle }: { circle: Circle }) {
         title={
           isOwner ? `Padam ${circle.name}?` : `Keluar dari ${circle.name}?`
         }
-        description={
-          isOwner
-            ? "Semua ahli, termasuk anda, tidak lagi boleh membukanya. Anda tidak boleh memulihkannya sendiri."
-            : "Anda perlu dijemput semula untuk membukanya."
-        }
+        description={ending}
         confirmLabel={isOwner ? "Padam" : "Keluar"}
         variant="destructive"
         onConfirm={() =>
@@ -99,6 +116,6 @@ export function CircleHeader({ circle }: { circle: Circle }) {
               ))
         }
       />
-    </header>
+    </>
   )
 }

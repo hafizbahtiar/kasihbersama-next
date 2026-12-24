@@ -73,6 +73,7 @@ beforeEach(async () => {
       repository: new D1AuthRepository(db),
       limiter: new RateLimiter(db),
       getMailer: () => ({ send: sendMail }),
+      confirmSecondStep: async () => {},
       breachedPasswords: { has: async (password) => password === LEAKED },
       appUrl: "https://app.test",
       defer: (work) => deferred.push(work()),
@@ -479,4 +480,165 @@ test("suspended people and expired sessions are signed out", async () => {
   const later = await auth.login(EMAIL, PASSWORD, IP)
   await db.update(sessions).set({ expiresAt: new Date(1) })
   assert.equal(await auth.currentUser(later), undefined)
+})
+
+const NEW_EMAIL = "siti.baharu@example.com"
+const signIn = async () => {
+  await registerVerified()
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  return { session, user: (await auth.currentUser(session))! }
+}
+const linkTo = (address: string) =>
+  mails
+    .findLast(({ to, action }) => to === address && action.url.includes("#"))
+    ?.action.url.split("#token=")[1]
+
+test("changing the password ends every other way in", async () => {
+  const { session, user } = await signIn()
+  const other = await auth.login(EMAIL, PASSWORD, STRANGER)
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const reset = lastToken()
+  const change = (password: string, newPassword: string) =>
+    auth.changePassword(user, session, { password, newPassword, code: "" }, IP)
+
+  await assert.rejects(
+    change("salah-sekali", "kopi-payung-sungai"),
+    code("auth.credentials.invalid")
+  )
+  await assert.rejects(change(PASSWORD, PASSWORD), code("auth.password.same"))
+  await assert.rejects(change(PASSWORD, LEAKED), code("auth.password.breached"))
+  await assert.rejects(change(PASSWORD, "pendek"), code("auth.password.weak"))
+  assert.ok(await auth.currentUser(other))
+
+  const fresh = await change(PASSWORD, "kopi-payung-sungai")
+  await settle()
+  assert.equal((await auth.currentUser(fresh))?.email, EMAIL)
+  // The old cookie too, in case it was copied.
+  for (const token of [session, other]) {
+    assert.equal(await auth.currentUser(token), undefined)
+  }
+  await assert.rejects(
+    auth.resetPassword(reset, "payung-merah-besar"),
+    code("auth.token.invalid")
+  )
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.credentials.invalid")
+  )
+  await auth.login(EMAIL, "kopi-payung-sungai", IP)
+  assert.equal(mails.at(-1)?.to, EMAIL)
+  assert.match(mails.at(-1)!.subject, /ditukar/)
+})
+
+test("the email changes only once its inbox and the password agree", async () => {
+  const { session, user } = await signIn()
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const oldReset = lastToken()
+  const ask = (password: string, email = NEW_EMAIL) =>
+    auth.changeEmail(user, { email, password, code: "" }, IP)
+
+  await assert.rejects(ask("salah-sekali"), code("auth.credentials.invalid"))
+  await assert.rejects(ask(PASSWORD, EMAIL), code("auth.email.same"))
+  assert.equal(await ask(PASSWORD, " Siti.Baharu@Example.com "), NEW_EMAIL)
+  await settle()
+  assert.equal((await auth.currentUser(session))?.email, EMAIL)
+  // The current inbox hears of it before anything changes.
+  assert.ok(
+    mails.some(
+      ({ to, subject }) => to === EMAIL && /diminta|meminta/.test(subject)
+    )
+  )
+
+  const link = linkTo(NEW_EMAIL)!
+  // Whoever owns that inbox did not ask for it, and does not know the password.
+  await assert.rejects(
+    auth.confirmEmail(link, "bukan-akaun-saya", STRANGER),
+    code("auth.credentials.invalid")
+  )
+  // One kind of link is no good as another.
+  await assert.rejects(
+    auth.resetPassword(link, "payung-merah-besar"),
+    code("auth.token.invalid")
+  )
+  await auth.confirmEmail(link, PASSWORD, STRANGER)
+  await settle()
+  assert.equal((await auth.currentUser(session))?.email, NEW_EMAIL)
+  await assert.rejects(
+    auth.confirmEmail(link, PASSWORD, IP),
+    code("auth.token.invalid")
+  )
+  // The old inbox is told, and its links no longer open the account.
+  assert.equal(mails.at(-1)?.to, EMAIL)
+  await assert.rejects(
+    auth.resetPassword(oldReset, "payung-merah-besar"),
+    code("auth.token.invalid")
+  )
+  await auth.login(NEW_EMAIL, PASSWORD, IP)
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.credentials.invalid")
+  )
+})
+
+test("an email that has an account cannot be taken, and is not revealed", async () => {
+  const { session, user } = await signIn()
+  const register = (email: string) =>
+    auth.register({ displayName: "Along", email, password: PASSWORD }, IP)
+  const ask = (email: string) =>
+    auth.changeEmail(user, { email, password: PASSWORD, code: "" }, IP)
+
+  await register("along@example.com")
+  assert.equal(await ask("along@example.com"), "along@example.com")
+  assert.match(
+    mails.findLast(({ to }) => to === "along@example.com")!.subject,
+    /sudah mempunyai akaun/
+  )
+  assert.equal(
+    (await db.select().from(emailTokens)).filter((t) => t.newEmail).length,
+    0
+  )
+
+  // Taken between asking and confirming.
+  await ask(NEW_EMAIL)
+  const link = linkTo(NEW_EMAIL)!
+  await register(NEW_EMAIL)
+  await assert.rejects(
+    auth.confirmEmail(link, PASSWORD, IP),
+    code("auth.token.invalid")
+  )
+  assert.equal((await auth.currentUser(session))?.email, EMAIL)
+})
+
+test("a new password stops an email change that someone else asked for", async () => {
+  const { user } = await signIn()
+  const ask = () =>
+    auth.changeEmail(
+      user,
+      { email: NEW_EMAIL, password: PASSWORD, code: "" },
+      STRANGER
+    )
+  await ask()
+  await settle()
+  const link = linkTo(NEW_EMAIL)!
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  await auth.resetPassword(linkTo(EMAIL)!, "payung-merah-besar")
+  await assert.rejects(
+    auth.confirmEmail(link, "payung-merah-besar", STRANGER),
+    code("auth.token.invalid")
+  )
+})
+
+test("one inbox cannot be flooded with change requests", async () => {
+  const { user } = await signIn()
+  const results = await times(8, () =>
+    auth.changeEmail(
+      user,
+      { email: NEW_EMAIL, password: PASSWORD, code: "" },
+      IP
+    )
+  )
+  assert.ok(passed(results) <= 5)
 })

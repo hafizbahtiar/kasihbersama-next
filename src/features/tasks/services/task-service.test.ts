@@ -19,7 +19,7 @@ import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import { D1CircleRepository } from "../../circles/repositories/d1-circle-repository.ts"
 import type { CircleRole } from "../../circles/types/circle.ts"
 import { D1PersonRepository } from "../../persons/repositories/d1-person-repository.ts"
-import { statusOf } from "../lib/status.ts"
+import { needsAttention, statusOf } from "../lib/status.ts"
 import { D1TaskRepository } from "../repositories/d1-task-repository.ts"
 import { TaskService } from "./task-service.ts"
 
@@ -308,6 +308,47 @@ test("a task is late only once its day is over in Malaysia", () => {
   } as Parameters<typeof statusOf>[0]
   assert.equal(statusOf(task, new Date("2026-12-24T15:59:00Z")), "unassigned")
   assert.equal(statusOf(task, new Date("2026-12-24T16:01:00Z")), "late")
+})
+
+test("a task may be for the whole family", async () => {
+  const id = await add(owner, { title: "Bayar bil", personId: null })
+  assert.equal((await only()).personName, null)
+  const mak = input({ title: "Bayar bil" })
+  await service.edit(owner, circleId, id, mak, null)
+  assert.equal((await only()).personName, "Mak")
+  await service.edit(owner, circleId, id, { ...mak, personId: null }, null)
+  assert.equal((await only()).personId, null)
+  await service.take(helper, circleId, id)
+  await service.complete(helper, circleId, id)
+  assert.deepEqual((await history()).slice(0, 3), [
+    "task_added: Bayar bil, untuk seluruh keluarga",
+    "task_updated: Bayar bil, untuk Mak",
+    "task_updated: Bayar bil, untuk seluruh keluarga",
+  ])
+  // Leaving it out is a mistake, not the whole family.
+  await assert.rejects(
+    service.add(owner, circleId, input({ personId: undefined })),
+    CHANGED
+  )
+})
+
+test("late, due today and free tasks need attention", () => {
+  const now = new Date("2026-12-24T01:00:00Z")
+  const needs = (
+    dueOn: string | null,
+    assigneeId: string | null,
+    done = false
+  ) =>
+    needsAttention(
+      { dueOn, assigneeId, completedAt: done ? now : null } as Parameters<
+        typeof needsAttention
+      >[0],
+      now
+    )
+  assert.ok(needs("2026-12-23", "a") && needs("2026-12-24", "a"))
+  assert.ok(needs(null, null) && needs("2026-12-30", null))
+  assert.ok(!needs("2026-12-25", "a") && !needs(null, "a"))
+  assert.ok(!needs("2026-12-23", null, true))
 })
 
 test("busy tasks do not push role changes out of the history", async () => {

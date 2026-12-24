@@ -24,7 +24,10 @@ type Invitee = { id: string; email: string; displayName: string }
  * after the service checked it, or when the circle was deleted.
  */
 export interface CircleRepository {
+  /** In the order they chose, then by name. */
   listForUser(userId: string): Promise<CircleSummary[]>
+  /** Only their own list. Circles they are not in are ignored. */
+  reorder(userId: string, circleIds: string[]): Promise<void>
   /** Undefined for outsiders and deleted circles alike. */
   findForUser(circleId: string, userId: string): Promise<Circle | undefined>
   listMembers(circleId: string): Promise<Required<CircleMember>[]>

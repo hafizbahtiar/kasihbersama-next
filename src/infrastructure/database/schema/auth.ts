@@ -228,15 +228,24 @@ export const emailTokens = sqliteTable(
     userId: text()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    purpose: text({ enum: ["verify_email", "reset_password"] }).notNull(),
+    purpose: text({
+      enum: ["verify_email", "reset_password", "change_email"],
+    }).notNull(),
     expiresAt: timestamp().notNull(),
+    /** For `change_email`: the address the link was sent to. */
+    newEmail: text(),
   },
   (t) => [
     // Not unique: a stranger asking for a link must not kill the owner's.
     index("email_tokens_user_purpose_idx").on(t.userId, t.purpose),
     check(
       "email_tokens_purpose_valid",
-      sql`${t.purpose} in ('verify_email', 'reset_password')`
+      sql`${t.purpose} in ('verify_email', 'reset_password', 'change_email')`
+    ),
+    check(
+      "email_tokens_new_email",
+      sql`(${t.purpose} = 'change_email') = (${t.newEmail} is not null)
+        and ${t.newEmail} is lower(${t.newEmail})`
     ),
   ]
 )

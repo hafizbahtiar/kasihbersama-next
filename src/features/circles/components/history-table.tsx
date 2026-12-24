@@ -1,5 +1,6 @@
 "use client"
 
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -35,6 +36,10 @@ const SENTENCES: Record<CircleAction, (event: CircleEvent) => string> = {
   task_completed: ({ subject }) => `Menyelesaikan tugasan ${subject}`,
   task_reopened: ({ subject }) => `Membuka semula tugasan ${subject}`,
   task_removed: ({ subject }) => `Membuang tugasan ${subject}`,
+  shift_added: ({ subject }) => `Menambah giliran ${subject}`,
+  shift_updated: ({ subject }) => `Mengemas kini giliran ${subject}`,
+  shift_taken: ({ subject }) => `Mengambil giliran ${subject}`,
+  shift_removed: ({ subject }) => `Membuang giliran ${subject}`,
 }
 
 const helper = createDataTableColumnHelper<CircleEvent>()
@@ -42,10 +47,14 @@ const columns = helper.columns([
   helper.accessor((event) => SENTENCES[event.action](event), {
     id: "change",
     header: "Perubahan",
+    cell: ({ getValue }) => (
+      <p className="max-w-lg min-w-48 whitespace-normal">{getValue()}</p>
+    ),
   }),
   helper.accessor((event) => event.actorName ?? "Akaun yang sudah dipadam", {
     id: "actor",
     header: "Oleh",
+    cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
   }),
   helper.accessor((event) => formatDateTime(event.createdAt), {
     id: "createdAt",

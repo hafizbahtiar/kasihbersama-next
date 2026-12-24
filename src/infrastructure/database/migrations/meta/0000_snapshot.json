@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5539b6f1-c67a-4e4a-abd7-4a3fcc5dfe45",
+  "id": "f85fbcb1-a48a-4722-b246-21b8a9062ca7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -159,6 +159,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "new_email": {
+          "name": "new_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -191,7 +198,11 @@
       "checkConstraints": {
         "email_tokens_purpose_valid": {
           "name": "email_tokens_purpose_valid",
-          "value": "\"email_tokens\".\"purpose\" in ('verify_email', 'reset_password')"
+          "value": "\"email_tokens\".\"purpose\" in ('verify_email', 'reset_password', 'change_email')"
+        },
+        "email_tokens_new_email": {
+          "name": "email_tokens_new_email",
+          "value": "(\"email_tokens\".\"purpose\" = 'change_email') = (\"email_tokens\".\"new_email\" is not null)\n        and \"email_tokens\".\"new_email\" is lower(\"email_tokens\".\"new_email\")"
         }
       }
     },
@@ -1016,6 +1027,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1380,7 +1398,7 @@
           "name": "person_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "title": {
@@ -1539,6 +1557,699 @@
         "tasks_due_on_date": {
           "name": "tasks_due_on_date",
           "value": "\"tasks\".\"due_on\" is null or \"tasks\".\"due_on\" is date(\"tasks\".\"due_on\")"
+        }
+      }
+    },
+    "shifts": {
+      "name": "shifts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "circle_id": {
+          "name": "circle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "assignee_id": {
+          "name": "assignee_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "shifts_person_idx": {
+          "name": "shifts_person_idx",
+          "columns": [
+            "person_id"
+          ],
+          "isUnique": false
+        },
+        "shifts_assignee_idx": {
+          "name": "shifts_assignee_idx",
+          "columns": [
+            "circle_id",
+            "assignee_id"
+          ],
+          "isUnique": false
+        },
+        "shifts_created_by_idx": {
+          "name": "shifts_created_by_idx",
+          "columns": [
+            "created_by"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "shifts_circle_id_circles_id_fk": {
+          "name": "shifts_circle_id_circles_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "circles",
+          "columnsFrom": [
+            "circle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "shifts_created_by_users_id_fk": {
+          "name": "shifts_created_by_users_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "shifts_person_id_circle_id_persons_id_circle_id_fk": {
+          "name": "shifts_person_id_circle_id_persons_id_circle_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "person_id",
+            "circle_id"
+          ],
+          "columnsTo": [
+            "id",
+            "circle_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "shifts_circle_id_assignee_id_circle_members_circle_id_user_id_fk": {
+          "name": "shifts_circle_id_assignee_id_circle_members_circle_id_user_id_fk",
+          "tableFrom": "shifts",
+          "tableTo": "circle_members",
+          "columnsFrom": [
+            "circle_id",
+            "assignee_id"
+          ],
+          "columnsTo": [
+            "circle_id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "shifts_weekday_valid": {
+          "name": "shifts_weekday_valid",
+          "value": "\"shifts\".\"weekday\" between 1 and 7"
+        },
+        "shifts_starts_at_time": {
+          "name": "shifts_starts_at_time",
+          "value": "\"shifts\".\"starts_at\" is strftime('%H:%M', \"shifts\".\"starts_at\")"
+        },
+        "shifts_ends_at_time": {
+          "name": "shifts_ends_at_time",
+          "value": "\"shifts\".\"ends_at\" is strftime('%H:%M', \"shifts\".\"ends_at\")"
+        }
+      }
+    },
+    "profile_shares": {
+      "name": "profile_shares",
+      "columns": {
+        "circle_id": {
+          "name": "circle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "birth_date": {
+          "name": "birth_date",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profile_shares_circle_id_user_id_circle_members_circle_id_user_id_fk": {
+          "name": "profile_shares_circle_id_user_id_circle_members_circle_id_user_id_fk",
+          "tableFrom": "profile_shares",
+          "tableTo": "circle_members",
+          "columnsFrom": [
+            "circle_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "circle_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "profile_shares_circle_id_user_id_pk": {
+          "columns": [
+            "circle_id",
+            "user_id"
+          ],
+          "name": "profile_shares_circle_id_user_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "profiles": {
+      "name": "profiles",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "birth_date": {
+          "name": "birth_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "profiles_user_id_users_id_fk": {
+          "name": "profiles_user_id_users_id_fk",
+          "tableFrom": "profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "profiles_phone_length": {
+          "name": "profiles_phone_length",
+          "value": "length(\"profiles\".\"phone\") <= 20"
+        },
+        "profiles_birth_date_date": {
+          "name": "profiles_birth_date_date",
+          "value": "\"profiles\".\"birth_date\" is null or \"profiles\".\"birth_date\" is date(\"profiles\".\"birth_date\")"
+        }
+      }
+    },
+    "vehicle_services": {
+      "name": "vehicle_services",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "serviced_on": {
+          "name": "serviced_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mileage_km": {
+          "name": "mileage_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "workshop": {
+          "name": "workshop",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cost_sen": {
+          "name": "cost_sen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "next_on": {
+          "name": "next_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "next_mileage_km": {
+          "name": "next_mileage_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicle_services_vehicle_idx": {
+          "name": "vehicle_services_vehicle_idx",
+          "columns": [
+            "vehicle_id",
+            "serviced_on"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "vehicle_services_vehicle_id_vehicles_id_fk": {
+          "name": "vehicle_services_vehicle_id_vehicles_id_fk",
+          "tableFrom": "vehicle_services",
+          "tableTo": "vehicles",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicle_services_kind_valid": {
+          "name": "vehicle_services_kind_valid",
+          "value": "\"vehicle_services\".\"kind\" in ('routine', 'tyres', 'brakes', 'battery', 'aircond', 'repair', 'other')"
+        },
+        "vehicle_services_dates": {
+          "name": "vehicle_services_dates",
+          "value": "\"vehicle_services\".\"serviced_on\" is date(\"vehicle_services\".\"serviced_on\")\n        and (\"vehicle_services\".\"next_on\" is null or \"vehicle_services\".\"next_on\" is date(\"vehicle_services\".\"next_on\"))"
+        },
+        "vehicle_services_numbers": {
+          "name": "vehicle_services_numbers",
+          "value": "coalesce(\"vehicle_services\".\"mileage_km\", 0) >= 0 and coalesce(\"vehicle_services\".\"cost_sen\", 0) >= 0\n        and coalesce(\"vehicle_services\".\"next_mileage_km\", 0) >= 0"
+        }
+      }
+    },
+    "vehicle_shares": {
+      "name": "vehicle_shares",
+      "columns": {
+        "circle_id": {
+          "name": "circle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicle_shares_vehicle_idx": {
+          "name": "vehicle_shares_vehicle_idx",
+          "columns": [
+            "vehicle_id"
+          ],
+          "isUnique": false
+        },
+        "vehicle_shares_member_idx": {
+          "name": "vehicle_shares_member_idx",
+          "columns": [
+            "circle_id",
+            "owner_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "vehicle_shares_vehicle_id_owner_id_vehicles_id_owner_id_fk": {
+          "name": "vehicle_shares_vehicle_id_owner_id_vehicles_id_owner_id_fk",
+          "tableFrom": "vehicle_shares",
+          "tableTo": "vehicles",
+          "columnsFrom": [
+            "vehicle_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id",
+            "owner_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "vehicle_shares_circle_id_owner_id_circle_members_circle_id_user_id_fk": {
+          "name": "vehicle_shares_circle_id_owner_id_circle_members_circle_id_user_id_fk",
+          "tableFrom": "vehicle_shares",
+          "tableTo": "circle_members",
+          "columnsFrom": [
+            "circle_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "circle_id",
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "vehicle_shares_circle_id_vehicle_id_pk": {
+          "columns": [
+            "circle_id",
+            "vehicle_id"
+          ],
+          "name": "vehicle_shares_circle_id_vehicle_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicle_shares_level_valid": {
+          "name": "vehicle_shares_level_valid",
+          "value": "\"vehicle_shares\".\"level\" in ('info', 'services')"
+        }
+      }
+    },
+    "vehicles": {
+      "name": "vehicles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "plate": {
+          "name": "plate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "road_tax_on": {
+          "name": "road_tax_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "insurance_on": {
+          "name": "insurance_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "brand": {
+          "name": "brand",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fuel": {
+          "name": "fuel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "transmission": {
+          "name": "transmission",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "engine_cc": {
+          "name": "engine_cc",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "chassis_number": {
+          "name": "chassis_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "engine_number": {
+          "name": "engine_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "vehicles_owner_idx": {
+          "name": "vehicles_owner_idx",
+          "columns": [
+            "owner_id"
+          ],
+          "isUnique": false
+        },
+        "vehicles_id_owner_key": {
+          "name": "vehicles_id_owner_key",
+          "columns": [
+            "id",
+            "owner_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "vehicles_owner_id_users_id_fk": {
+          "name": "vehicles_owner_id_users_id_fk",
+          "tableFrom": "vehicles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "vehicles_kind_valid": {
+          "name": "vehicles_kind_valid",
+          "value": "\"vehicles\".\"kind\" in ('car', 'suv', 'mpv', 'pickup', 'van', 'motorcycle', 'lorry', 'other')"
+        },
+        "vehicles_fuel_valid": {
+          "name": "vehicles_fuel_valid",
+          "value": "\"vehicles\".\"fuel\" in ('petrol', 'diesel', 'hybrid', 'electric')"
+        },
+        "vehicles_transmission_valid": {
+          "name": "vehicles_transmission_valid",
+          "value": "\"vehicles\".\"transmission\" in ('auto', 'manual')"
+        },
+        "vehicles_numbers": {
+          "name": "vehicles_numbers",
+          "value": "coalesce(\"vehicles\".\"year\", 2000) between 1900 and 2100\n        and coalesce(\"vehicles\".\"engine_cc\", 1) > 0"
+        },
+        "vehicles_name_length": {
+          "name": "vehicles_name_length",
+          "value": "length(trim(\"vehicles\".\"name\")) between 1 and 80"
+        },
+        "vehicles_plate_length": {
+          "name": "vehicles_plate_length",
+          "value": "length(trim(\"vehicles\".\"plate\")) between 1 and 15"
+        },
+        "vehicles_dates": {
+          "name": "vehicles_dates",
+          "value": "(\"vehicles\".\"road_tax_on\" is null or \"vehicles\".\"road_tax_on\" is date(\"vehicles\".\"road_tax_on\"))\n        and (\"vehicles\".\"insurance_on\" is null or \"vehicles\".\"insurance_on\" is date(\"vehicles\".\"insurance_on\"))"
         }
       }
     }

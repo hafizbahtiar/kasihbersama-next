@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto"
 
-import { CONTACT_EMAIL } from "../../../config/site.ts"
 import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import type { SecretBox } from "../../../infrastructure/security/secret-box.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { ownerNotice } from "../lib/owner-notice.ts"
 import { hashToken, newToken } from "../lib/token.ts"
 import { matchStep, toBase32 } from "../lib/totp.ts"
 import { parseAuthenticatorName } from "../lib/validation.ts"
@@ -101,6 +101,13 @@ export class SecondStepService {
       createdAt,
     }))
     return { apps, backupCodesLeft }
+  }
+
+  /** For other changes to the account. Asks nothing when it is off. */
+  async confirmIfOn(userId: string, rawCode: unknown) {
+    if ((await this.deps.repository.listAuthenticators(userId)).length) {
+      await this.spendCode(userId, rawCode)
+    }
   }
 
   /** As `startSetup`, for the first app or another one. */
@@ -318,16 +325,9 @@ export class SecondStepService {
   /** So the owner notices when it was not them. A failed email undoes nothing. */
   private tellOwner({ email }: Person, change: string) {
     this.deps.defer(async () =>
-      this.deps.getMailer().send({
-        to: email,
-        subject: change,
-        heading: change,
-        body: `Ini berlaku pada akaun Kasih Bersama anda sebentar tadi. Jika anda yang melakukannya, abaikan e-mel ini. Jika bukan, tekan "Lupa kata laluan" di halaman log masuk untuk memilih kata laluan baharu dengan segera, kemudian hubungi ${CONTACT_EMAIL}.`,
-        action: {
-          label: "Semak keselamatan akaun",
-          url: `${this.deps.appUrl}/security`,
-        },
-      })
+      this.deps
+        .getMailer()
+        .send({ to: email, ...ownerNotice(change, this.deps.appUrl) })
     )
   }
 }

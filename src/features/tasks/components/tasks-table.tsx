@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { ListChecksIcon } from "lucide-react"
 
@@ -10,6 +10,7 @@ import {
 } from "@/features/circles/lib/permissions"
 import type { Circle, CircleMember } from "@/features/circles/types/circle"
 import type { Person } from "@/features/persons/types/person"
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -26,7 +27,7 @@ import {
 } from "@/shared/components/feedback/status-chip"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
-import { formatDate } from "@/shared/lib/format-date"
+import { formatDay } from "@/shared/lib/format-date"
 
 import {
   addTaskAction,
@@ -55,6 +56,7 @@ const STATUS_FILTER = {
 }
 
 const helper = createDataTableColumnHelper<ListedTask>()
+const forWhom = (task: ListedTask) => task.personName ?? "seluruh keluarga"
 
 type Dialog = { kind: "add" } | { kind: "edit" | "remove"; task: ListedTask }
 
@@ -64,12 +66,15 @@ export function TasksTable({
   persons,
   members,
   userId,
+  summary,
 }: {
   circle: Circle
   tasks: ListedTask[]
   persons: Person[]
   members: CircleMember[]
   userId: string
+  /** A heading. Set where only some records are shown, without the controls. */
+  summary?: ReactNode
 }) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
@@ -81,17 +86,18 @@ export function TasksTable({
 
   // Few columns, so taking a task needs no scrolling on a phone.
   const columns = helper.columns([
-    helper.accessor((task) => `${task.title} ${task.personName}`, {
+    helper.accessor((task) => `${task.title} ${forWhom(task)}`, {
       id: "title",
       header: "Tugasan",
       cell: ({ row: { original: task } }) => (
         <div className="max-w-80 min-w-36 whitespace-normal">
           <p className="wrap-break-word">{task.title}</p>
-          <p className="text-muted-foreground">
-            Untuk {task.personName}
-            {task.dueOn
-              ? `, ${formatDate(new Date(`${task.dueOn}T00:00:00+08:00`))}`
-              : ""}
+          {/* The date moves to its own line when the name needs the room. */}
+          <p className="flex flex-wrap gap-x-2 text-muted-foreground">
+            <span title={forWhom(task)} className="line-clamp-1 break-all">
+              Untuk {forWhom(task)}
+            </span>
+            {task.dueOn ? <span>{formatDay(task.dueOn)}</span> : null}
           </p>
         </div>
       ),
@@ -118,7 +124,7 @@ export function TasksTable({
               Saya buat
             </TableActionButton>
           ) : (
-            getValue()
+            <CellText>{getValue()}</CellText>
           ),
       }
     ),
@@ -193,22 +199,24 @@ export function TasksTable({
         data={tasks}
         getRowId={(task) => task.id}
         pageSize={10}
-        searchable
+        toolbarStart={summary}
+        paginate={!summary}
+        searchable={!summary}
         searchPlaceholder="Cari tugasan..."
-        filter={STATUS_FILTER}
+        filter={summary ? undefined : STATUS_FILTER}
         onAdd={
-          isHelper && persons.length
-            ? () => setDialog({ kind: "add" })
-            : undefined
+          isHelper && !summary ? () => setDialog({ kind: "add" }) : undefined
         }
         addLabel="Tambah tugasan"
         showColumnToggle={false}
         emptyIcon={<ListChecksIcon />}
-        emptyTitle="Belum ada tugasan"
+        emptyTitle={
+          summary ? "Tiada yang perlu perhatian" : "Belum ada tugasan"
+        }
         emptyDescription={
-          persons.length
-            ? "Tugasan yang selesai kekal di sini selama 30 hari."
-            : "Tambah orang yang dijaga dahulu, kemudian tugasan untuk mereka."
+          summary
+            ? "Tugasan yang lewat, untuk hari ini atau belum ada orang muncul di sini."
+            : "Apa-apa yang keluarga perlu buat, untuk seorang atau untuk semua. Yang selesai kekal di sini selama 30 hari."
         }
       />
       {dialog?.kind === "add" || editing ? (

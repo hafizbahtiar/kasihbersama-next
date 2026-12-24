@@ -22,8 +22,11 @@ CREATE TABLE `email_tokens` (
 	`user_id` text NOT NULL,
 	`purpose` text NOT NULL,
 	`expires_at` integer NOT NULL,
+	`new_email` text,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "email_tokens_purpose_valid" CHECK("email_tokens"."purpose" in ('verify_email', 'reset_password'))
+	CONSTRAINT "email_tokens_purpose_valid" CHECK("email_tokens"."purpose" in ('verify_email', 'reset_password', 'change_email')),
+	CONSTRAINT "email_tokens_new_email" CHECK(("email_tokens"."purpose" = 'change_email') = ("email_tokens"."new_email" is not null)
+        and "email_tokens"."new_email" is lower("email_tokens"."new_email"))
 );
 --> statement-breakpoint
 CREATE INDEX `email_tokens_user_purpose_idx` ON `email_tokens` (`user_id`,`purpose`);--> statement-breakpoint
@@ -153,6 +156,7 @@ CREATE TABLE `circle_members` (
 	`user_id` text NOT NULL,
 	`role` text NOT NULL,
 	`joined_at` integer NOT NULL,
+	`position` integer,
 	PRIMARY KEY(`circle_id`, `user_id`),
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action,
@@ -205,7 +209,7 @@ CREATE INDEX `provider_keys_created_by_idx` ON `provider_keys` (`created_by`);--
 CREATE TABLE `tasks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,
-	`person_id` text NOT NULL,
+	`person_id` text,
 	`title` text NOT NULL,
 	`due_on` text,
 	`assignee_id` text,
@@ -225,6 +229,112 @@ CREATE TABLE `tasks` (
 CREATE INDEX `tasks_circle_idx` ON `tasks` (`circle_id`,`completed_at`);--> statement-breakpoint
 CREATE INDEX `tasks_person_idx` ON `tasks` (`person_id`);--> statement-breakpoint
 CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> statement-breakpoint
+CREATE TABLE `shifts` (
+	`id` text PRIMARY KEY NOT NULL,
+	`circle_id` text NOT NULL,
+	`person_id` text NOT NULL,
+	`weekday` integer NOT NULL,
+	`starts_at` text NOT NULL,
+	`ends_at` text NOT NULL,
+	`assignee_id` text,
+	`created_by` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`person_id`,`circle_id`) REFERENCES `persons`(`id`,`circle_id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`circle_id`,`assignee_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "shifts_weekday_valid" CHECK("shifts"."weekday" between 1 and 7),
+	CONSTRAINT "shifts_starts_at_time" CHECK("shifts"."starts_at" is strftime('%H:%M', "shifts"."starts_at")),
+	CONSTRAINT "shifts_ends_at_time" CHECK("shifts"."ends_at" is strftime('%H:%M', "shifts"."ends_at"))
+);
+--> statement-breakpoint
+CREATE INDEX `shifts_person_idx` ON `shifts` (`person_id`);--> statement-breakpoint
+CREATE INDEX `shifts_assignee_idx` ON `shifts` (`circle_id`,`assignee_id`);--> statement-breakpoint
+CREATE INDEX `shifts_created_by_idx` ON `shifts` (`created_by`);--> statement-breakpoint
+CREATE TABLE `profile_shares` (
+	`circle_id` text NOT NULL,
+	`user_id` text NOT NULL,
+	`phone` integer DEFAULT false NOT NULL,
+	`birth_date` integer DEFAULT false NOT NULL,
+	PRIMARY KEY(`circle_id`, `user_id`),
+	FOREIGN KEY (`circle_id`,`user_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE TABLE `profiles` (
+	`user_id` text PRIMARY KEY NOT NULL,
+	`phone` text,
+	`birth_date` text,
+	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "profiles_phone_length" CHECK(length("profiles"."phone") <= 20),
+	CONSTRAINT "profiles_birth_date_date" CHECK("profiles"."birth_date" is null or "profiles"."birth_date" is date("profiles"."birth_date"))
+);
+--> statement-breakpoint
+CREATE TABLE `vehicle_services` (
+	`id` text PRIMARY KEY NOT NULL,
+	`vehicle_id` text NOT NULL,
+	`kind` text NOT NULL,
+	`serviced_on` text NOT NULL,
+	`mileage_km` integer,
+	`workshop` text,
+	`cost_sen` integer,
+	`note` text,
+	`next_on` text,
+	`next_mileage_km` integer,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "vehicle_services_kind_valid" CHECK("vehicle_services"."kind" in ('routine', 'tyres', 'brakes', 'battery', 'aircond', 'repair', 'other')),
+	CONSTRAINT "vehicle_services_dates" CHECK("vehicle_services"."serviced_on" is date("vehicle_services"."serviced_on")
+        and ("vehicle_services"."next_on" is null or "vehicle_services"."next_on" is date("vehicle_services"."next_on"))),
+	CONSTRAINT "vehicle_services_numbers" CHECK(coalesce("vehicle_services"."mileage_km", 0) >= 0 and coalesce("vehicle_services"."cost_sen", 0) >= 0
+        and coalesce("vehicle_services"."next_mileage_km", 0) >= 0)
+);
+--> statement-breakpoint
+CREATE INDEX `vehicle_services_vehicle_idx` ON `vehicle_services` (`vehicle_id`,`serviced_on`);--> statement-breakpoint
+CREATE TABLE `vehicle_shares` (
+	`circle_id` text NOT NULL,
+	`vehicle_id` text NOT NULL,
+	`owner_id` text NOT NULL,
+	`level` text NOT NULL,
+	PRIMARY KEY(`circle_id`, `vehicle_id`),
+	FOREIGN KEY (`vehicle_id`,`owner_id`) REFERENCES `vehicles`(`id`,`owner_id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`circle_id`,`owner_id`) REFERENCES `circle_members`(`circle_id`,`user_id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "vehicle_shares_level_valid" CHECK("vehicle_shares"."level" in ('info', 'services'))
+);
+--> statement-breakpoint
+CREATE INDEX `vehicle_shares_vehicle_idx` ON `vehicle_shares` (`vehicle_id`);--> statement-breakpoint
+CREATE INDEX `vehicle_shares_member_idx` ON `vehicle_shares` (`circle_id`,`owner_id`);--> statement-breakpoint
+CREATE TABLE `vehicles` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_id` text NOT NULL,
+	`name` text NOT NULL,
+	`plate` text NOT NULL,
+	`road_tax_on` text,
+	`insurance_on` text,
+	`kind` text NOT NULL,
+	`brand` text,
+	`model` text,
+	`year` integer,
+	`color` text,
+	`fuel` text,
+	`transmission` text,
+	`engine_cc` integer,
+	`chassis_number` text,
+	`engine_number` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "vehicles_kind_valid" CHECK("vehicles"."kind" in ('car', 'suv', 'mpv', 'pickup', 'van', 'motorcycle', 'lorry', 'other')),
+	CONSTRAINT "vehicles_fuel_valid" CHECK("vehicles"."fuel" in ('petrol', 'diesel', 'hybrid', 'electric')),
+	CONSTRAINT "vehicles_transmission_valid" CHECK("vehicles"."transmission" in ('auto', 'manual')),
+	CONSTRAINT "vehicles_numbers" CHECK(coalesce("vehicles"."year", 2000) between 1900 and 2100
+        and coalesce("vehicles"."engine_cc", 1) > 0),
+	CONSTRAINT "vehicles_name_length" CHECK(length(trim("vehicles"."name")) between 1 and 80),
+	CONSTRAINT "vehicles_plate_length" CHECK(length(trim("vehicles"."plate")) between 1 and 15),
+	CONSTRAINT "vehicles_dates" CHECK(("vehicles"."road_tax_on" is null or "vehicles"."road_tax_on" is date("vehicles"."road_tax_on"))
+        and ("vehicles"."insurance_on" is null or "vehicles"."insurance_on" is date("vehicles"."insurance_on")))
+);
+--> statement-breakpoint
+CREATE INDEX `vehicles_owner_idx` ON `vehicles` (`owner_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `vehicles_id_owner_key` ON `vehicles` (`id`,`owner_id`);--> statement-breakpoint
 CREATE TRIGGER `users_suspended` AFTER UPDATE OF `status` ON `users`
 WHEN NEW.`status` = 'suspended'
 BEGIN

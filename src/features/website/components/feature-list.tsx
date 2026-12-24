@@ -1,25 +1,40 @@
+import { Badge } from "@/shared/components/ui/badge"
+
 import { Section } from "./section"
 
-const FEATURES = [
+const FEATURES: {
+  title: string
+  description: string
+  isPlanned?: boolean
+}[] = [
   {
     title: "Tugasan",
     description:
-      "Setiap tugasan ada tarikh dan orang yang membuatnya, jadi jelas siapa yang buat dan bila.",
+      "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya.",
   },
   {
-    title: "Rekod kesihatan",
+    title: "Giliran menjaga",
     description:
-      "Ubat dan dosnya, bacaan vital, imunisasi dan kad kecemasan, dalam satu rekod untuk setiap orang yang dijaga.",
+      "Susun giliran yang berulang setiap minggu: siapa menjaga siapa, hari apa dan pukul berapa.",
   },
   {
-    title: "Jadual menjaga",
+    title: "Kenderaan",
     description:
-      "Susun giliran setiap minggu, dan tinggalkan catatan untuk penjaga seterusnya.",
+      "Tarikh cukai jalan dan insurans, serta sejarah servis. Milik anda sendiri, dan anda pilih circle yang boleh melihatnya.",
   },
   {
     title: "Kebenaran ahli",
-    description:
-      "Anda menentukan siapa yang dijemput, peranan mereka, dan rekod yang boleh mereka buka.",
+    description: "Anda menentukan siapa yang dijemput dan peranan mereka.",
+  },
+  {
+    title: "Kalendar keluarga",
+    description: "Tarikh penting dan urusan semua ahli dalam satu kalendar.",
+    isPlanned: true,
+  },
+  {
+    title: "Rekod kesihatan",
+    description: "Ubat, bacaan dan imunisasi setiap orang yang dijaga.",
+    isPlanned: true,
   },
 ]
 
@@ -28,16 +43,21 @@ export function FeatureList() {
     <Section
       id="ciri"
       title="Apa yang boleh diurus"
-      intro="Dibina untuk keluarga yang berkongsi tanggungjawab menjaga."
+      intro="Dibina untuk keluarga yang berkongsi tanggungjawab, besar atau kecil."
     >
       <dl className="divide-y border-y">
-        {FEATURES.map(({ title, description }) => (
+        {FEATURES.map(({ title, description, isPlanned }) => (
           <div
             key={title}
             className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[11rem_1fr]"
           >
             <dt className="font-semibold">{title}</dt>
             <dd className="leading-relaxed text-muted-foreground">
+              {isPlanned ? (
+                <Badge variant="secondary" className="mr-2">
+                  Belum siap
+                </Badge>
+              ) : null}
               {description}
             </dd>
           </div>

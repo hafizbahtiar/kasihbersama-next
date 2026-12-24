@@ -32,7 +32,7 @@ export async function logoutAction() {
 
 /** On every other browser and phone. This one stays signed in. */
 export async function endOtherSessionsAction() {
-  const user = await requireUser("/home")
+  const user = await requireUser("/security")
   return toActionResult(async () =>
     getAuthService().endOtherSessions(user.id, (await readSessionToken()) ?? "")
   )

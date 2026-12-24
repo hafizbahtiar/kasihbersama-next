@@ -9,12 +9,17 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: "Bolehkah saya menggunakannya sekarang?",
     answer:
-      "Anda boleh mendaftar akaun, mencipta circle, menjemput keluarga dan berkongsi tugasan bagi orang yang dijaga sekarang. Rekod kesihatan dan jadual menjaga masih dibina dan akan dibuka berperingkat.",
+      "Anda boleh mendaftar akaun, mencipta circle, menjemput keluarga dan berkongsi tugasan, giliran menjaga serta kenderaan sekarang. Kalendar dan rekod kesihatan belum siap.",
+  },
+  {
+    question: "Adakah ini hanya untuk keluarga yang menjaga orang tua?",
+    answer:
+      "Tidak. Mana-mana keluarga boleh menggunakannya untuk urusan harian. Senarai orang dijaga dan giliran menjaga hanya untuk yang memerlukannya.",
   },
   {
     question: "Adakah ini alat perubatan?",
     answer:
-      "Bukan. Kasih Bersama membantu keluarga menyelaras penjagaan. Ia tidak memberi diagnosis atau nasihat perubatan. Dalam kecemasan, hubungi 999.",
+      "Bukan. Kasih Bersama membantu keluarga mengurus hal bersama. Ia tidak memberi diagnosis atau nasihat perubatan. Dalam kecemasan, hubungi 999.",
   },
   {
     question: "Perlukah orang yang dijaga mempunyai akaun?",

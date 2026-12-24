@@ -2,6 +2,7 @@ import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
 import { networkOf } from "../lib/network.ts"
+import { ownerNotice } from "../lib/owner-notice.ts"
 import { hashPassword, verifyNothing, verifyPassword } from "../lib/password.ts"
 import { hashToken, newToken } from "../lib/token.ts"
 import {
@@ -15,7 +16,13 @@ import type {
   Account,
   AuthRepository,
 } from "../repositories/auth-repository.ts"
-import type { EmailTokenPurpose, RegisterInput } from "../types/auth.ts"
+import type {
+  AuthUser,
+  ChangeEmailInput,
+  ChangePasswordInput,
+  EmailTokenPurpose,
+  RegisterInput,
+} from "../types/auth.ts"
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -44,6 +51,13 @@ const EMAILS = {
     body: "Tekan butang di bawah untuk memilih kata laluan baharu. Pautan ini sah selama 1 jam. Jika anda tidak memintanya, abaikan e-mel ini.",
     label: "Pilih kata laluan",
   },
+  change_email: {
+    path: "/confirm-email",
+    lifetimeMs: HOUR,
+    subject: "Sahkan e-mel baharu anda",
+    body: "Tekan butang di bawah untuk menggunakan alamat ini pada akaun Kasih Bersama anda. Pautan ini sah selama 1 jam. Jika anda tidak memintanya, abaikan e-mel ini.",
+    label: "Sahkan e-mel baharu",
+  },
 } satisfies Record<EmailTokenPurpose, object>
 
 /** For someone registering an email that has an account already. */
@@ -51,6 +65,13 @@ const ALREADY_REGISTERED = {
   subject: "Anda sudah mempunyai akaun",
   heading: "Anda sudah mempunyai akaun",
   body: 'Seseorang, mungkin anda, cuba mendaftar dengan e-mel ini. Akaun anda tidak berubah. Log masuk seperti biasa, atau tekan "Lupa kata laluan" di halaman itu untuk memilih kata laluan baharu. Jika bukan anda, abaikan e-mel ini.',
+}
+
+/** For someone changing their email to one that has an account already. */
+const ALREADY_USED = {
+  subject: "E-mel ini sudah mempunyai akaun",
+  heading: "E-mel ini sudah mempunyai akaun",
+  body: "Seseorang, mungkin anda, cuba menggunakan alamat ini pada akaun Kasih Bersama yang lain. Tiada apa-apa berubah, kerana alamat ini sudah mempunyai akaunnya sendiri. Jika bukan anda, abaikan e-mel ini.",
 }
 
 type Dependencies = {
@@ -61,6 +82,8 @@ type Dependencies = {
   }
   /** Throws when no mail account is set up. Signing in never calls it. */
   getMailer: () => Mailer
+  /** Throws unless the code is right, or two-step login is off. */
+  confirmSecondStep: (userId: string, code: unknown) => Promise<void>
   breachedPasswords: { has(password: string): Promise<boolean> }
   appUrl: string
   /** Runs work after the answer is sent, so its duration reveals nothing. */
@@ -154,10 +177,122 @@ export class AuthService {
 
   /** For changes that someone at an unlocked browser must not make. */
   async confirmPassword(email: string, rawPassword: unknown, ip: string) {
-    if (!(await this.checkPassword(email, parsePassword(rawPassword), ip))) {
+    const account = await this.checkPassword(
+      email,
+      parsePassword(rawPassword),
+      ip
+    )
+    if (!account) {
       throw new AppError("auth.credentials.invalid", "Kata laluan salah.")
     }
     await this.deps.limiter.clear(passwordTries(email))
+    return account
+  }
+
+  /**
+   * Ends every other session and unused link. Answers with a new token for this
+   * one, so a copy of the old cookie is worth nothing either.
+   */
+  async changePassword(
+    user: AuthUser,
+    sessionToken: string,
+    input: ChangePasswordInput,
+    ip: string
+  ) {
+    const password = parseNewPassword(input.newPassword, [
+      user.email,
+      user.displayName,
+    ])
+    const { passwordHash } = await this.confirmPassword(
+      user.email,
+      input.password,
+      ip
+    )
+    if (await verifyPassword(password, passwordHash)) {
+      throw new AppError(
+        "auth.password.same",
+        "Itu kata laluan anda sekarang. Pilih yang lain."
+      )
+    }
+    await this.refuseBreached(password)
+    // Last, because a code works once.
+    await this.deps.confirmSecondStep(user.id, input.code)
+    const token = newToken()
+    if (
+      !(await this.deps.repository.changePassword({
+        userId: user.id,
+        oldHash: passwordHash,
+        newHash: await hashPassword(password),
+        sessionTokenHash: hashToken(sessionToken),
+        newSessionTokenHash: hashToken(token),
+      }))
+    ) {
+      throw new AppError("auth.credentials.invalid", "Kata laluan salah.")
+    }
+    this.tellOwner(user.email, "Kata laluan anda ditukar")
+    return token
+  }
+
+  /**
+   * Only sends a link: the email changes once the new inbox opens it. Answers
+   * the same when that email has an account; only its inbox is told.
+   */
+  async changeEmail(user: AuthUser, input: ChangeEmailInput, ip: string) {
+    const newEmail = parseEmail(input.email)
+    if (newEmail === user.email) {
+      throw new AppError("auth.email.same", "Itu e-mel anda sekarang.")
+    }
+    const mailer = this.deps.getMailer()
+    await this.confirmPassword(user.email, input.password, ip)
+    await this.limit(`change_email:user:${user.id}`, 5, HOUR)
+    // Many accounts together must not flood one inbox.
+    await this.limit(`change_email:to:${hashToken(newEmail)}`, 5, HOUR)
+    await this.deps.confirmSecondStep(user.id, input.code)
+
+    const isTaken = await this.deps.repository.findAccount(newEmail)
+    try {
+      if (isTaken) {
+        await mailer.send({
+          to: newEmail,
+          ...ALREADY_USED,
+          action: { label: "Log masuk", url: `${this.deps.appUrl}/login` },
+        })
+      } else {
+        await this.sendLink(user.id, newEmail, "change_email", newEmail)
+      }
+    } catch (cause) {
+      logError("Change email:", cause)
+      throw new AppError(
+        "auth.email.not_sent",
+        "E-mel gagal dihantar. Cuba lagi selepas beberapa minit."
+      )
+    }
+    this.tellOwner(user.email, "Seseorang meminta e-mel akaun anda ditukar")
+    return newEmail
+  }
+
+  /**
+   * Asks for the password of the account that gets the new email, as
+   * `verifyEmail` does. Otherwise someone could put another person's email on
+   * their own account, and receive that person's invitations.
+   */
+  async confirmEmail(rawToken: string, rawPassword: string, ip: string) {
+    const password = parsePassword(rawPassword)
+    const tokenHash = hashToken(parseToken(rawToken))
+    await this.limitByIp("login", ip, 30, 15 * MINUTE)
+    const { repository } = this.deps
+    const oldEmail = await repository.findEmailTokenOwner(
+      tokenHash,
+      "change_email"
+    )
+    if (!oldEmail) {
+      throw deadLink()
+    }
+    await this.confirmPassword(oldEmail, password, ip)
+    if (!(await repository.changeEmail(tokenHash))) {
+      throw deadLink()
+    }
+    this.tellOwner(oldEmail, "E-mel akaun anda ditukar", false)
   }
 
   currentUser(sessionToken: string) {
@@ -243,6 +378,16 @@ export class AuthService {
     await this.deps.limiter.clear(passwordTries(email))
   }
 
+  /** So the owner notices when it was not them. A failed email undoes nothing. */
+  private tellOwner(email: string, change: string, canReset = true) {
+    this.deps.defer(async () =>
+      this.deps.getMailer().send({
+        to: email,
+        ...ownerNotice(change, this.deps.appUrl, canReset),
+      })
+    )
+  }
+
   private async refuseBreached(password: string) {
     if (await this.deps.breachedPasswords.has(password)) {
       throw new AppError(
@@ -311,7 +456,8 @@ export class AuthService {
   private async sendLink(
     userId: string,
     email: string,
-    purpose: EmailTokenPurpose
+    purpose: EmailTokenPurpose,
+    newEmail?: string
   ) {
     const { path, lifetimeMs, subject, body, label } = EMAILS[purpose]
     const token = newToken()
@@ -320,6 +466,7 @@ export class AuthService {
       userId,
       purpose,
       expiresAt: new Date(Date.now() + lifetimeMs),
+      newEmail,
     })
     // After "#", so browsers never send the token to a server or its logs.
     await this.deps.getMailer().send({

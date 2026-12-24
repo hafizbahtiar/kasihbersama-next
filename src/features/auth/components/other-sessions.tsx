@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { Button } from "@/shared/components/ui/button"
+import { Card, CardContent } from "@/shared/components/ui/card"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
 
@@ -14,32 +15,36 @@ export function OtherSessions({ count }: { count: number }) {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <p className="text-sm text-muted-foreground">
-        Akaun ini juga log masuk di {count} pelayar atau peranti lain.
-      </p>
-      <Button
-        variant="destructive"
-        size="sm"
-        isDisabled={isBusy}
-        onPress={() => setIsOpen(true)}
-      >
-        Log keluar di tempat lain
-      </Button>
-      <ConfirmDialog
-        isOpen={isOpen}
-        onOpenChange={setIsOpen}
-        title="Log keluar di tempat lain?"
-        description="Semua pelayar dan peranti lain perlu log masuk semula. Anda kekal log masuk di sini. Jika anda rasa orang lain tahu kata laluan anda, tukar kata laluan juga."
-        confirmLabel="Log keluar"
-        variant="destructive"
-        onConfirm={() =>
-          void run(
-            () => unwrap(endOtherSessionsAction()),
-            "Tempat lain sudah dilog keluar."
-          )
-        }
-      />
-    </div>
+    <Card>
+      <CardContent className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <p className="text-muted-foreground">
+          {count ? `Ada ${count} log masuk lain.` : "Tiada. Hanya pelayar ini."}
+        </p>
+        {count ? (
+          <Button
+            variant="destructive"
+            size="sm"
+            isDisabled={isBusy}
+            onPress={() => setIsOpen(true)}
+          >
+            Log keluar di tempat lain
+          </Button>
+        ) : null}
+        <ConfirmDialog
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          title="Log keluar di tempat lain?"
+          description="Semua pelayar dan peranti lain perlu log masuk semula. Anda kekal log masuk di sini. Jika anda rasa orang lain tahu kata laluan anda, tukar kata laluan juga."
+          confirmLabel="Log keluar"
+          variant="destructive"
+          onConfirm={() =>
+            void run(
+              () => unwrap(endOtherSessionsAction()),
+              "Tempat lain sudah dilog keluar."
+            )
+          }
+        />
+      </CardContent>
+    </Card>
   )
 }

@@ -13,8 +13,8 @@ export function PrivacyArticle() {
       </header>
 
       <p>
-        Kasih Bersama menyimpan rekod jagaan keluarga. Dasar ini menerangkan
-        data yang kami pegang, siapa yang boleh membacanya, dan bagaimana anda
+        Kasih Bersama menyimpan rekod keluarga. Dasar ini menerangkan data yang
+        kami pegang, siapa yang boleh membacanya, dan bagaimana anda
         mengawalnya.
       </p>
 
@@ -34,6 +34,19 @@ export function PrivacyArticle() {
             menyimpan nama peranti yang anda pilih, kunci aplikasi pengesah yang
             disulitkan, dan hash kod sandaran. Semuanya dipadam apabila anda
             mematikannya.
+          </li>
+          <li>
+            <span className="text-foreground">Profil:</span> nombor telefon dan
+            tarikh lahir, jika anda mengisinya. Hanya anda melihatnya, kecuali
+            circle yang anda pilih.
+          </li>
+          <li>
+            <span className="text-foreground">Kenderaan:</span> nama, nombor
+            plat, jenis, model, warna dan butiran lain yang anda isi, tarikh
+            cukai jalan dan insurans, serta rekod servis. Hanya anda melihatnya,
+            kecuali circle yang anda pilih. Nombor casis dan enjin tidak pernah
+            ditunjukkan kepada circle. Apabila anda memadamnya, semuanya dipadam
+            terus.
           </li>
           <li>
             <span className="text-foreground">Circle keluarga:</span> nama
@@ -56,8 +69,14 @@ export function PrivacyArticle() {
             dalam sejarah circle.
           </li>
           <li>
-            <span className="text-foreground">Rekod jagaan:</span> apabila ciri
-            itu dibuka, jadual dan rekod kesihatan yang keluarga anda masukkan.
+            <span className="text-foreground">Giliran menjaga:</span> hari dan
+            masa, untuk siapa, dan siapa yang menambah dan menjaga. Semua ahli
+            circle boleh melihatnya. Giliran yang dibuang kekal dalam sejarah
+            circle.
+          </li>
+          <li>
+            <span className="text-foreground">Rekod kesihatan:</span> apabila
+            ciri itu dibuka, rekod yang keluarga anda masukkan.
           </li>
         </ul>
       </section>
@@ -71,6 +90,11 @@ export function PrivacyArticle() {
           mereka. Pentadbir platform tidak mendapat akses kepada isi circle
           melalui peranan itu.
         </p>
+        <p>
+          Profil dan kenderaan ialah milik anda, bukan milik circle. Anda boleh
+          berhenti mengongsinya pada bila-bila masa, dan perkongsian tamat
+          dengan sendirinya apabila anda keluar dari circle itu.
+        </p>
       </section>
 
       <section className="space-y-3">
@@ -78,9 +102,10 @@ export function PrivacyArticle() {
           Hak anda
         </h2>
         <p>
-          Anda boleh meminta salinan data akaun anda, membetulkannya, atau
-          memadam akaun. Buat masa ini, hantar permintaan melalui e-mel di bawah
-          dari alamat e-mel akaun anda.
+          Anda boleh menukar nama, e-mel dan kata laluan anda sendiri di dalam
+          aplikasi. Untuk meminta salinan data akaun anda, atau memadam akaun,
+          buat masa ini hantar permintaan melalui e-mel di bawah dari alamat
+          e-mel akaun anda.
         </p>
       </section>
 

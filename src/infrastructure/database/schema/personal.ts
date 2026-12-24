@@ -1,0 +1,201 @@
+import { sql } from "drizzle-orm"
+import {
+  type AnySQLiteColumn,
+  check,
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  unique,
+} from "drizzle-orm/sqlite-core"
+
+import { users } from "./auth.ts"
+import { circleMembers } from "./circle.ts"
+import { createdAt, id } from "./columns.ts"
+
+export const VEHICLE_KINDS = [
+  "car",
+  "suv",
+  "mpv",
+  "pickup",
+  "van",
+  "motorcycle",
+  "lorry",
+  "other",
+] as const
+export const FUELS = ["petrol", "diesel", "hybrid", "electric"] as const
+export const TRANSMISSIONS = ["auto", "manual"] as const
+export const SERVICE_KINDS = [
+  "routine",
+  "tyres",
+  "brakes",
+  "battery",
+  "aircond",
+  "repair",
+  "other",
+] as const
+
+/** Also passes null, which a `notNull` column refuses by itself. */
+const isOneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
+  sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`
+
+/**
+ * What belongs to one person, not to a circle, so it carries no `circle_id`. A
+ * circle sees only what a row in a `*_shares` table lets it see. That row hangs
+ * on the owner's membership: leaving or being removed ends the sharing.
+ */
+export const profiles = sqliteTable(
+  "profiles",
+  {
+    userId: text()
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    phone: text(),
+    /** A day as `YYYY-MM-DD`. */
+    birthDate: text(),
+  },
+  (t) => [
+    check("profiles_phone_length", sql`length(${t.phone}) <= 20`),
+    check(
+      "profiles_birth_date_date",
+      sql`${t.birthDate} is null or ${t.birthDate} is date(${t.birthDate})`
+    ),
+  ]
+)
+
+export const profileShares = sqliteTable(
+  "profile_shares",
+  {
+    circleId: text().notNull(),
+    userId: text().notNull(),
+    phone: integer({ mode: "boolean" }).notNull().default(false),
+    birthDate: integer({ mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.circleId, t.userId] }),
+    foreignKey({
+      columns: [t.circleId, t.userId],
+      foreignColumns: [circleMembers.circleId, circleMembers.userId],
+    }).onDelete("cascade"),
+  ]
+)
+
+export const vehicles = sqliteTable(
+  "vehicles",
+  {
+    id: id(),
+    ownerId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** What the family calls it, such as "Myvi mak". */
+    name: text().notNull(),
+    plate: text().notNull(),
+    /** The last day each is valid, as `YYYY-MM-DD`. */
+    roadTaxOn: text(),
+    insuranceOn: text(),
+    kind: text({ enum: VEHICLE_KINDS }).notNull(),
+    brand: text(),
+    model: text(),
+    year: integer(),
+    color: text(),
+    fuel: text({ enum: FUELS }),
+    transmission: text({ enum: TRANSMISSIONS }),
+    engineCc: integer(),
+    /** As on the registration card. Never shown to a circle. */
+    chassisNumber: text(),
+    engineNumber: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("vehicles_id_owner_key").on(t.id, t.ownerId),
+    index("vehicles_owner_idx").on(t.ownerId),
+    check("vehicles_kind_valid", isOneOf(t.kind, VEHICLE_KINDS)),
+    check("vehicles_fuel_valid", isOneOf(t.fuel, FUELS)),
+    check(
+      "vehicles_transmission_valid",
+      isOneOf(t.transmission, TRANSMISSIONS)
+    ),
+    check(
+      "vehicles_numbers",
+      sql`coalesce(${t.year}, 2000) between 1900 and 2100
+        and coalesce(${t.engineCc}, 1) > 0`
+    ),
+    check(
+      "vehicles_name_length",
+      sql`length(trim(${t.name})) between 1 and 80`
+    ),
+    check(
+      "vehicles_plate_length",
+      sql`length(trim(${t.plate})) between 1 and 15`
+    ),
+    check(
+      "vehicles_dates",
+      sql`(${t.roadTaxOn} is null or ${t.roadTaxOn} is date(${t.roadTaxOn}))
+        and (${t.insuranceOn} is null or ${t.insuranceOn} is date(${t.insuranceOn}))`
+    ),
+  ]
+)
+
+export const vehicleServices = sqliteTable(
+  "vehicle_services",
+  {
+    id: id(),
+    vehicleId: text()
+      .notNull()
+      .references(() => vehicles.id, { onDelete: "cascade" }),
+    kind: text({ enum: SERVICE_KINDS }).notNull(),
+    servicedOn: text().notNull(),
+    mileageKm: integer(),
+    workshop: text(),
+    costSen: integer(),
+    note: text(),
+    nextOn: text(),
+    nextMileageKm: integer(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("vehicle_services_vehicle_idx").on(t.vehicleId, t.servicedOn),
+    check("vehicle_services_kind_valid", isOneOf(t.kind, SERVICE_KINDS)),
+    check(
+      "vehicle_services_dates",
+      sql`${t.servicedOn} is date(${t.servicedOn})
+        and (${t.nextOn} is null or ${t.nextOn} is date(${t.nextOn}))`
+    ),
+    check(
+      "vehicle_services_numbers",
+      sql`coalesce(${t.mileageKm}, 0) >= 0 and coalesce(${t.costSen}, 0) >= 0
+        and coalesce(${t.nextMileageKm}, 0) >= 0`
+    ),
+  ]
+)
+
+export const vehicleShares = sqliteTable(
+  "vehicle_shares",
+  {
+    circleId: text().notNull(),
+    vehicleId: text().notNull(),
+    /** Ties the vehicle to its owner's own membership, not to anyone's. */
+    ownerId: text().notNull(),
+    /** `info` is the name, plate and dates. `services` adds the history. */
+    level: text({ enum: ["info", "services"] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.circleId, t.vehicleId] }),
+    index("vehicle_shares_vehicle_idx").on(t.vehicleId),
+    index("vehicle_shares_member_idx").on(t.circleId, t.ownerId),
+    foreignKey({
+      columns: [t.vehicleId, t.ownerId],
+      foreignColumns: [vehicles.id, vehicles.ownerId],
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.circleId, t.ownerId],
+      foreignColumns: [circleMembers.circleId, circleMembers.userId],
+    }).onDelete("cascade"),
+    check(
+      "vehicle_shares_level_valid",
+      sql`${t.level} in ('info', 'services')`
+    ),
+  ]
+)

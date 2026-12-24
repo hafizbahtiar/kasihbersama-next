@@ -19,6 +19,10 @@ export async function createCircleAction(name: string) {
   return run((circles, user) => circles.create(user, name))
 }
 
+export async function reorderCirclesAction(circleIds: string[]) {
+  return run((circles, user) => circles.reorder(user, circleIds))
+}
+
 export async function renameCircleAction(circleId: string, name: string) {
   return run((circles, user) => circles.rename(user, circleId, name))
 }

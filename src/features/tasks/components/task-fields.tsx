@@ -2,16 +2,20 @@
 
 import { useId } from "react"
 
-import { canDoTasks } from "@/features/circles/lib/permissions"
+import {
+  HelperField,
+  readHelperField,
+} from "@/features/circles/components/helper-field"
 import type { CircleMember } from "@/features/circles/types/circle"
 import type { Person } from "@/features/persons/types/person"
+import { ChoiceField } from "@/shared/components/form/choice-field"
+import { DateField } from "@/shared/components/form/date-field"
 import { Field, FieldLabel } from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
 
 import type { Task, TaskInput } from "../types/task"
-import { ChoiceField } from "./choice-field"
 
-const NOBODY = "none"
+const EVERYONE = "everyone"
 
 export function TaskFields({
   task,
@@ -25,7 +29,6 @@ export function TaskFields({
   userId: string
 }) {
   const titleId = useId()
-  const dateId = useId()
 
   return (
     <>
@@ -35,7 +38,7 @@ export function TaskFields({
           id={titleId}
           name="title"
           defaultValue={task?.title}
-          placeholder="Hantar mak ke klinik"
+          placeholder="Bayar bil elektrik"
           autoComplete="off"
           maxLength={200}
           autoFocus
@@ -45,50 +48,36 @@ export function TaskFields({
       <ChoiceField
         label="Untuk siapa"
         name="person"
-        defaultValue={task?.personId ?? persons[0].id}
-        options={persons.map(({ id, fullName }) => ({
-          value: id,
-          label: fullName,
-        }))}
-      />
-      <Field>
-        <FieldLabel htmlFor={dateId}>Tarikh (pilihan)</FieldLabel>
-        <Input
-          id={dateId}
-          name="date"
-          type="date"
-          min="2000-01-01"
-          max="2099-12-31"
-          defaultValue={task?.dueOn ?? undefined}
-        />
-      </Field>
-      <ChoiceField
-        label="Siapa yang buat"
-        name="assignee"
-        defaultValue={task?.assigneeId ?? NOBODY}
+        defaultValue={task?.personId ?? EVERYONE}
         options={[
-          { value: NOBODY, label: "Belum ada orang" },
-          ...members
-            .filter(({ role }) => canDoTasks(role))
-            .map((member) => ({
-              value: member.userId,
-              label:
-                member.userId === userId
-                  ? `${member.displayName} (anda)`
-                  : member.displayName,
-            })),
+          { value: EVERYONE, label: "Seluruh keluarga" },
+          ...persons.map(({ id, fullName }) => ({
+            value: id,
+            label: fullName,
+          })),
         ]}
+      />
+      <DateField
+        label="Tarikh (pilihan)"
+        name="date"
+        defaultValue={task?.dueOn}
+      />
+      <HelperField
+        label="Siapa yang buat"
+        defaultValue={task?.assigneeId}
+        members={members}
+        userId={userId}
       />
     </>
   )
 }
 
 export function readTaskFields(form: FormData): TaskInput {
-  const assignee = String(form.get("assignee"))
+  const person = String(form.get("person"))
   return {
     title: String(form.get("title")),
-    personId: String(form.get("person")),
+    personId: person === EVERYONE ? null : person,
     dueOn: String(form.get("date")) || null,
-    assigneeId: assignee === NOBODY ? null : assignee,
+    assigneeId: readHelperField(form),
   }
 }

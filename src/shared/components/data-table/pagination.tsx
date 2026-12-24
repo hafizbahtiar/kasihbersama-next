@@ -137,13 +137,12 @@ export function DataTablePagination({
             <PaginationItem>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 aria-label="Halaman sebelumnya"
                 isDisabled={!canPreviousPage}
                 onPress={() => onPageChange(pageIndex - 1)}
               >
-                <ChevronLeftIcon data-icon="inline-start" />
-                <span className="hidden @2xl:inline">Sebelumnya</span>
+                <ChevronLeftIcon />
               </Button>
             </PaginationItem>
             {pages.map((page, index) =>
@@ -168,13 +167,12 @@ export function DataTablePagination({
             <PaginationItem>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 aria-label="Halaman seterusnya"
                 isDisabled={!canNextPage}
                 onPress={() => onPageChange(pageIndex + 1)}
               >
-                <span className="hidden @2xl:inline">Seterusnya</span>
-                <ChevronRightIcon data-icon="inline-end" />
+                <ChevronRightIcon />
               </Button>
             </PaginationItem>
             <PaginationItem>

@@ -7,9 +7,9 @@ import { Hero } from "@/features/website/components/hero"
 import { SecuritySection } from "@/features/website/components/security-section"
 
 export const metadata: Metadata = {
-  title: { absolute: "Kasih Bersama: urus penjagaan keluarga bersama" },
+  title: { absolute: "Kasih Bersama: urus hal keluarga bersama" },
   description:
-    "Aplikasi untuk keluarga berkongsi tugasan, ubat dan jadual menjaga orang tersayang.",
+    "Aplikasi untuk keluarga berkongsi tugasan dan giliran, supaya semua tahu siapa buat apa dan bila.",
 }
 
 export default function LandingPage() {

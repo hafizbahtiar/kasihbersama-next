@@ -1,21 +1,58 @@
 import type { Metadata } from "next"
 
+import { EmailSettings } from "@/features/auth/components/email-settings"
+import { OtherSessions } from "@/features/auth/components/other-sessions"
+import { PasswordSettings } from "@/features/auth/components/password-settings"
 import { SecondStepSettings } from "@/features/auth/components/second-step-settings"
-import { getSecondStepService } from "@/features/auth/services"
-import { requireUser } from "@/features/auth/services/session"
+import { getAuthService, getSecondStepService } from "@/features/auth/services"
+import { readSessionToken, requireUser } from "@/features/auth/services/session"
+import { SettingsSection } from "@/shared/components/layout/settings-section"
 
 export const metadata: Metadata = { title: "Keselamatan" }
 
 export default async function SecurityPage() {
   const user = await requireUser("/security")
-  const status = await getSecondStepService().status(user)
+  const token = (await readSessionToken()) ?? ""
+  const [status, otherSessions] = await Promise.all([
+    getSecondStepService().status(user),
+    getAuthService().countOtherSessions(user.id, token),
+  ])
+  const hasSecondStep = status.apps.length > 0
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">
-        Keselamatan
-      </h1>
-      <SecondStepSettings {...status} isRequired={user.isSuperAdmin} />
+      <div className="space-y-1">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">
+          Keselamatan
+        </h1>
+        <p className="text-muted-foreground">
+          Cara anda log masuk, dan siapa lagi yang sedang log masuk.
+        </p>
+      </div>
+      <SettingsSection
+        title="E-mel"
+        description="Untuk log masuk, jemputan circle dan amaran tentang akaun anda."
+      >
+        <EmailSettings email={user.email} hasSecondStep={hasSecondStep} />
+      </SettingsSection>
+      <SettingsSection
+        title="Kata laluan"
+        description="Guna yang tidak dipakai di laman lain."
+      >
+        <PasswordSettings hasSecondStep={hasSecondStep} />
+      </SettingsSection>
+      <SettingsSection
+        title="Pengesahan dua langkah"
+        description={`Selepas kata laluan, isi kod daripada aplikasi pengesah pada telefon anda. Jadi, kata laluan sahaja tidak cukup untuk log masuk.${user.isSuperAdmin ? " Akaun super admin mesti menggunakannya." : ""}`}
+      >
+        <SecondStepSettings {...status} isRequired={user.isSuperAdmin} />
+      </SettingsSection>
+      <SettingsSection
+        title="Log masuk di tempat lain"
+        description="Pelayar dan peranti lain yang sedang menggunakan akaun ini."
+      >
+        <OtherSessions count={otherSessions} />
+      </SettingsSection>
     </>
   )
 }

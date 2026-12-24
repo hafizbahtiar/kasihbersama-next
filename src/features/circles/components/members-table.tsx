@@ -3,6 +3,9 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 
+import type { SharedProfile } from "@/features/profile/types/profile"
+import { TextLink } from "@/shared/components/navigation/text-link"
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -24,10 +27,25 @@ import { ROLE_LABELS } from "../lib/labels"
 import { canManage, managedRoles } from "../lib/permissions"
 import type { Circle, CircleMember, InvitableRole } from "../types/circle"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
-import { formatDate } from "@/shared/lib/format-date"
+import { formatDate, formatDay } from "@/shared/lib/format-date"
 import { RoleField } from "./role-field"
 
 const helper = createDataTableColumnHelper<CircleMember>()
+
+function MemberProfile({ profile }: { profile?: SharedProfile }) {
+  return (
+    <>
+      {profile?.phone ? (
+        <TextLink href={`tel:${profile.phone}`}>{profile.phone}</TextLink>
+      ) : null}
+      {profile?.birthDate ? (
+        <p className="text-muted-foreground">
+          Lahir {formatDay(profile.birthDate)}
+        </p>
+      ) : null}
+    </>
+  )
+}
 
 type Dialog = { kind: "role" | "owner" | "remove"; member: CircleMember }
 
@@ -35,10 +53,13 @@ export function MembersTable({
   circle,
   members,
   userId,
+  profiles,
 }: {
   circle: Circle
   members: CircleMember[]
   userId: string
+  /** What each member chose to show this circle, by their id. */
+  profiles: Record<string, SharedProfile>
 }) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
@@ -55,13 +76,16 @@ export function MembersTable({
       header: "Nama",
       cell: ({ row: { original: member } }) => (
         <div>
-          <p>
-            {member.displayName}
-            {member.userId === userId ? " (anda)" : ""}
-          </p>
+          <div className="flex gap-1">
+            <CellText>{member.displayName}</CellText>
+            {member.userId === userId ? "(anda)" : null}
+          </div>
           {member.email ? (
-            <p className="text-muted-foreground">{member.email}</p>
+            <div className="text-muted-foreground">
+              <CellText>{member.email}</CellText>
+            </div>
           ) : null}
+          <MemberProfile profile={profiles[member.userId]} />
         </div>
       ),
     }),

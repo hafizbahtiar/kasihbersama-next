@@ -50,6 +50,10 @@ export type CircleAction =
   | "task_completed"
   | "task_reopened"
   | "task_removed"
+  | "shift_added"
+  | "shift_updated"
+  | "shift_taken"
+  | "shift_removed"
 
 export type CircleEvent = {
   id: string
@@ -64,7 +68,4 @@ export type CircleEvent = {
 export type CircleDetails = {
   circle: Circle
   members: CircleMember[]
-  /** Empty for members who do not manage others. */
-  invitations: CircleInvitation[]
-  events: CircleEvent[]
 }

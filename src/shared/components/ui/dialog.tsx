@@ -93,7 +93,7 @@ function Dialog({
               size="icon-sm"
             >
               <XIcon />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">Tutup</span>
             </DialogClose>
           )}
         </DialogPrimitive>

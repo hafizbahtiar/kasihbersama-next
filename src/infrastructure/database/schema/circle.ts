@@ -48,6 +48,8 @@ export const circleMembers = sqliteTable(
       .references(() => users.id),
     role: text({ enum: ["owner", "admin", "caregiver", "viewer"] }).notNull(),
     joinedAt: createdAt(),
+    /** Where this person put the circle in their own list. Null goes last. */
+    position: integer(),
   },
   (t) => [
     primaryKey({ columns: [t.circleId, t.userId] }),
@@ -123,6 +125,10 @@ export const circleEvents = sqliteTable(
         "task_completed",
         "task_reopened",
         "task_removed",
+        "shift_added",
+        "shift_updated",
+        "shift_taken",
+        "shift_removed",
       ],
     }).notNull(),
     /** The name or email it was about, as it was then. */

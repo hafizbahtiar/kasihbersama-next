@@ -1,8 +1,9 @@
 export type Task = {
   id: string
   title: string
-  personId: string
-  personName: string
+  /** Null for the whole family. */
+  personId: string | null
+  personName: string | null
   /** `YYYY-MM-DD` in Malaysia. */
   dueOn: string | null
   assigneeId: string | null
@@ -18,7 +19,7 @@ export type ListedTask = Task & { status: TaskStatus }
 /** What the form fills in. */
 export type TaskInput = {
   title: string
-  personId: string
+  personId: string | null
   dueOn: string | null
   assigneeId: string | null
 }

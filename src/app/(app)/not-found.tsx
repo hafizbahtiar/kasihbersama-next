@@ -7,13 +7,13 @@ import {
   EmptyTitle,
 } from "@/shared/components/ui/empty"
 
-export default function CircleNotFound() {
+export default function NotFound() {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>Circle tidak dijumpai</EmptyTitle>
+        <EmptyTitle>Halaman tidak dijumpai</EmptyTitle>
         <EmptyDescription>
-          Circle ini sudah dipadam, atau anda bukan ahlinya.
+          Ia sudah dipadam, atau anda tiada akses kepadanya.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

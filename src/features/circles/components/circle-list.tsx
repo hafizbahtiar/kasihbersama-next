@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { UsersRoundIcon } from "lucide-react"
 
+import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
   DataTable,
@@ -20,7 +21,10 @@ import { FormDialog } from "@/shared/components/dialog/form-dialog"
 
 const helper = createDataTableColumnHelper<CircleSummary>()
 const columns = helper.columns([
-  helper.accessor("name", { header: "Nama" }),
+  helper.accessor("name", {
+    header: "Nama",
+    cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+  }),
   helper.accessor((circle) => ROLE_LABELS[circle.role], {
     id: "role",
     header: "Peranan anda",

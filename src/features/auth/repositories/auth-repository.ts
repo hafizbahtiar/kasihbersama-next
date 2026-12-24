@@ -13,6 +13,8 @@ type EmailToken = {
   userId: string
   purpose: EmailTokenPurpose
   expiresAt: Date
+  /** For `change_email` only. */
+  newEmail?: string
 }
 
 type NewSession = {
@@ -51,4 +53,17 @@ export interface AuthRepository {
   /** Both spend the link, and answer false when it was spent or expired. */
   verifyEmail(tokenHash: string): Promise<boolean>
   resetPassword(tokenHash: string, passwordHash: string): Promise<boolean>
+  /** As the two above. Also false when the new email was taken meanwhile. */
+  changeEmail(tokenHash: string): Promise<boolean>
+  /**
+   * Ends the other sessions and every unused link, and swaps this session's
+   * token. False when the password changed since it was checked.
+   */
+  changePassword(change: {
+    userId: string
+    oldHash: string
+    newHash: string
+    sessionTokenHash: string
+    newSessionTokenHash: string
+  }): Promise<boolean>
 }

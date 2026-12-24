@@ -1,7 +1,13 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import { LogOutIcon, MoonIcon, ShieldCheckIcon, SunIcon } from "lucide-react"
+import {
+  CircleUserRoundIcon,
+  LogOutIcon,
+  MoonIcon,
+  ShieldCheckIcon,
+  SunIcon,
+} from "lucide-react"
 
 import { useLogout } from "@/features/auth/hooks/use-logout"
 import { useTheme } from "@/shared/components/providers/theme-provider"
@@ -50,6 +56,10 @@ export function AccountMenu({
         <span className="block truncate text-xs font-normal">{user.email}</span>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
+      <DropdownMenuItem href="/profile">
+        <CircleUserRoundIcon />
+        Profil saya
+      </DropdownMenuItem>
       <DropdownMenuItem href="/security">
         <ShieldCheckIcon />
         Keselamatan

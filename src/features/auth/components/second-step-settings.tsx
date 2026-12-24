@@ -17,14 +17,7 @@ import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
 import { StatusChip } from "@/shared/components/feedback/status-chip"
 import { Button, LinkButton } from "@/shared/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/components/ui/card"
+import { Card, CardContent } from "@/shared/components/ui/card"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatDate } from "@/shared/lib/format-date"
 
@@ -38,8 +31,7 @@ import {
   type SecondStepStatus,
 } from "../types/second-step"
 import { BackupCodes } from "./backup-codes"
-import { PasswordField } from "./password-field"
-import { SecondStepCodeField } from "./second-step-code-field"
+import { ProofFields } from "./proof-fields"
 
 const SETUP_PATH = "/security/two-step"
 
@@ -91,39 +83,17 @@ export function SecondStepSettings({
     }),
   ])
 
-  const proof = (
-    <>
-      <PasswordField />
-      <SecondStepCodeField
-        isBackup
-        label="Kod daripada aplikasi, atau kod sandaran"
-      />
-    </>
-  )
-
   return (
-    <>
+    <div className="space-y-4">
       <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Pengesahan dua langkah</h2>
-          </CardTitle>
-          <CardDescription>
-            Selepas kata laluan, isi kod daripada aplikasi pengesah pada telefon
-            anda. Jadi, kata laluan sahaja tidak cukup untuk log masuk.
-            {isRequired ? " Akaun super admin mesti menggunakannya." : null}
-          </CardDescription>
-          <CardAction>
-            <StatusChip
-              tone={isOn ? "positive" : "neutral"}
-              label={isOn ? "Hidup" : "Mati"}
-            />
-          </CardAction>
-        </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <StatusChip
+            tone={isOn ? "positive" : "neutral"}
+            label={isOn ? "Hidup" : "Mati"}
+          />
           {isOn ? (
             <>
-              <p className="text-sm">
+              <p className="flex-1 text-muted-foreground">
                 {backupCodesLeft} kod sandaran belum digunakan.
               </p>
               <Button
@@ -135,7 +105,14 @@ export function SecondStepSettings({
               </Button>
             </>
           ) : (
-            <LinkButton href={SETUP_PATH}>Hidupkan</LinkButton>
+            <LinkButton
+              href={SETUP_PATH}
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+            >
+              Hidupkan
+            </LinkButton>
           )}
         </CardContent>
       </Card>
@@ -194,7 +171,7 @@ export function SecondStepSettings({
             router.refresh()
           }}
         >
-          {proof}
+          <ProofFields hasSecondStep />
         </FormDialog>
       ) : null}
       {dialog?.kind === "renew" ? (
@@ -215,7 +192,7 @@ export function SecondStepSettings({
             router.refresh()
           }}
         >
-          {proof}
+          <ProofFields hasSecondStep />
         </FormDialog>
       ) : null}
       {dialog?.kind === "codes" ? (
@@ -229,6 +206,6 @@ export function SecondStepSettings({
           <BackupCodes codes={dialog.codes} />
         </ResponsiveDialog>
       ) : null}
-    </>
+    </div>
   )
 }

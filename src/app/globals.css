@@ -122,7 +122,8 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    /* Names come from people: one long word must not widen the page. */
+    @apply bg-background wrap-break-word text-foreground;
   }
 
   html {

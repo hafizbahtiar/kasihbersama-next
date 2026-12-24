@@ -58,7 +58,7 @@ export function ResetPasswordForm() {
       title="Pilih kata laluan baharu"
       footer={<TextLink href="/forgot-password">Minta pautan baharu</TextLink>}
     >
-      <form onSubmit={onSubmit}>
+      <form method="post" onSubmit={onSubmit}>
         <FieldGroup>
           <FormError title="Kata laluan tidak ditukar" error={error} />
           <PasswordField label="Kata laluan baharu" isNew />

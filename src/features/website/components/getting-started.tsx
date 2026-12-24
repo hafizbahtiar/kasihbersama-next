@@ -9,7 +9,7 @@ const STEPS = [
   {
     title: "Cipta circle keluarga",
     description:
-      "Circle ialah ruang tertutup untuk satu keluarga. Tambah orang yang dijaga di dalamnya.",
+      "Circle ialah ruang tertutup untuk satu keluarga. Hanya ahlinya boleh membukanya.",
   },
   {
     title: "Jemput ahli",

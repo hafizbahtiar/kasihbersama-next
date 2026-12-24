@@ -18,6 +18,7 @@ import {
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../types/auth"
 
 type PasswordFieldProps = {
+  name?: string
   label?: string
   /** Choosing a new password: states the length rule and enforces it. */
   isNew?: boolean
@@ -26,6 +27,7 @@ type PasswordFieldProps = {
 }
 
 export function PasswordField({
+  name = "password",
   label = "Kata laluan",
   isNew = false,
   aside,
@@ -43,7 +45,7 @@ export function PasswordField({
       <InputGroup size="xl">
         <InputGroupInput
           id={id}
-          name="password"
+          name={name}
           type={isVisible ? "text" : "password"}
           autoComplete={isNew ? "new-password" : "current-password"}
           minLength={isNew ? MIN_PASSWORD_LENGTH : undefined}

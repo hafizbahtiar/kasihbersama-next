@@ -9,12 +9,17 @@ import {
 } from "../../../infrastructure/database/schema/index.ts"
 import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import {
+  canBeGiven,
   holds,
+  isPerson,
   recordChange,
 } from "../../circles/repositories/record-change.ts"
 import type { CircleAction } from "../../circles/types/circle.ts"
 import type { Task, TaskInput } from "../types/task.ts"
 import type { TaskChange, TaskRepository } from "./task-repository.ts"
+
+const isPersonOrAll = (circleId: string, personId: string | null) =>
+  personId === null ? sql`true` : isPerson(circleId, personId)
 
 export class D1TaskRepository implements TaskRepository {
   private readonly db: Database
@@ -40,7 +45,7 @@ export class D1TaskRepository implements TaskRepository {
         completedByName: finishers.displayName,
       })
       .from(tasks)
-      .innerJoin(persons, eq(persons.id, tasks.personId))
+      .leftJoin(persons, eq(persons.id, tasks.personId))
       .leftJoin(assignees, eq(assignees.id, tasks.assigneeId))
       .leftJoin(finishers, eq(finishers.id, tasks.completedBy))
       .where(
@@ -66,8 +71,8 @@ export class D1TaskRepository implements TaskRepository {
     return recordChange(
       this.db,
       { circleId, actorId, action: "task_added", subject },
-      sql`${holds(actor)} and ${this.isPerson(circleId, personId)}
-        and ${this.canTake(circleId, assigneeId)}`,
+      sql`${holds(actor)} and ${isPersonOrAll(circleId, personId)}
+        and ${canBeGiven(circleId, assigneeId)}`,
       (recorded) => [
         this.db.insert(tasks).select(sql`
           select ${crypto.randomUUID()}, ${circleId}, ${personId}, ${title},
@@ -89,8 +94,11 @@ export class D1TaskRepository implements TaskRepository {
       this.db,
       { circleId, actorId, action, subject },
       sql`${holds(actor)} and ${this.isUnchanged(circleId, task)}
-        and ${this.isPerson(circleId, change.personId ?? task.personId)}
-        and ${this.canTake(circleId, change.assigneeId ?? null)}`,
+        and ${isPersonOrAll(
+          circleId,
+          change.personId === undefined ? task.personId : change.personId
+        )}
+        and ${canBeGiven(circleId, change.assigneeId ?? null)}`,
       (recorded) => [
         this.db
           .update(tasks)
@@ -122,20 +130,5 @@ export class D1TaskRepository implements TaskRepository {
         and t.assignee_id is ${assigneeId}
         and t.completed_at is ${completedAt?.getTime() ?? null}
     )`
-  }
-
-  private isPerson(circleId: string, id: string) {
-    return sql`exists (
-      select 1 from persons p where p.id = ${id}
-        and p.circle_id = ${circleId} and p.deleted_at is null
-    )`
-  }
-
-  /** Nobody, or a member who does tasks: see `canDoTasks`. */
-  private canTake(circleId: string, userId: string | null) {
-    return sql`(${userId} is null or exists (
-      select 1 from circle_members m where m.circle_id = ${circleId}
-        and m.user_id = ${userId} and m.role <> 'viewer'
-    ))`
   }
 }

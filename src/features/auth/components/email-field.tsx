@@ -3,12 +3,18 @@ import { useId } from "react"
 import { Field, FieldLabel } from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
 
-export function EmailField({ defaultValue }: { defaultValue?: string }) {
+export function EmailField({
+  label = "E-mel",
+  defaultValue,
+}: {
+  label?: string
+  defaultValue?: string
+}) {
   const id = useId()
 
   return (
     <Field>
-      <FieldLabel htmlFor={id}>E-mel</FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
         name="email"

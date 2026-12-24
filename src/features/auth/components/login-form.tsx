@@ -48,7 +48,7 @@ export function LoginForm() {
         </>
       }
     >
-      <form onSubmit={onLogin}>
+      <form method="post" onSubmit={onLogin}>
         <FieldGroup>
           <FormError title="Tidak dapat log masuk" error={error} />
           {isRefused ? <ResendVerificationButton email={email} /> : null}
