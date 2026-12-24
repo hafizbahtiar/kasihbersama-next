@@ -75,12 +75,14 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 | `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow          |
 | `vehicles` | A person's own vehicles, their papers and services, and which circle sees what             |
 | `system`   | Brands, models, variants and postcodes, which only super admins change                     |
+| `plans`    | What someone may have, such as three circles, ready for paid plans later                   |
 | `shell`    | The frame around signed-in pages: sidebar, header and content card                         |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change
-there is emailed to the owner. On the same page they can add passkeys, which replace typing the
-password but not the second step. A passkey only works on the address in `APP_URL`, so one made
+there is emailed to the owner. On the same page they can add passkeys, up to three, which replace
+typing the password but not the second step. Adding one goes straight to the device's own prompt
+within 10 minutes of signing in, and asks for the password and code first after that. A passkey only works on the address in `APP_URL`, so one made
 on `.test` is no use on the live site. Resetting the password removes them all. Google login, a mobile
 API and circles' own API keys have tables but no code yet.
 
@@ -153,6 +155,6 @@ because Node runs them without a bundler.
    authenticator secrets, and without it nobody using one can log in. Changing it later
    means each of them must connect their app again, with the command above.
 3. `npm run db:up:remote`, `npm run db:seed:system:remote`, then `npm run deploy`. It stops if `APP_URL` or
-   `MAIL_FROM` is missing or local.
+   `MAIL_FROM` is missing or local, or if one of the two secrets is not set.
 
 Password hashing needs the Workers Paid plan: the free plan's CPU limit is too low.

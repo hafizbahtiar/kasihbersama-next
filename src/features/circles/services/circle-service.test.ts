@@ -367,8 +367,9 @@ test("invitations are not a way to spam, or to block real ones", async (t) => {
     service.invite(owner, circleId, "baharu@example.com", "viewer"),
     code("circle.invitation.exists")
   )
+  const repository = new D1CircleRepository(db)
   for (let i = 0; i < 6; i++) {
-    const id = await service.create(outsider, `Circle ${i}`)
+    const id = (await repository.create(`Circle ${i}`, outsider.id, 9))!
     await service.invite(outsider, id, viewer.email, "viewer")
   }
   assert.equal(mails.filter((mail) => mail.to === viewer.email).length, 5)
@@ -403,7 +404,7 @@ test("everyone keeps their own order of circles", async () => {
   await service.reorder(owner, [third, circleId, second])
   assert.deepEqual(await names(owner), ["Bbb", "Keluarga Mak", "Aaa"])
   // A new one goes last. Someone else's circle is ignored, not joined.
-  await service.create(owner, "Aa")
+  await new D1CircleRepository(db).create("Aa", owner.id, 9)
   assert.deepEqual(await names(owner), ["Bbb", "Keluarga Mak", "Aaa", "Aa"])
   await service.reorder(viewer, [second, circleId])
   assert.deepEqual(await names(viewer), ["Keluarga Mak"])

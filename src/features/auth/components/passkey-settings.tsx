@@ -108,8 +108,12 @@ export function PasskeySettings({
         detailTitle={(passkey) => passkey.name}
         paginate={false}
         onAdd={
-          passkeys.length < MAX_PASSKEYS && !isAdding
-            ? () => void add()
+          passkeys.length < MAX_PASSKEYS
+            ? () => {
+                if (!isAdding) {
+                  void add()
+                }
+              }
             : undefined
         }
         addLabel="Tambah passkey"

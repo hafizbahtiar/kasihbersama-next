@@ -385,7 +385,6 @@ test("one vehicle is written down once, and shared from there", async () => {
 })
 
 test("a brand switched off stays on its vehicles, and takes no new ones", async () => {
-  await db.delete(vehicleBrands)
   const [brand] = await db
     .insert(vehicleBrands)
     .values({ type: "car", name: "Lama" })
@@ -394,7 +393,10 @@ test("a brand switched off stays on its vehicles, and takes no new ones", async 
     (await db.select().from(vehicles).where(eq(vehicles.id, id)))[0].brandId
   const lama = { brand: "Lama", chassisNumber: "" }
   const old = await service.add(owner, car({ ...lama, plate: "OLD 1" }))
-  await db.update(vehicleBrands).set({ isActive: false })
+  await db
+    .update(vehicleBrands)
+    .set({ isActive: false })
+    .where(eq(vehicleBrands.id, brand.id))
   const later = await service.add(owner, car({ ...lama, plate: "NEW 1" }))
   assert.equal(await brandOf(later), null)
   await service.edit(
@@ -405,8 +407,6 @@ test("a brand switched off stays on its vehicles, and takes no new ones", async 
   assert.equal(await brandOf(old), brand.id)
   const names = (await service.listOwn(owner)).map((vehicle) => vehicle.brand)
   assert.deepEqual(names.slice(1), ["Lama", "Lama"])
-  await db.delete(vehicles)
-  await db.delete(vehicleBrands)
 })
 
 test("only whoever wrote the numbers down first is told of a clash", async () => {

@@ -11,6 +11,7 @@ import {
   getSecondStepService,
 } from "@/features/auth/services"
 import { readSessionToken, requireUser } from "@/features/auth/services/session"
+import { MAX_PASSKEYS } from "@/features/auth/types/passkey"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
 import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
 
@@ -61,7 +62,7 @@ export default async function SecurityPage() {
                 </SettingsSection>
                 <SettingsSection
                   title="Passkey"
-                  description={`Log masuk dengan cap jari, wajah atau PIN peranti anda, tanpa menaip kata laluan.${hasSecondStep ? " Kod dua langkah masih diminta." : ""}`}
+                  description={`Log masuk dengan cap jari, wajah atau PIN peranti anda, tanpa menaip kata laluan. Hingga ${MAX_PASSKEYS} passkey.${hasSecondStep ? " Kod dua langkah masih diminta." : ""}`}
                 >
                   <PasskeySettings
                     passkeys={passkeys}

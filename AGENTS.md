@@ -227,7 +227,8 @@ kandungan utama.
   kiri, kandungan di kanan. Tab yang dibuka ada dalam alamat (`?tab=<id>`).
 - Kad itu yang bergulir, bukan `window`.
 - Halaman baharu perlukan dua tempat: `NavLink` dalam `app-sidebar.tsx` dan nama dalam
-  `app-breadcrumb.tsx`.
+  `app-breadcrumb.tsx`. Halaman akaun (`/profile`, `/security`) berada dalam `account-menu.tsx` sahaja,
+  bukan menu sisi.
 - Setiap bahagian circle ada alamat sendiri (`/circles/<id>/<bahagian>`). Bahagian baharu: tambah
   dalam `src/features/circles/lib/sections.ts`, kemudian halaman yang memanggil `openSection()`,
   yang menyemak log masuk, keahlian dan peranan.
@@ -304,7 +305,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   `src/infrastructure/database/rollbacks/<nama sama>.sql` (`npm run db:down`).
 - Arahan `db:` biasa sentiasa untuk pangkalan data tempatan. Yang menyentuh pangkalan data
   sebenar berakhir dengan `:remote`. `down`, `reset` dan `restore` tidak ada versi `:remote`.
-- Trigger `users_suspended` di hujung `0000_init.sql` ditulis tangan. Menjana semula fail itu
+- Trigger `users_suspended` di hujung `0000_init.sql` ditulis tangan: ia memadam sesi dan pautan e-mel. Menjana semula fail itu
   membuangnya: tampal semula.
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.
 - Circle ialah tenant. Setiap jadual data keluarga ada `circle_id NOT NULL` dan merujuk
@@ -333,7 +334,9 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   diberitahu kepada pemilik melalui e-mel. Cara log masuk baharu (Google, passkey, telefon) mesti melalui
   syarat yang sama, bukan menyemak peranan sendiri.
 - Perubahan keselamatan akaun (`/security`) meminta kata laluan sekarang, kod jika langkah kedua
-  hidup (`confirmIfOn`), dan memberitahu pemilik (`ownerNotice`). Menukar kata laluan atau e-mel
+  hidup (`confirmIfOn`), dan memberitahu pemilik (`ownerNotice`). Dua pengecualian: menambah passkey tidak bertanya lagi dalam
+  10 minit selepas log masuk (`isRecentLogin`, diputuskan oleh pelayan), dan "Log keluar di tempat
+  lain" hanya memberitahu pemilik. Menukar kata laluan atau e-mel
   memadam semua pautan e-mel yang belum digunakan. E-mel hanya bertukar selepas pautan dalam peti
   baharu dibuka DAN kata laluan akaun itu diisi.
 - Kata laluan di-hash dengan Argon2id (`lib/password.ts`). Jika tetapannya diperkukuh, hash lama
@@ -343,11 +346,16 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   buat apa. Setiap perubahan dalam circle, termasuk oleh ciri lain, melalui `recordChange()`, yang
   menulis `circle_events` dahulu dan menyemak semula peranan pelaku (`holds`) dalam SQL. Ciri baharu
   menyemak keahlian melalui `requireMember` (`services/access.ts`), yang juga menolak circle yang
-  sudah dipadam. Contohnya `src/features/persons`.
+  sudah dipadam. Contohnya `src/features/persons`. Satu perubahan dalam beberapa circle melalui
+  `recordChanges()`: semuanya berubah, atau tiada langsung.
+- Had penggunaan yang mungkin berbeza mengikut pelan (circle, alamat) ditanya melalui `planOf()`
+  (`src/features/plans/lib/plan.ts`) dan dipaparkan pada tab "Penggunaan" di `/profile`. Had disemak
+  dalam SQL, supaya beberapa permintaan serentak tidak melepasinya. Sesiapa yang sudah melebihi had
+  kekal dengan apa yang ada.
 - Passkey (`passkey-service.ts`) menggantikan kata laluan sahaja, bukan langkah kedua. Cabarannya
   disimpan sebagai hash, sekali guna, dan terikat pada orang serta tujuannya. Menetapkan semula kata
   laluan membuang semua passkey. Sesi baharu, dengan apa-apa cara log masuk, dibuat melalui
-  `insertSession`.
+  `insertSession`. Paling banyak tiga bagi seorang (`MAX_PASSKEYS`).
 - Google/Apple dikenali melalui `(provider, subject)`, bukan e-mel. Paut kepada akaun sedia
   ada hanya bila orang itu sudah log masuk, atau e-mel disahkan di kedua-dua pihak.
 - `provider_keys` (kunci API luar milik circle) disulitkan, tidak pernah dihantar ke pelayar

@@ -8,6 +8,61 @@
 
 > **Nota:** repo sedang aktif diedit semasa audit. Ciri **passkey** baru muncul pada 00:41 dan sudah dimasukkan dalam semakan ini; line number berdasarkan snapshot ~00:46. Jalankan semula semakan selepas edit stabilize.
 
+## Semakan semula (25 Dis 2026)
+
+Setiap penemuan di bawah disemak dalam kod. 31 dibetulkan, 12 tidak perlu dibetulkan, 2
+ditangguhkan. Teks asal penemuan tidak diubah, jadi nombor baris merujuk kod sebelum pembetulan.
+
+| ID | Keputusan | Sebab |
+| --- | --- | --- |
+| M1 | Dibetulkan | Semua circle ditulis dalam satu batch melalui `recordChanges()`: semuanya, atau tiada langsung. |
+| M2 | Dibetulkan | Senarai yang mencampurkan acara peribadi dan circle ditolak; kalendar tidak pernah menghantarnya. |
+| M3 | Dibetulkan | Acara yang disebut berkali-kali diubah sekali sahaja. Had 500 perubahan sehari. |
+| M4 | Dibetulkan | Super admin tanpa aplikasi pengesah sentiasa berhutang langkah kedua. |
+| M5 | Dibetulkan | Setiap langkah selepas kata laluan hanya berlaku jika kata laluan itu benar-benar bertukar. |
+| M6 | Dibetulkan | Pautan dipadam hanya jika e-mel benar-benar bertukar. |
+| M7 | Dibetulkan | Teks sahaja. Jawapan yang sama untuk setiap e-mel memang disengajakan, supaya akaun orang lain tidak terdedah. |
+| M8 | Dibetulkan | Jemputan pemilik lama ditarik balik. |
+| M11 | Dibetulkan | Model dibandingkan mengikut nama, dipilih atau ditaip. Medan kosong kekal "tidak pasti", bukan percanggahan. |
+| M12 | Dibetulkan | Entri tidak aktif tidak dipautkan kepada kenderaan baharu; kenderaan lama mengekalkan pautannya. |
+| M13 | Dibetulkan | Poskod yang tiada kini memberi ralat. Katalog sudah menyemaknya sebelum ini. |
+| M14 | Dibetulkan | `secrets.required` dalam `wrangler.jsonc` menghentikan deploy. `DATA_KEY` ada dalam `.env.example`. |
+| L1 | Dibetulkan | Pemilik kini diberitahu melalui e-mel. Kata laluan sengaja tidak diminta: ia mesti pantas ketika kecemasan. |
+| L2 | Dibetulkan | 30 cubaan setiap 15 minit bagi satu rangkaian. |
+| L3 | Dibetulkan | `Secure` mengikut protokol sebenar, dan nama `__Host-kb_session` pada https. |
+| L4 | Dibetulkan | Teks dipotong sebelum diproses, jadi susunan had dan semakan tidak lagi penting. |
+| L5 | Dibetulkan | Syarat aktif dan disahkan ada dalam `insertSession`. |
+| L6 | Dibetulkan | Trigger memadam `email_tokens`, dan pautan tidak berfungsi semasa digantung. |
+| L7 | Dibetulkan | Dalam production, tetapan e-mel dibaca daripada Cloudflare sahaja. |
+| L10 | Dibetulkan | IPv4 dalam IPv6 dikenali dengan betul. `"unknown"` kekal: Cloudflare sentiasa menghantar alamat. |
+| L12 | Dibetulkan | Hash lama kini mengambil masa sekurang-kurangnya sama. |
+| L15 | Dibetulkan | Medan yang tiada menjadi kosong. |
+| L16 | Dibetulkan | Nilai bukan teks ditolak. |
+| L17 | Dibetulkan | Kedua-dua CHECK ditambah. |
+| L18 | Dibetulkan | Tiga index ditambah. |
+| L19 | Dibetulkan | Nama peranti unik dalam pangkalan data. Selebihnya hanya menghabiskan satu kod jika gagal di tengah jalan. |
+| L20 | Dibetulkan | Teks laman web dan dasar privasi dibetulkan. |
+| L21 | Dibetulkan | Kedua-duanya dibetulkan. |
+| L22 | Dibetulkan | `global-error.tsx` dan `(app)/error.tsx` ditambah. |
+| L25 | Dibetulkan | Nombor casis dan enjin tidak lagi dibaca untuk circle. Pemilik tetap disemak dalam service. |
+| I4 | Dibetulkan | Had mula dan tamat diasingkan. |
+| M9 | Tidak perlu | Bukan lubang. Cabaran diberi hanya selepas pengesahan, sekali guna, dan terikat pada orang itu (diuji). |
+| M10 | Tidak perlu | Satu migrasi `0000_init` ialah keputusan projek. Ujian sudah gagal jika trigger hilang. |
+| L8 | Tidak perlu | Tidak boleh berlaku: setiap build Cloudflare berjalan dengan `NODE_ENV=production`. |
+| L9 | Tidak perlu | Sama seperti L8. |
+| L11 | Tidak perlu | `resets_at` ada index, jadi pembersihan hanya menyentuh row yang tamat, sekali sahaja setiap satu. |
+| L13 | Tidak perlu | Disengajakan: acara malam yang tamat selepas tengah malam milik hari ia bermula. Jadual minggu menyambungnya. |
+| L23 | Tidak perlu | Mesej itu betul: jemputan tamat ketika halaman terbuka, dan hilang apabila dimuat semula. |
+| L24 | Tidak perlu | D1 sentiasa menguatkuasakan foreign key, dan ujian meliputi perkongsian yang tamat. |
+| I2 | Tidak perlu | Tiada halaman yang dimuat semula secara berkala. Konfigurasi sudah menerangkannya; log ralatnya tidak menjejaskan apa-apa. |
+| I3 | Tidak perlu | Folder diperlukan hanya pada migrasi kedua, dan `db:down` memberitahunya. |
+| I5 | Tidak perlu | Jika sesi gagal dibuat, passkey itu masih boleh digunakan sekali lagi. |
+| I6 | Tidak perlu | Service sudah membuang baris kosong dan menyemak tahun. |
+| L14 | Ditangguhkan | Penting hanya apabila akaun boleh dipadam. Ciri itu belum ada; selesaikan bersama ciri itu. |
+| I1 | Ditangguhkan | Perlu keputusan: menyekat skrip sebaris bermakna setiap halaman dibina semula pada setiap lawatan. |
+
+---
+
 ## Ringkasan
 
 | Severity | Jumlah |
