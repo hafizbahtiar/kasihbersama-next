@@ -1,0 +1,482 @@
+import assert from "node:assert/strict"
+import { after, before, beforeEach, test } from "node:test"
+import { eq, inArray } from "drizzle-orm"
+
+import type { Database } from "../../../infrastructure/database/client.ts"
+import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
+import {
+  emailTokens,
+  rateLimits,
+  sessions,
+  sessionTokens,
+  userCredentials,
+  users,
+} from "../../../infrastructure/database/schema/index.ts"
+import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
+import type { Mail } from "../../../infrastructure/mail/mailer.ts"
+import { D1AuthRepository } from "../repositories/d1-auth-repository.ts"
+import { hashToken } from "../lib/token.ts"
+import { AuthService } from "./auth-service.ts"
+
+const EMAIL = "siti@example.com"
+const PASSWORD = "sepuluh-aksara"
+const LEAKED = "pernah-bocor-1"
+const IP = "203.0.113.1"
+const STRANGER = "198.51.100.7"
+
+let db: Database
+let dispose: () => Promise<void>
+let auth: AuthService
+let mails: Mail[]
+let deferred: Promise<void>[]
+let sendMail: (mail: Mail) => Promise<void>
+let newService: (
+  changes?: Partial<ConstructorParameters<typeof AuthService>[0]>
+) => AuthService
+
+const settle = async () => {
+  await Promise.all(deferred.splice(0))
+}
+const lastToken = () => mails.at(-1)!.action.url.split("#token=")[1]
+const code = (expected: string) => (error: unknown) =>
+  (error as { code?: string }).code === expected
+const times = <T>(count: number, run: () => Promise<T>) =>
+  Promise.allSettled(Array.from({ length: count }, run))
+const passed = (results: PromiseSettledResult<unknown>[]) =>
+  results.filter((result) => result.status === "fulfilled").length
+
+const register = async () => {
+  await auth.register(
+    { displayName: "Siti", email: " Siti@Example.com ", password: PASSWORD },
+    IP
+  )
+  await settle()
+}
+const registerVerified = async () => {
+  await register()
+  await auth.verifyEmail(lastToken(), PASSWORD, IP)
+}
+
+before(async () => {
+  ;({ db, dispose } = await createTestDatabase())
+})
+
+after(() => dispose())
+
+beforeEach(async () => {
+  await db.batch([db.delete(users), db.delete(rateLimits)])
+  mails = []
+  deferred = []
+  sendMail = async (mail) => void mails.push(mail)
+  newService = (changes) =>
+    new AuthService({
+      repository: new D1AuthRepository(db),
+      limiter: new RateLimiter(db),
+      getMailer: () => ({ send: sendMail }),
+      breachedPasswords: { has: async (password) => password === LEAKED },
+      appUrl: "https://app.test",
+      defer: (work) => deferred.push(work()),
+      ...changes,
+    })
+  auth = newService()
+})
+
+test("register, verify, login, logout", async () => {
+  await register()
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.credentials.invalid")
+  )
+  const link = lastToken()
+  await auth.verifyEmail(link, PASSWORD, IP)
+  await assert.rejects(
+    auth.verifyEmail(link, PASSWORD, IP),
+    code("auth.token.invalid")
+  )
+
+  const session = await auth.login("SITI@example.com", PASSWORD, IP)
+  const user = await auth.currentUser(session)
+  assert.equal(user?.email, EMAIL)
+  assert.equal(user?.displayName, "Siti")
+  assert.equal(user?.isSuperAdmin, false)
+
+  await auth.logout(session)
+  assert.equal(await auth.currentUser(session), undefined)
+  assert.equal((await db.select().from(sessionTokens)).length, 0)
+})
+
+test("registering says so when the email could not be sent", async (t) => {
+  const log = t.mock.method(console, "error", () => {})
+  const input = { displayName: "Siti", email: EMAIL, password: PASSWORD }
+  const send = sendMail
+  sendMail = async () => {
+    throw new Error("Resend answered 500.")
+  }
+  assert.equal(await auth.register(input, IP), false)
+  assert.equal(log.mock.callCount(), 1)
+
+  // The account is kept, and asking again works once mail is back.
+  sendMail = send
+  await auth.resendVerification(EMAIL, IP)
+  await settle()
+  await auth.verifyEmail(lastToken(), PASSWORD, IP)
+})
+
+test("without a mail account nothing is created or promised", async () => {
+  await registerVerified()
+  const noMail = newService({
+    getMailer: () => {
+      throw new Error("Set RESEND_API_KEY.")
+    },
+  })
+  const input = {
+    displayName: "Ali",
+    email: "ali@example.com",
+    password: PASSWORD,
+  }
+  await assert.rejects(noMail.register(input, IP), /RESEND/)
+  assert.equal((await db.select().from(users)).length, 1)
+  for (const email of [EMAIL, "tiada@example.com"]) {
+    await assert.rejects(noMail.forgotPassword(email, IP), /RESEND/)
+  }
+  await noMail.login(EMAIL, PASSWORD, IP)
+})
+
+test("neither the password nor a token is stored as it is", async () => {
+  await registerVerified()
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const stored = JSON.stringify([
+    await db.select().from(userCredentials),
+    await db.select().from(sessionTokens),
+    await db.select().from(emailTokens),
+  ])
+  for (const secret of [PASSWORD, session, lastToken()]) {
+    assert.ok(!stored.includes(secret))
+  }
+})
+
+test("one email makes one account, even when sent three times at once", async () => {
+  const input = { displayName: "Siti", email: EMAIL, password: PASSWORD }
+  assert.equal(passed(await times(3, () => auth.register(input, IP))), 3)
+  assert.equal((await db.select().from(users)).length, 1)
+  assert.equal((await db.select().from(userCredentials)).length, 1)
+})
+
+test("registering reveals nothing about who has an account", async () => {
+  await registerVerified()
+  const [before] = await db.select().from(userCredentials)
+  const [taken, free] = [EMAIL, "ali@example.com"]
+  const theirs = "penyerang-123"
+  const answers = async (email: string) => {
+    const seen: unknown[] = []
+    const note = async (work: Promise<unknown>) =>
+      seen.push(
+        await work.catch((e) => {
+          assert.ok(e.code)
+          return `${e.code} ${e.message}`
+        })
+      )
+    const input = { displayName: "X", email, password: theirs }
+    await note(auth.register(input, STRANGER))
+    // Logging in with the password just chosen must not tell them apart either,
+    // nor must how soon it locks.
+    for (let i = 0; i < 6; i++) {
+      await note(auth.login(email, theirs, STRANGER))
+    }
+    for (let i = 0; i < 5; i++) {
+      await note(auth.register(input, `198.51.100.${20 + i}`))
+    }
+    return seen
+  }
+  // The owner's own registration counted once already.
+  await db.delete(rateLimits)
+  const seen = await answers(taken)
+  assert.deepEqual(seen, await answers(free))
+  assert.equal(seen[0], true)
+  assert.match(String(seen.at(-1)), /^rate_limit/)
+
+  const told = mails.filter((mail) => mail.subject.includes("sudah mempunyai"))
+  assert.equal(told.filter((mail) => mail.to === taken).length, 5)
+  assert.ok(told.every((mail) => mail.action.url === "https://app.test/login"))
+  assert.deepEqual((await db.select().from(userCredentials))[0], before)
+})
+
+test("ending other logins keeps this one, and nobody else's change", async () => {
+  await registerVerified()
+  const [here, there, old] = [
+    await auth.login(EMAIL, PASSWORD, IP),
+    await auth.login(EMAIL, PASSWORD, IP),
+    await auth.login(EMAIL, PASSWORD, IP),
+  ]
+  await db
+    .update(sessions)
+    .set({ expiresAt: new Date(1) })
+    .where(
+      inArray(
+        sessions.id,
+        db
+          .select({ id: sessionTokens.sessionId })
+          .from(sessionTokens)
+          .where(eq(sessionTokens.tokenHash, hashToken(old)))
+      )
+    )
+  const [other] = await db
+    .insert(users)
+    .values({ email: "ali@example.com", displayName: "Ali" })
+    .returning()
+  await db.insert(sessions).values({
+    userId: other.id,
+    client: "web",
+    expiresAt: new Date(Date.now() + 60_000),
+  })
+
+  const { id } = (await auth.currentUser(here))!
+  assert.equal(await auth.countOtherSessions(id, here), 1)
+  await auth.endOtherSessions(id, here)
+  assert.equal(await auth.countOtherSessions(id, here), 0)
+  assert.ok(await auth.currentUser(here))
+  assert.equal(await auth.currentUser(there), undefined)
+  assert.equal(await db.$count(sessions, eq(sessions.userId, other.id)), 1)
+})
+
+test("values no form would send are refused", async () => {
+  const input = { displayName: "Siti", email: EMAIL, password: PASSWORD }
+  for (const bad of [
+    { ...input, email: { $ne: "" } as unknown as string },
+    { ...input, displayName: " " },
+    { ...input, password: "pendek" },
+    { ...input, password: "x".repeat(257) },
+  ]) {
+    await assert.rejects(auth.register(bad, IP), /\S/)
+  }
+  assert.equal((await db.select().from(users)).length, 0)
+})
+
+test("a leaked password is refused, and the reset link survives it", async () => {
+  await assert.rejects(
+    auth.register({ displayName: "Siti", email: EMAIL, password: LEAKED }, IP),
+    code("auth.password.breached")
+  )
+  await registerVerified()
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const link = lastToken()
+  await assert.rejects(
+    auth.resetPassword(link, LEAKED),
+    code("auth.password.breached")
+  )
+  await assert.rejects(
+    auth.resetPassword(link, EMAIL),
+    code("auth.password.weak")
+  )
+  await auth.resetPassword(link, "kata-baharu-1")
+})
+
+test("five wrong passwords stop that network, even all at once", async () => {
+  await registerVerified()
+  const results = await times(8, () =>
+    auth.login(EMAIL, "salah-salah", STRANGER)
+  )
+  const codes = results.map(
+    (result) => result.status === "rejected" && result.reason.code
+  )
+  assert.equal(codes.filter((c) => c === "auth.credentials.invalid").length, 5)
+  assert.equal(codes.filter((c) => c === "auth.account.locked").length, 3)
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, STRANGER),
+    code("auth.account.locked")
+  )
+
+  // The owner, elsewhere, still gets in.
+  await auth.login(EMAIL, PASSWORD, IP)
+})
+
+test("a lock runs out, and says nothing about who has an account", async () => {
+  await registerVerified()
+  for (const email of [EMAIL, "tiada@example.com"]) {
+    await times(5, () => auth.login(email, "salah-salah", STRANGER))
+    await assert.rejects(
+      auth.login(email, "salah-salah", STRANGER),
+      code("auth.account.locked")
+    )
+  }
+  await db.update(rateLimits).set({ resetsAt: new Date(1) })
+  await auth.login(EMAIL, PASSWORD, STRANGER)
+})
+
+test("guesses spread over many networks stop, and a reset link lets the owner in", async () => {
+  await registerVerified()
+  await db.insert(rateLimits).values({
+    key: `password:${hashToken(EMAIL)}:all`,
+    count: 50,
+    resetsAt: new Date(Date.now() + 60_000),
+  })
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.account.locked")
+  )
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  await auth.resetPassword(lastToken(), "kata-baharu-1")
+  await auth.login(EMAIL, "kata-baharu-1", IP)
+})
+
+test("changing IPv6 address does not avoid the limit", async () => {
+  const results: PromiseSettledResult<unknown>[] = []
+  for (let i = 1; i <= 25; i++) {
+    results.push(
+      ...(await times(1, () =>
+        auth.forgotPassword(`a${i}@example.com`, `2001:db8:0:${i}::1`)
+      ))
+    )
+  }
+  assert.equal(passed(results), 20)
+})
+
+test("registering someone else's email does not get their account", async () => {
+  const attackerPassword = "penyerang-123"
+  await auth.register(
+    { displayName: "X", email: EMAIL, password: attackerPassword },
+    STRANGER
+  )
+  await settle()
+  // The owner presses the link, but cannot know the attacker's password.
+  await assert.rejects(
+    auth.verifyEmail(lastToken(), PASSWORD, IP),
+    code("auth.credentials.invalid")
+  )
+  await assert.rejects(
+    auth.login(EMAIL, attackerPassword, STRANGER),
+    code("auth.credentials.invalid")
+  )
+  // Choosing a password through their inbox gives the owner the account.
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  await auth.resetPassword(lastToken(), PASSWORD)
+  await auth.login(EMAIL, PASSWORD, IP)
+  await assert.rejects(
+    auth.login(EMAIL, attackerPassword, STRANGER),
+    code("auth.credentials.invalid")
+  )
+})
+
+test("a stranger's requests leave the owner's reset link working", async () => {
+  await registerVerified()
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const mine = lastToken()
+  await times(8, () => auth.forgotPassword(EMAIL, STRANGER))
+  await settle()
+  const newest = lastToken()
+  assert.notEqual(newest, mine)
+  await auth.resetPassword(mine, "kata-baharu-1")
+  // Using one ends the others.
+  await assert.rejects(
+    auth.resetPassword(newest, "kata-baharu-2"),
+    code("auth.token.invalid")
+  )
+})
+
+test("a reset link works once and signs everyone out", async () => {
+  await registerVerified()
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const link = lastToken()
+  assert.equal(
+    passed(await times(3, () => auth.resetPassword(link, "kata-baharu-1"))),
+    1
+  )
+  assert.equal(await auth.currentUser(session), undefined)
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.credentials.invalid")
+  )
+  await auth.login(EMAIL, "kata-baharu-1", IP)
+})
+
+test("a link for one purpose, or one that expired, does nothing", async () => {
+  await register()
+  const verifyLink = lastToken()
+  await assert.rejects(
+    auth.resetPassword(verifyLink, "kata-baharu-1"),
+    code("auth.token.invalid")
+  )
+  await db.update(emailTokens).set({ expiresAt: new Date(1) })
+  await assert.rejects(
+    auth.verifyEmail(verifyLink, PASSWORD, IP),
+    code("auth.token.invalid")
+  )
+})
+
+test("a password changed during login starts no session", async () => {
+  await registerVerified()
+  const repository = new D1AuthRepository(db)
+  const account = await repository.findAccount(EMAIL)
+  const isCreated = await repository.createSession({
+    tokenHash: "x",
+    userId: account!.id,
+    passwordHash: "an older hash",
+    expiresAt: new Date(Date.now() + 1000),
+  })
+  assert.equal(isCreated, false)
+})
+
+test("a phone's access token does not work as a browser cookie", async () => {
+  await registerVerified()
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  await db.update(sessionTokens).set({ kind: "access" })
+  assert.equal(await auth.currentUser(session), undefined)
+})
+
+test("forgot password says nothing about unknown emails, and sends five an hour", async () => {
+  await auth.forgotPassword("tiada@example.com", IP)
+  await settle()
+  assert.equal(mails.length, 0)
+
+  await registerVerified()
+  mails = []
+  await times(8, () => auth.forgotPassword(EMAIL, IP))
+  await settle()
+  assert.equal(mails.length, 5)
+})
+
+test("a seeded super admin has no password until they choose one", async () => {
+  await db.insert(users).values({
+    email: EMAIL,
+    displayName: "Siti",
+    platformRole: "super_admin",
+  })
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.credentials.invalid")
+  )
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  await auth.resetPassword(lastToken(), PASSWORD)
+  // Signed in only after the second step: see second-step-service.test.ts.
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  assert.equal(await auth.currentUser(session), undefined)
+})
+
+test("suspended people and expired sessions are signed out", async () => {
+  await registerVerified()
+  const session = await auth.login(EMAIL, PASSWORD, IP)
+  await db
+    .update(users)
+    .set({ status: "suspended" })
+    .where(eq(users.email, EMAIL))
+  assert.equal(await auth.currentUser(session), undefined)
+  await assert.rejects(
+    auth.login(EMAIL, PASSWORD, IP),
+    code("auth.account.suspended")
+  )
+  // Lifting the suspension does not bring the old login back.
+  await db.update(users).set({ status: "active" })
+  assert.equal(await auth.currentUser(session), undefined)
+  const later = await auth.login(EMAIL, PASSWORD, IP)
+  await db.update(sessions).set({ expiresAt: new Date(1) })
+  assert.equal(await auth.currentUser(later), undefined)
+})

@@ -1,0 +1,70 @@
+export type InvitableRole = "admin" | "caregiver" | "viewer"
+export type CircleRole = "owner" | InvitableRole
+
+export type Circle = { id: string; name: string; role: CircleRole }
+export type CircleSummary = Circle & { memberCount: number }
+
+export type CircleMember = {
+  userId: string
+  displayName: string
+  /** Left out for members who do not manage others. */
+  email?: string
+  role: CircleRole
+  joinedAt: Date
+}
+
+export type CircleInvitation = {
+  id: string
+  email: string
+  role: InvitableRole
+  expiresAt: Date
+}
+
+/** The same invitation, as the invited person sees it. */
+export type ReceivedInvitation = {
+  id: string
+  circleName: string
+  invitedBy: string | null
+  role: InvitableRole
+  expiresAt: Date
+}
+
+export type CircleAction =
+  | "created"
+  | "renamed"
+  | "deleted"
+  | "invited"
+  | "invitation_revoked"
+  | "invitation_declined"
+  | "joined"
+  | "role_changed"
+  | "removed"
+  | "left"
+  | "ownership_transferred"
+  | "person_added"
+  | "person_updated"
+  | "person_removed"
+  | "task_added"
+  | "task_updated"
+  | "task_taken"
+  | "task_completed"
+  | "task_reopened"
+  | "task_removed"
+
+export type CircleEvent = {
+  id: string
+  actorName: string | null
+  action: CircleAction
+  subject: string
+  fromRole: CircleRole | null
+  toRole: CircleRole | null
+  createdAt: Date
+}
+
+export type CircleDetails = {
+  circle: Circle
+  members: CircleMember[]
+  /** Empty for members who do not manage others. */
+  invitations: CircleInvitation[]
+  events: CircleEvent[]
+}

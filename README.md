@@ -1,21 +1,109 @@
-# Next.js template
+# Kasih Bersama
 
-This is a Next.js template with shadcn/ui.
-
-## Adding components
-
-To add components to your app, run the following command:
+Families share the care of someone they love: who does what, for whom, and by when.
+Full-stack Next.js 16 app on Cloudflare Workers, with a D1 database through Drizzle.
+Needs Node 22.18 or newer.
 
 ```bash
-npx shadcn@latest add button
+cp .env.example .env
+npm install
+npm run db:migrate
+npm run dev
 ```
 
-This will place the ui components in the `components` directory.
+Without a mail account, `npm run dev` prints each email, with its link, in the terminal.
 
-## Using components
+| Command                      | Does                                                      |
+| ---------------------------- | --------------------------------------------------------- |
+| `npm run lint`               | ESLint                                                    |
+| `npm run typecheck`          | Route types and TypeScript                                |
+| `npm test`                   | Tests, against a throwaway local D1                       |
+| `npm run db:generate`        | Writes a migration from changes to the schema             |
+| `npm run db:migrate`         | Applies migrations to the local database                  |
+| `npm run db:migrate:remote`  | Applies migrations to the live database                   |
+| `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`   |
+| `npm run preview`            | Builds, then runs the app in the local Cloudflare runtime |
+| `npm run deploy`             | Builds and deploys to Cloudflare                          |
 
-To use the components in your app, import them as follows:
+Locally, the seed makes a password and writes it to `CREDENTIALS.md`, which Git ignores. It
+never replaces a password that is already set. With `--remote` it sets none: the super
+admin chooses one through "Lupa kata laluan".
 
-```tsx
-import { Button } from "@/components/ui/button";
+Either way, they connect an authenticator app the first time they log in. Every later login
+asks for its code. Up to five devices can be connected, so a second one is the best
+protection against a lost phone. Anyone who loses all of them and the backup codes needs
+this, after you have made sure it is really them. A super admin then connects a new app, and
+everyone else logs in with only the password (`--local` for the local database):
+
+```bash
+npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE user_id = (SELECT id FROM users WHERE email = '<email>')"
 ```
+
+## What works today
+
+| Feature   | Does                                                                     |
+| --------- | ------------------------------------------------------------------------ |
+| `website` | Public home page, privacy policy and terms                               |
+| `auth`    | Register, verify email, log in, reset password, two-step login           |
+| `circles` | Family circles, invitations, four roles, handing over ownership, history |
+| `persons` | The people a circle cares for                                            |
+| `tasks`   | What needs doing, for whom, by when, and who will do it                  |
+| `shell`   | The frame around signed-in pages: sidebar, header and content card       |
+
+Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
+an authenticator app on any of up to five devices. Super admins must use it. Every change
+there is emailed to the owner. Google login, passkeys, a mobile
+API and circles' own API keys have tables but no code yet.
+
+## Structure
+
+```
+src/
+  app/              Routes only: a page picks feature components and lays them out
+  features/<name>/  One business area, complete in one folder
+  infrastructure/   database/ (schema, migrations, client), mail/ and security/
+  shared/           UI kit, hooks and helpers that know nothing about features
+  config/           Environment variables
+```
+
+Routes are grouped by who sees them: `(website)` is public, `(auth)` holds login and
+account recovery, and `(app)` needs a signed-in user. Each page inside `(app)` calls
+`requireUser()` itself; its layout only adds the frame.
+
+The sidebar can be dragged wider or narrower (double-click its edge to reset), and closed to
+icons with the button in the header or Ctrl/Cmd+B. Cookies remember both. On phones it opens
+as a sheet.
+
+Imports go one way: `app` → `features` → `infrastructure` and `shared`. ESLint rejects
+the reverse.
+
+## Adding a feature
+
+Copy the shape of `src/features/auth`. Add only the folders the feature needs:
+
+| Folder           | Holds                                                                   |
+| ---------------- | ----------------------------------------------------------------------- |
+| `types/`         | The feature's own types                                                 |
+| `repositories/`  | The interface, and the class that queries D1                            |
+| `services/`      | The feature's rules. `index.ts` is the one place that picks the classes |
+| `actions/`       | Server actions: what the screens may call                               |
+| `components/`    | The screens                                                             |
+| `hooks/`, `lib/` | Browser state, and small pure helpers                                   |
+
+Calls go one way: `components` → `actions` → `services` → `repositories` →
+`infrastructure`. The full rules, including those for the UI and the database, are in
+[AGENTS.md](AGENTS.md). Files that tests load import each other by relative path with `.ts`,
+because Node runs them without a bundler.
+
+## First deploy
+
+1. `npx wrangler d1 create kasihbersama`, then add the `database_id` to `wrangler.jsonc`.
+2. Put `APP_URL` and `MAIL_FROM` under `vars` in `wrangler.jsonc`, and run
+   `npx wrangler secret put RESEND_API_KEY`.
+   Then `openssl rand -base64 32 | npx wrangler secret put DATA_KEY`: it encrypts
+   authenticator secrets, and without it nobody using one can log in. Changing it later
+   means each of them must connect their app again, with the command above.
+3. `npm run db:migrate:remote`, then `npm run deploy`. It stops if `APP_URL` or
+   `MAIL_FROM` is missing or local.
+
+Password hashing needs the Workers Paid plan: the free plan's CPU limit is too low.

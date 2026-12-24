@@ -1,33 +1,58 @@
-import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import { defineConfig, globalIgnores } from "eslint/config"
+import nextVitals from "eslint-config-next/core-web-vitals"
+import nextTs from "eslint-config-next/typescript"
 
-const eslintConfig = defineConfig([
+/** Keeps imports one-way: app -> features -> infrastructure and shared. */
+const forbidImports = (files, layers) => ({
+  files: [files],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: [
+          {
+            regex: `^(@|(\\.\\./)+)/?(${layers.join("|")})(/|$)`,
+            message: "Imports go app -> features -> infrastructure/shared.",
+          },
+        ],
+      },
+    ],
+  },
+})
+
+export default defineConfig([
   ...nextVitals,
   ...nextTs,
+  forbidImports("src/features/**", ["app"]),
   {
+    // Last match wins per rule, so this repeats the features rule above.
+    files: ["src/features/*/{components,hooks}/**"],
     rules: {
-      // "_" is the explicit marker for a parameter that exists to satisfy an
-      // interface but is deliberately unused - every in-memory repository has
-      // several. Without this they read as accidental dead code.
-      "@typescript-eslint/no-unused-vars": [
-        "warn",
+      "no-restricted-imports": [
+        "error",
         {
-          argsIgnorePattern: "^_",
-          varsIgnorePattern: "^_",
-          caughtErrorsIgnorePattern: "^_",
+          patterns: [
+            {
+              regex: "^(@|(\\.\\./)+)/?app(/|$)",
+              message: "Imports go app -> features -> infrastructure/shared.",
+            },
+            {
+              regex: "(^|/)(repositories|services)(/|$)",
+              message: "Screens and hooks call the feature's actions.",
+            },
+          ],
         },
       ],
     },
   },
-  // Override default ignores of eslint-config-next.
+  forbidImports("src/infrastructure/**", ["app", "features", "shared"]),
+  forbidImports("src/shared/**", ["app", "features", "infrastructure"]),
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
+    ".open-next/**",
+    ".wrangler/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
   ]),
-]);
-
-export default eslintConfig;
+])

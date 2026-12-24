@@ -1,0 +1,135 @@
+import Link from "next/link"
+
+import { CONTACT_EMAIL } from "@/config/site"
+
+export function PrivacyArticle() {
+  return (
+    <article className="space-y-8 leading-7 text-muted-foreground">
+      <header className="space-y-2">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight text-foreground">
+          Dasar privasi
+        </h1>
+        <p>Kemas kini terakhir: 24 Disember 2026</p>
+      </header>
+
+      <p>
+        Kasih Bersama menyimpan rekod jagaan keluarga. Dasar ini menerangkan
+        data yang kami pegang, siapa yang boleh membacanya, dan bagaimana anda
+        mengawalnya.
+      </p>
+
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+          Apa yang kami simpan
+        </h2>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <span className="text-foreground">Akaun:</span> e-mel, nama paparan,
+            dan hash kata laluan (scrypt), bukan kata laluan itu sendiri.
+          </li>
+          <li>
+            <span className="text-foreground">Log masuk:</span> sesi yang masih
+            aktif, dan alamat IP untuk sementara waktu bagi mengehadkan cubaan
+            berulang. Jika anda menghidupkan pengesahan dua langkah, kami juga
+            menyimpan nama peranti yang anda pilih, kunci aplikasi pengesah yang
+            disulitkan, dan hash kod sandaran. Semuanya dipadam apabila anda
+            mematikannya.
+          </li>
+          <li>
+            <span className="text-foreground">Circle keluarga:</span> nama
+            circle, ahli dan peranan mereka, e-mel orang yang dijemput, dan
+            sejarah siapa menukar apa. Pemilik dan pentadbir circle boleh
+            melihat e-mel ahli serta sejarah itu. Circle yang dipadam tidak lagi
+            boleh dibuka sesiapa; hubungi kami untuk memadam datanya terus.
+          </li>
+          <li>
+            <span className="text-foreground">Orang dijaga:</span> nama, dan
+            akaun mereka jika mereka ahli circle. Semua ahli circle boleh
+            melihatnya. Apabila dibuang, nama itu hilang daripada senarai tetapi
+            kekal dalam pangkalan data dan sejarah circle; hubungi kami untuk
+            memadamnya terus.
+          </li>
+          <li>
+            <span className="text-foreground">Tugasan:</span> tajuk, tarikh,
+            untuk siapa, dan siapa yang menambah, membuat dan menyelesaikannya.
+            Semua ahli circle boleh melihatnya. Tajuk tugasan yang dibuang kekal
+            dalam sejarah circle.
+          </li>
+          <li>
+            <span className="text-foreground">Rekod jagaan:</span> apabila ciri
+            itu dibuka, jadual dan rekod kesihatan yang keluarga anda masukkan.
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+          Siapa yang boleh membaca
+        </h2>
+        <p>
+          Hanya ahli yang dijemput ke circle keluarga anda, mengikut peranan
+          mereka. Pentadbir platform tidak mendapat akses kepada isi circle
+          melalui peranan itu.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+          Hak anda
+        </h2>
+        <p>
+          Anda boleh meminta salinan data akaun anda, membetulkannya, atau
+          memadam akaun. Buat masa ini, hantar permintaan melalui e-mel di bawah
+          dari alamat e-mel akaun anda.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+          Pihak ketiga
+        </h2>
+        <p>
+          Kami menggunakan Cloudflare (hosting dan pangkalan data) dan Resend
+          (penghantaran e-mel). Apabila anda memilih kata laluan, kami menyemak
+          dengan Have I Been Pwned sama ada ia pernah bocor. Hanya lima aksara
+          pertama hashnya dihantar, tanpa e-mel atau nama anda. Kami tidak
+          menjual data peribadi.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+          Kanak-kanak dan subjek jagaan
+        </h2>
+        <p>
+          Subjek profil - kanak-kanak atau warga emas - mungkin bukan pemegang
+          akaun. Data mereka dimasukkan oleh penjaga, bukan dikumpul terus
+          daripada mereka.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+          Hubungi
+        </h2>
+        <p>
+          Pertanyaan privasi:{" "}
+          <a
+            href={`mailto:${CONTACT_EMAIL}`}
+            className="font-medium text-primary underline underline-offset-4 dark:text-foreground"
+          >
+            {CONTACT_EMAIL}
+          </a>
+          .{" "}
+          <Link
+            href="/terms"
+            className="font-medium text-primary underline underline-offset-4 dark:text-foreground"
+          >
+            Terma penggunaan
+          </Link>
+          .
+        </p>
+      </section>
+    </article>
+  )
+}

@@ -1,32 +1,55 @@
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare"
 import type { NextConfig } from "next"
 
-// NEXT_PUBLIC_API_BASE_URL stays the switch for "is a backend configured at
-// all" (isMockDataEnabled reads the same variable), so the rewrite is only
-// registered when it is set.
-const publicBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "")
+const isDev = process.env.NODE_ENV === "development"
 
-// Where the proxy actually sends the request. On Railway this is the backend's
-// private domain, so the hop stays inside the project instead of leaving
-// through the public edge and being billed as egress. The browser never sees
-// this value - it only ever calls same-origin /api/v1/*.
-const proxyTarget =
-  process.env.API_INTERNAL_BASE_URL?.replace(/\/$/, "") || publicBase
+// 'unsafe-inline' because pages are built ahead of time, so they cannot carry a
+// fresh nonce. It still stops scripts, frames and forms from other sites.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ")
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
+  // This domain only: subdomains may belong to other projects.
+  ...(isDev
+    ? []
+    : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]),
+]
 
 const nextConfig: NextConfig = {
-  async rewrites() {
-    if (!publicBase || !proxyTarget) {
-      return []
-    }
-    return [
-      {
-        // The browser keeps calling same-origin /api/v1/*; the backend serves
-        // the same routes without the /api. Stripping it here is what lets the
-        // prefix stay stable on this side while the backend owns its own.
-        source: "/api/v1/:path*",
-        destination: `${proxyTarget}/v1/:path*`,
+  poweredByHeader: false,
+  headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
+  allowedDevOrigins: ["kasihbersama-next.test"],
+  // `next dev` would otherwise print every action's arguments, passwords included.
+  logging: { serverFunctions: false },
+  // Leave cacheComponents off: OpenNext cannot run it on Cloudflare yet, and
+  // every page hangs there while `next dev` looks fine.
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
       },
-    ]
+    },
   },
 }
 
 export default nextConfig
+
+// Gives `next dev` the local D1 database described in wrangler.jsonc.
+void initOpenNextCloudflareForDev()

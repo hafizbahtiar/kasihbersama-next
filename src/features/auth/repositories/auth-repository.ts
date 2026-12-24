@@ -1,0 +1,54 @@
+import type { AuthUser, EmailTokenPurpose } from "../types/auth.ts"
+
+export type Account = AuthUser & {
+  isEmailVerified: boolean
+  isSuspended: boolean
+  needsSecondStep: boolean
+  /** Null until the person chooses one, as with a seeded super admin. */
+  passwordHash: string | null
+}
+
+type EmailToken = {
+  tokenHash: string
+  userId: string
+  purpose: EmailTokenPurpose
+  expiresAt: Date
+}
+
+type NewSession = {
+  tokenHash: string
+  userId: string
+  /** The hash just checked: a password changed meanwhile starts no session. */
+  passwordHash: string
+  expiresAt: Date
+}
+
+export interface AuthRepository {
+  findAccount(email: string): Promise<Account | undefined>
+  /** The new account's id, or undefined when the email is taken. */
+  createAccount(account: {
+    displayName: string
+    email: string
+    passwordHash: string
+  }): Promise<string | undefined>
+
+  /** False when the password changed since it was checked. */
+  createSession(session: NewSession): Promise<boolean>
+  /** Nobody, while the session still owes the second step. */
+  findSessionUser(tokenHash: string): Promise<AuthUser | undefined>
+  deleteSession(tokenHash: string): Promise<void>
+  /** Every live login of this person except the one with this token. */
+  countOtherSessions(userId: string, tokenHash: string): Promise<number>
+  deleteOtherSessions(userId: string, tokenHash: string): Promise<void>
+
+  /** Earlier links keep working until one of them is used. */
+  saveEmailToken(token: EmailToken): Promise<void>
+  /** The email address a live link belongs to. */
+  findEmailTokenOwner(
+    tokenHash: string,
+    purpose: EmailTokenPurpose
+  ): Promise<string | undefined>
+  /** Both spend the link, and answer false when it was spent or expired. */
+  verifyEmail(tokenHash: string): Promise<boolean>
+  resetPassword(tokenHash: string, passwordHash: string): Promise<boolean>
+}
