@@ -1,0 +1,554 @@
+{
+  "car": {
+    "Perodua": {
+      "Alza": [
+        "1.5 Standard EZ",
+        "1.5 Standard SX",
+        "1.5 Premium EZi",
+        "1.5 Premium SXi",
+        "1.5 Advance",
+        "1.5 SR BX",
+        "1.5 SR BZ",
+        "1.5 S",
+        "1.5 SE",
+        "1.5 X",
+        "1.5 H",
+        "1.5 AV"
+      ],
+      "Aruz": ["1.5 X", "1.5 AV"],
+      "Ativa": ["1.0 Turbo X", "1.0 Turbo H", "1.0 Turbo AV"],
+      "Axia": [
+        "1.0 Standard E",
+        "1.0 Standard G",
+        "1.0 SE",
+        "1.0 Advance",
+        "1.0 E",
+        "1.0 G",
+        "1.0 GXtra",
+        "1.0 Style",
+        "1.0 X",
+        "1.0 AV"
+      ],
+      "Bezza": [
+        "1.0 Standard G",
+        "1.0 GXtra",
+        "1.0 G",
+        "1.3 Premium X",
+        "1.3 Advance",
+        "1.3 X",
+        "1.3 AV"
+      ],
+      "Kancil": [
+        "660 EX",
+        "660 EXb",
+        "660 GX",
+        "660 EZ",
+        "850 EX",
+        "850 GX",
+        "850 EZ",
+        "850 EXS",
+        "850 EZi"
+      ],
+      "Kelisa": [
+        "EX",
+        "GX",
+        "EZ",
+        "850 EX",
+        "1000 EX",
+        "1000 GX",
+        "GXS",
+        "EZS",
+        "GXQ",
+        "EZQ",
+        "Limited Edition"
+      ],
+      "Kenari": [
+        "EX",
+        "GX",
+        "GX Aero",
+        "GX Kasih",
+        "EZ",
+        "EZ Aero",
+        "EZ Kasih",
+        "EZ Limited Edition",
+        "EZS",
+        "SE",
+        "RS"
+      ],
+      "Myvi": [
+        "1.0 SR",
+        "1.3 SX",
+        "1.3 EZ",
+        "1.3 SXi",
+        "1.3 EZi",
+        "1.3 Limited Edition",
+        "1.3 Premium",
+        "1.3 Elegance",
+        "1.5 SE",
+        "1.5 Extreme",
+        "1.3 Standard G",
+        "1.3 Premium X",
+        "1.5 Advance",
+        "1.3 G",
+        "1.3 G PSDA",
+        "1.3 X",
+        "1.5 X",
+        "1.5 H",
+        "1.5 AV"
+      ],
+      "Rusa": ["1.3 CX", "1.3 EX", "1.6 GX"],
+      "Traz": ["1.5 X", "1.5 H"],
+      "Viva": [
+        "660 BX",
+        "660 EX",
+        "850 EX",
+        "850",
+        "1.0 SX",
+        "1.0 EZ",
+        "1.0 SXi",
+        "1.0 EZi",
+        "1.0 S",
+        "1.0 Elite",
+        "1.0 Elite EZi",
+        "1.0 Elite Exclusive Edition"
+      ]
+    },
+    "Proton": {
+      "e.MAS 5": ["Prime", "Premium"],
+      "e.MAS 7": ["Prime", "Premium"],
+      "Exora": [
+        "1.6 B-Line",
+        "1.6 M-Line",
+        "1.6 H-Line",
+        "1.6 25th Anniversary Edition",
+        "1.6 Prime",
+        "1.6 Standard",
+        "1.6 Bold Standard",
+        "1.6 Bold Executive",
+        "1.6 Bold Premium",
+        "1.6 Bold Super Premium",
+        "1.6 Turbo Executive",
+        "1.6 Turbo Executive Plus",
+        "1.6 Turbo Premium"
+      ],
+      "Gen2": ["1.3", "1.6 M-Line", "1.6 H-Line", "1.6 ecoLogic"],
+      "Inspira": ["1.8E", "2.0P", "1.8 R3"],
+      "Iriz": [
+        "1.3 Standard",
+        "1.3 Executive",
+        "1.6 Executive",
+        "1.6 Premium",
+        "1.6 Active",
+        "1.6 R3 Limited Edition"
+      ],
+      "Perdana": ["2.0 GLi", "2.0 SEi", "2.0 V6", "2.0 V6 Executive", "2.4P"],
+      "Persona": [
+        "1.6 B-Line",
+        "1.6 M-Line",
+        "1.6 H-Line",
+        "1.6 SE",
+        "1.6 ecoLogic",
+        "1.6 Elegance",
+        "1.6 SV",
+        "1.6 Standard",
+        "1.6 Executive",
+        "1.6 Premium",
+        "1.6 Premium SE"
+      ],
+      "Preve": [
+        "1.6 Executive",
+        "1.6 Turbo Premium",
+        "1.6 Turbo Premium R3 LE"
+      ],
+      "S70": [
+        "1.5 Lite",
+        "1.5 Prime",
+        "1.5T Executive",
+        "1.5T Premium",
+        "1.5T Flagship",
+        "1.5T Flagship X",
+        "RS"
+      ],
+      "Saga": [
+        "1.3 N-Line",
+        "1.3 B-Line",
+        "1.3 M-Line",
+        "1.3 SE",
+        "FL 1.3 Standard",
+        "FL 1.3 Executive",
+        "FL 1.6 Executive",
+        "FLX 1.3 Standard",
+        "FLX 1.3 Executive",
+        "FLX 1.6 SE",
+        "1.3 SV",
+        "1.3 Plus",
+        "1.3 Standard",
+        "1.3 Standard Lite",
+        "1.3 Executive",
+        "1.3 Premium",
+        "1.3 Premium S",
+        "1.5 Standard",
+        "1.5 Executive",
+        "1.5 Premium"
+      ],
+      "Satria": [
+        "1.3 GL",
+        "1.3 GLi",
+        "1.5 GL",
+        "1.5 GLi",
+        "1.6 XLi",
+        "1.8 GTi",
+        "R3"
+      ],
+      "Satria Neo": [
+        "1.3 L-Line",
+        "1.6",
+        "1.6 CPS",
+        "1.6 Standard",
+        "1.6 Lite",
+        "1.6 R3"
+      ],
+      "Savvy": ["Zerokit", "Lite"],
+      "Suprima S": [
+        "1.6 Turbo Standard",
+        "1.6 Turbo Executive",
+        "1.6 Turbo Premium",
+        "1.6 Turbo Super Premium"
+      ],
+      "Waja": ["1.6", "1.6X", "1.8", "CamPro 1.6", "Chancellor"],
+      "Wira": [
+        "1.3 GL",
+        "1.3 GLi",
+        "1.5 GL",
+        "1.5 GLi",
+        "1.6 XLi",
+        "1.8 EXi",
+        "2.0D"
+      ],
+      "X50": [
+        "1.5T Standard",
+        "1.5T Executive",
+        "1.5T Premium",
+        "1.5T Flagship",
+        "1.5T Sport Edition"
+      ],
+      "X70": [
+        "1.8 Standard",
+        "1.8 Executive",
+        "1.8 Executive AWD",
+        "1.8 Premium",
+        "1.8 Premium X",
+        "1.5 Standard",
+        "1.5 Executive",
+        "1.5 Executive AWD",
+        "1.5 Premium",
+        "1.5 Premium X"
+      ],
+      "X90": [
+        "Standard",
+        "Executive",
+        "Premium",
+        "Flagship",
+        "Lite",
+        "Prime",
+        "Prime X"
+      ]
+    },
+    "Toyota": {
+      "Alphard": ["2.4T Executive Lounge"],
+      "Avanza": ["1.3", "1.3 E", "1.5 E", "1.5 G", "1.5 S", "1.5 S+", "1.5 X"],
+      "Camry": ["2.5 V", "2.5 HEV"],
+      "Corolla Altis": ["1.6 E", "1.8 E", "1.8 G", "2.0 G", "2.0 V"],
+      "Corolla": ["1.8 E", "1.8 G", "1.8 GR Sport"],
+      "Corolla Cross": [
+        "1.8 G",
+        "1.8 V",
+        "1.8 HEV",
+        "1.8 GR Sport",
+        "1.8 HEV GR Sport"
+      ],
+      "Fortuner": [
+        "2.5 G",
+        "2.5 G TRD Sportivo",
+        "2.7 V",
+        "2.7 V TRD Sportivo",
+        "2.4 VRZ",
+        "2.4 4x4",
+        "2.7 SRZ",
+        "2.8 VRZ"
+      ],
+      "GR86": ["2.4 MT", "2.4 AT"],
+      "Harrier": ["2.0T Premium", "2.0T Luxury", "2.0 Luxury", "HEV"],
+      "Hilux": [
+        "Single Cab 2.4 MT",
+        "Double Cab 2.4 E",
+        "Double Cab 2.4 G",
+        "Double Cab 2.4 V",
+        "Double Cab 2.8 G",
+        "Double Cab 2.8 Black Edition",
+        "Double Cab 2.8 Rogue",
+        "Double Cab 2.8 GR Sport",
+        "L-Edition",
+        "BEV"
+      ],
+      "Innova": ["2.0 E", "2.0 G", "2.0 X"],
+      "Innova Zenix": ["2.0 V", "2.0 HEV"],
+      "RAV4": ["2.0", "2.5"],
+      "Rush": ["1.5 G", "1.5 S"],
+      "Vellfire": ["2.5", "HEV"],
+      "Vios": [
+        "1.5 J",
+        "1.5 E",
+        "1.5 G",
+        "1.5 GX",
+        "1.5 TRD Sportivo",
+        "1.5 Sports Edition",
+        "1.5 GR-S",
+        "1.5 HEV",
+        "1.5 HEV GR Sport"
+      ],
+      "Yaris": ["1.5 E", "1.5 G"],
+      "Yaris Cross": ["1.5 S", "1.5 S HEV"]
+    },
+    "Honda": {
+      "BR-V": ["1.5 E", "1.5 V", "1.5 SE"],
+      "City": [
+        "1.5 S",
+        "1.5 S+",
+        "1.5 E",
+        "1.5 V",
+        "1.5 V Sensing",
+        "1.5 Hybrid",
+        "1.5 RS",
+        "1.5 e:HEV RS",
+        "Hatchback 1.5 S",
+        "Hatchback 1.5 E",
+        "Hatchback 1.5 V",
+        "Hatchback 1.5 RS",
+        "Hatchback 1.5 e:HEV RS"
+      ],
+      "Civic": [
+        "1.8 S",
+        "1.5 TC",
+        "1.5 TC-P",
+        "1.5 E",
+        "1.5 V",
+        "1.5 RS",
+        "2.0 e:HEV RS",
+        "Type R"
+      ],
+      "CR-V": [
+        "2.0 2WD",
+        "2.4 4WD",
+        "1.5 TC 2WD",
+        "1.5 TC 4WD",
+        "1.5 TC-P 2WD",
+        "1.5T S",
+        "1.5T E",
+        "1.5T V",
+        "1.5T V AWD",
+        "2.0 e:HEV E",
+        "2.0 e:HEV RS"
+      ],
+      "HR-V": [
+        "1.8 S",
+        "1.8 E",
+        "1.8 V",
+        "1.8 RS",
+        "1.8 Mugen",
+        "1.5 Hybrid i-DCD",
+        "1.5 S",
+        "1.5T E",
+        "1.5T V",
+        "1.5 e:HEV RS"
+      ],
+      "Jazz": ["1.5 S", "1.5 E", "1.5 V", "1.5 Hybrid"]
+    },
+    "Nissan": {
+      "Almera": ["1.0T VL", "1.0T VLP", "1.0T VLT"],
+      "Grand Livina": ["1.6", "1.8"],
+      "Livina": ["X-Gear"],
+      "Serena": [
+        "S-Hybrid Highway Star",
+        "S-Hybrid Premium Highway Star",
+        "e-Power X",
+        "e-Power X Plus",
+        "e-Power Highway Star",
+        "e-Power Premium Highway Star",
+        "e-Power Shiro Premium Highway Star"
+      ],
+      "X-Trail": ["2.0 2WD", "2.0 2WD Mid", "2.5 4WD", "2.0 Hybrid"]
+    },
+    "Mazda": {
+      "2": ["V", "R"],
+      "3": [
+        "1.5",
+        "1.5 High Plus",
+        "2.0 High",
+        "2.0 High Plus",
+        "2.0 Ignite Edition"
+      ],
+      "BT-50": ["1.9 Single Cab", "1.9 Mid", "1.9 High", "3.0 High Plus"],
+      "CX-5": [
+        "2.0 GL",
+        "2.0 Mid",
+        "2.0 High",
+        "2.5 2WD",
+        "2.5 AWD",
+        "2.2D",
+        "2.0 GLS",
+        "2.5 GLS",
+        "2.2D GLS",
+        "2.2D GLS AWD",
+        "2.5 High",
+        "2.2D High",
+        "2.5 Turbo High 4WD"
+      ],
+      "CX-8": [
+        "2.5 Mid",
+        "2.5 Mid Plus",
+        "2.5 High",
+        "2.5 High Plus",
+        "2.5T High Plus AWD",
+        "2.2D High AWD",
+        "2.2D High Plus"
+      ]
+    },
+    "Mitsubishi": {
+      "ASX": ["2.0 2WD", "2.0 4WD"],
+      "Triton": [
+        "Quest",
+        "MT",
+        "VGT MT",
+        "VGT AT",
+        "VGT AT GL",
+        "VGT Adventure",
+        "VGT Adventure X",
+        "VGT Premium",
+        "Athlete",
+        "Phantom Edition",
+        "Knight Edition",
+        "Single Cab MT",
+        "Single Cab AT",
+        "MT GL",
+        "AT GL",
+        "AT Premium"
+      ],
+      "Xforce": ["Urban", "Ultimate"]
+    },
+    "Hyundai": {
+      "Creta": ["1.5 Plus"],
+      "Santa Fe": [
+        "2.4 Executive",
+        "2.4 Premium",
+        "2.2D Executive",
+        "2.2D Premium",
+        "Hybrid Plus",
+        "Hybrid Max",
+        "Diesel Max",
+        "HEV Prime",
+        "HEV Prestige",
+        "2.5T Calligraphy"
+      ],
+      "Stargazer": ["Style", "Prime", "X"],
+      "Tucson": ["Lite", "Plus", "Max", "Style", "Prime", "Prestige"]
+    },
+    "Kia": {
+      "Carnival": [
+        "2.2D 11-seater",
+        "2.2D Mid 8-seater",
+        "2.2D High 8-seater",
+        "2.2D High 7-seater"
+      ],
+      "Sorento": ["2.5 2WD", "2.5 AWD", "2.2D AWD"],
+      "Sportage": [
+        "2.0G 2WD",
+        "2.0G 2WD High",
+        "1.6T 2WD High",
+        "1.6T AWD High",
+        "1.6T Hybrid 2WD",
+        "1.6T Hybrid AWD"
+      ]
+    },
+    "BYD": {
+      "Atto 3": [
+        "Standard Range",
+        "Extended Range",
+        "Ultra",
+        "Premium",
+        "Performance"
+      ],
+      "Dolphin": ["Dynamic Standard Range", "Premium Extended Range"],
+      "M6": ["Standard", "Extended"],
+      "Seal": ["Dynamic RWD"],
+      "Sealion": ["7 Dynamic RWD", "7 Premium RWD", "7 Performance AWD"]
+    },
+    "Chery": {
+      "Jaecoo J7": ["2WD", "AWD", "PHEV"],
+      "Jaecoo J8": ["2WD", "AWD"],
+      "Omoda 5": ["C", "H", "E5"],
+      "Tiggo 7": ["1.5 PHEV"],
+      "Tiggo 7 Pro": ["1.6T"],
+      "Tiggo 8": ["1.6T", "1.5 CSH PHEV"],
+      "Tiggo 8 Pro": ["2.0T Premium"]
+    },
+    "Jaecoo": {
+      "J5": ["1.5T", "EV"],
+      "J7": ["2WD", "AWD", "PHEV"]
+    },
+    "Isuzu": {
+      "D-Max": [
+        "1.9 Single Cab",
+        "3.0 Single Cab",
+        "1.9 MT Standard",
+        "1.9 AT Standard",
+        "1.9 AT Plus 4x2",
+        "1.9 AT Premium",
+        "3.0 AT Premium",
+        "3.0 X-Terrain",
+        "Hi-Def"
+      ]
+    },
+    "Ford": {
+      "Everest": ["2.0 Sport", "2.0 Trend", "2.0 Titanium"],
+      "Ranger": [
+        "2.0 XL",
+        "2.0 XLT",
+        "2.0 XLT Plus",
+        "2.0 XLT Plus Special Edition",
+        "2.0 Wildtrak",
+        "3.0 Wildtrak",
+        "2.0 StormTrak",
+        "2.0 Sport",
+        "3.0 Sport",
+        "2.0 Platinum",
+        "3.0 Platinum",
+        "2.0 Raptor"
+      ]
+    },
+    "Suzuki": {
+      "Jimny": [
+        "3-door",
+        "3-door Arctic",
+        "3-door AllGrip Plus",
+        "3-door Rhino Plus",
+        "5-door"
+      ]
+    },
+    "Subaru": {
+      "Forester": ["2.5i-S EyeSight"]
+    },
+    "Volkswagen": {
+      "Tiguan": [
+        "Comfortline",
+        "Highline",
+        "Allspace Highline",
+        "Allspace R-Line 4Motion"
+      ]
+    },
+    "MG": {
+      "MG4": ["Standard", "Lux", "Lux Extended Range", "XPower"],
+      "ZS": ["EV", "1.5T", "Hybrid+"]
+    }
+  }
+}

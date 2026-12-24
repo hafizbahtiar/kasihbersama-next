@@ -1,0 +1,23 @@
+import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
+import type { FamilyEvent, FamilyEventInput } from "../types/calendar.ts"
+
+/** `subject` is what the history says about it. */
+export type EventChange = { actor: MemberRef; id: string; subject: string }
+
+/**
+ * Changes answer false, and do nothing, as in `CircleRepository`: in every
+ * circle they name, or in none.
+ */
+export interface EventRepository {
+  /** Those with a day from one to another, both included, by first day and time. */
+  list(circleId: string, from: string, to: string): Promise<FamilyEvent[]>
+  find(circleId: string, id: string): Promise<FamilyEvent | undefined>
+  /** One in each circle. */
+  add(
+    actors: MemberRef[],
+    input: FamilyEventInput,
+    subject: string
+  ): Promise<boolean>
+  update(changes: EventChange[], input: FamilyEventInput): Promise<boolean>
+  remove(changes: EventChange[]): Promise<boolean>
+}
