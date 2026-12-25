@@ -5,7 +5,9 @@
 // laluan", which also proves the inbox is theirs.
 import { spawnSync } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
-import { chmodSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { parseArgs } from "node:util"
 
 import { hashPassword } from "../src/features/auth/lib/password.ts"
@@ -31,6 +33,11 @@ console.log(`Database: ${values.remote ? "LIVE (remote)" : "local"}`)
 const quote = (text) => `'${text.replaceAll("'", "''")}'`
 
 function execute(sql) {
+  // Not as an argument, which other programs on this computer can read. Only
+  // this user can open the folder.
+  const folder = mkdtempSync(join(tmpdir(), "seed-superadmin-"))
+  const file = join(folder, "seed.sql")
+  writeFileSync(file, sql, { mode: 0o600 })
   const { status, stdout } = spawnSync(
     "npx",
     [
@@ -40,14 +47,20 @@ function execute(sql) {
       "DB",
       values.remote ? "--remote" : "--local",
       "--json",
-      "--command",
-      sql,
+      "--yes",
+      "--file",
+      file,
     ],
     { encoding: "utf8", stdio: ["inherit", "pipe", "inherit"] }
   )
+  rmSync(folder, { recursive: true })
   if (status !== 0) {
     console.error(stdout)
     process.exit(status ?? 1)
+  }
+  if (values.remote) {
+    // It answers with a summary, not with rows.
+    return []
   }
   try {
     return JSON.parse(stdout).at(-1).results

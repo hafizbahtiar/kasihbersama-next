@@ -264,7 +264,9 @@ test("a role lost after the check stops the change", async () => {
     role: "caregiver" as const,
     displayName: "penjaga",
   }
-  const change = { actor: stale, id, subject: "x" }
+  const [event] = await list()
+  assert.equal(event.id, id)
+  const change = { actor: stale, event, subject: "x" }
   await db
     .update(circleMembers)
     .set({ role: "viewer" })
@@ -293,8 +295,8 @@ test("a role lost in one circle leaves the others as they were too", async () =>
   }
   const lost = { ...good, circleId: second, role: "admin" as const }
   const changes = [
-    { actor: good, id: mine.id, subject: "x" },
-    { actor: lost, id: other.id, subject: "x" },
+    { actor: good, event: mine, subject: "x" },
+    { actor: lost, event: other, subject: "x" },
   ]
   const repository = new D1EventRepository(db)
   const before = await history()
@@ -306,7 +308,7 @@ test("a role lost in one circle leaves the others as they were too", async () =>
     assert.equal(await repository.remove(order), false)
   }
   // Nor when one of the events is gone, or belongs to another circle.
-  const swapped = [changes[0], { ...changes[0], id: other.id }]
+  const swapped = [changes[0], { ...changes[0], event: other }]
   assert.equal(await repository.remove(swapped), false)
   assert.deepEqual(await seen(circleId), ["Kenduri"])
   assert.deepEqual(await seen(second), ["Kenduri"])
@@ -454,4 +456,55 @@ test("an old form does not undo what someone else changed", async () => {
   )
   const [{ startsAt, notes }] = await list()
   assert.deepEqual([startsAt, notes], ["21:00", null])
+})
+
+test("one's own event is not undone by an old form either", async () => {
+  await service.add(owner, [], KENDURI)
+  const own = () => service.listOwn(owner, "2026-12-01", "2026-12-31")
+  const [before] = await own()
+  const later = { ...KENDURI, startsAt: "21:00" }
+  await service.edit(owner, at(before.id, null), later, KENDURI)
+  await assert.rejects(
+    service.edit(
+      owner,
+      at(before.id, null),
+      { ...KENDURI, notes: "Bawa kuih" },
+      KENDURI
+    ),
+    CHANGED
+  )
+  // Changed between the check and the change: the database refuses.
+  const personal = new D1PersonalEventRepository(db)
+  assert.equal(await personal.update(owner.id, before, KENDURI), false)
+  assert.equal((await own())[0].startsAt, "21:00")
+})
+
+test("changed between the check and the change, nothing is written", async () => {
+  await add(owner)
+  const [event] = await list()
+  await service.edit(helper, at(event.id), { ...KENDURI, notes: "Baharu" })
+  const actor = {
+    circleId,
+    userId: owner.id,
+    role: "owner" as const,
+    displayName: "pemilik",
+  }
+  const repository = new D1EventRepository(db)
+  const change = [{ actor, event, subject: "x" }]
+  assert.equal(await repository.update(change, KENDURI), false)
+  assert.equal(await repository.remove(change), false)
+  assert.equal((await list())[0].notes, "Baharu")
+  // Nor is there anything to do for no event at all.
+  assert.equal(await repository.update([], KENDURI), false)
+  assert.equal(await repository.add([], KENDURI, "x"), false)
+})
+
+test("an id someone else has is refused, and not called saved", async () => {
+  const id = crypto.randomUUID()
+  await service.add(owner, [circleId], KENDURI, id)
+  const second = (await circleRepository.create("Lain", outsider.id, 9))!
+  await assert.rejects(service.add(outsider, [second], KENDURI, id))
+  await service.add(owner, [], KENDURI, id)
+  await assert.rejects(service.add(outsider, [], KENDURI, id))
+  assert.equal((await list()).length, 1)
 })

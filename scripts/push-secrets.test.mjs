@@ -50,4 +50,12 @@ test("sends only the named keys that are filled in, and never shows them", (t) =
     MYINVOIS_CLIENT_ID: "hidden-2",
   })
   assert.doesNotMatch(stdout, /hidden|never/)
+
+  // Keys of LHDN's sandbox mean nothing to the live site.
+  push(
+    "COMMANDCODE_API_KEY=a\nMYINVOIS_CLIENT_ID=b\nMYINVOIS_API_URL=https://preprod-api.myinvois.hasil.gov.my\n"
+  )
+  assert.deepEqual(JSON.parse(readFileSync(join(folder, "sent"), "utf8")), {
+    COMMANDCODE_API_KEY: "a",
+  })
 })

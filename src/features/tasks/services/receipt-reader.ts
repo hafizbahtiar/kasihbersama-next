@@ -3,7 +3,11 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
 import { mayBeJpeg, readJpeg } from "../../../shared/lib/read-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
-import { readReceiptAnswer, RECEIPT_PROMPT } from "../lib/receipt-answer.ts"
+import {
+  READS_A_DAY,
+  readReceiptAnswer,
+  RECEIPT_PROMPT,
+} from "../lib/receipt-answer.ts"
 
 const DAY = 24 * 60 * 60_000
 
@@ -35,7 +39,7 @@ export class ReceiptReader {
     if (!mayBeJpeg(picture)) {
       throw invalid()
     }
-    if (!(await limiter.allow(`receipt:read:${user.id}`, 20, DAY))) {
+    if (!(await limiter.allow(`receipt:read:${user.id}`, READS_A_DAY, DAY))) {
       throw tooMany()
     }
     const content = await readJpeg(picture)

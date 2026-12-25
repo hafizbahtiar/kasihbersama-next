@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -37,6 +38,21 @@ test("takes the keys out of a build, and stops when one is left", (t) => {
   assert.doesNotMatch(readFileSync(copied, "utf8"), /hidden/)
   assert.ok(!existsSync(join(server, ".env")))
   assert.equal(readFileSync(join(folder, ".env"), "utf8"), env)
+
+  // Behind a link, and beside links that go in a circle or nowhere.
+  const outside = join(folder, "outside")
+  mkdirSync(outside)
+  writeFileSync(join(outside, "lib.js"), '"hidden-1"')
+  writeFileSync(join(outside, ".env"), env)
+  symlinkSync(join(folder, ".env"), join(server, ".env"))
+  symlinkSync(server, join(server, "again"))
+  symlinkSync(join(folder, "gone"), join(server, "gone"))
+  assert.equal(clean().status, 0)
+  assert.ok(!existsSync(join(server, ".env")))
+  assert.equal(readFileSync(join(folder, ".env"), "utf8"), env)
+  symlinkSync(join(outside, "lib.js"), join(server, "lib.js"))
+  assert.match(clean().stderr, /SOME_KEY in .*lib\.js/)
+  rmSync(join(server, "lib.js"))
 
   writeFileSync(join(server, "page.js"), 'const key = "hidden-1"')
   const { status, stdout, stderr } = clean()

@@ -16,6 +16,7 @@ import {
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import { addDays } from "../../../shared/lib/days.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
+import { testJpeg } from "../../../shared/lib/test-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import { D1CircleRepository } from "../../circles/repositories/d1-circle-repository.ts"
@@ -638,8 +639,7 @@ const receipt = (change: object = {}) => ({
   photo: null as Blob | null,
   ...change,
 })
-const jpeg = (size = 10) =>
-  new Blob([new Uint8Array([0xff, 0xd8, 0xff]), new Uint8Array(size)])
+const jpeg = (size = 10) => testJpeg({ size })
 const payments = () => service.listPayments(owner, circleId, month())
 
 test("a payment can be corrected, by those who do tasks", async () => {
@@ -721,11 +721,24 @@ test("items are optional, checked, and never reach a bill", async () => {
     { name: "Beras", quantity: "0", price: "1" },
     { name: "Beras", quantity: "dua", price: "1" },
     { name: "Beras", quantity: "1", price: "1,5" },
+    { name: { toString: "x" }, quantity: "1", price: "1" },
+    { name: "Beras", quantity: 2, price: "1" },
+    { name: "Beras", quantity: "1", price: 5 },
+    { name: "Beras", quantity: "1", price: "1", code: ["001"] },
   ]) {
     await assert.rejects(
       service.addReceipt(owner, circleId, receipt({ items: [wrong] }))
     )
   }
+  // Refused before they are looked at one by one.
+  await assert.rejects(
+    service.addReceipt(
+      owner,
+      circleId,
+      receipt({ items: Array.from({ length: 501 }, () => null) })
+    ),
+    code("receipt.items.too_many")
+  )
   // A form that still shows the items there were before.
   const seen = seenOf(saved)
   await service.editPayment(owner, circleId, id, seen, receipt({ items: [] }))
@@ -929,4 +942,73 @@ test("busy receipts do not push role changes out of the history", async () => {
   assert.ok(
     events.filter(({ action }) => action === "receipt_added").length === 200
   )
+})
+
+test("changed between the check and the change, nothing is written", async () => {
+  await add(owner, { dueOn: "2030-01-05", repeat: "monthly" })
+  const before = await only()
+  const repository = new D1TaskRepository(db)
+  const actor = ref(owner, "owner")
+  for (const change of [
+    { title: "Lain" },
+    { dueAt: "08:00" },
+    { personId: null },
+    { repeat: "yearly" as const },
+    { repeatFrom: "2030-01-31" },
+  ]) {
+    await db.update(tasks).set(change)
+    assert.equal(
+      await repository.update(
+        actor,
+        before,
+        { title: "x" },
+        "task_updated",
+        "x"
+      ),
+      false
+    )
+    assert.equal(
+      await repository.completeOnce(actor, before, "2030-02-05", "x", null),
+      false
+    )
+    await db.update(tasks).set({
+      title: before.title,
+      dueAt: null,
+      personId,
+      repeat: "monthly",
+      repeatFrom: before.repeatFrom,
+    })
+  }
+  assert.equal(await repository.remove(actor, before), true)
+})
+
+test("an id someone else has is refused, and not called saved", async () => {
+  const id = crypto.randomUUID()
+  await service.add(owner, circleId, input(), id)
+  await assert.rejects(service.add(helper, circleId, input(), id))
+  assert.equal((await db.select().from(tasks)).length, 1)
+})
+
+test("the bell reads open tasks only", async () => {
+  const id = await add(owner)
+  assert.equal((await service.listOpen(viewer, circleId)).length, 1)
+  assert.deepEqual(await service.listOpen(outsider, circleId), [])
+  await service.complete(owner, circleId, id, null)
+  assert.deepEqual(await service.listOpen(owner, circleId), [])
+  assert.equal((await service.list(owner, circleId)).length, 1)
+})
+
+test("a picture is counted before it is opened", async () => {
+  let opened = 0
+  const broken = new Blob(["<svg>"])
+  broken.arrayBuffer = async () => (opened++, new ArrayBuffer(5))
+  const send = (photo: Blob) =>
+    service.addReceipt(owner, circleId, receipt({ photo }))
+  await assert.rejects(send(broken), code("receipt.photo.invalid"))
+  await db
+    .update(rateLimits)
+    .set({ count: 100 })
+    .where(eq(rateLimits.key, `receipt:photo:${owner.id}`))
+  await assert.rejects(send(broken), code("rate_limit.exceeded"))
+  assert.equal(opened, 1)
 })

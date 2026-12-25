@@ -1,12 +1,14 @@
 import { Suspense, type ReactNode } from "react"
 import { cookies } from "next/headers"
 
+import { LoginLift } from "@/features/auth/components/login-lift"
 import type { AuthUser } from "@/features/auth/types/auth"
 import type { CircleSummary } from "@/features/circles/types/circle"
 import { getCurrentUser } from "@/features/auth/services/session"
 import { getCircleService } from "@/features/circles/services"
 import { planOf } from "@/features/plans/lib/plan"
 import { ReminderBell } from "@/features/reminders/components/reminder-bell"
+import { msToTomorrow } from "@/features/reminders/lib/reminders"
 import { gatherReminders } from "@/features/reminders/services"
 import { AppShell } from "@/features/shell/components/app-shell"
 import {
@@ -23,7 +25,14 @@ async function Reminders(props: { user: AuthUser; circles: CircleSummary[] }) {
   if (!reminders) {
     return null
   }
-  return <ReminderBell reminders={reminders} asOf={new Date().getTime()} />
+  const now = new Date()
+  return (
+    <ReminderBell
+      reminders={reminders}
+      asOf={now.getTime()}
+      staleIn={msToTomorrow(now)}
+    />
+  )
 }
 
 /** Only the frame. Each page calls `requireUser` for itself. */
@@ -56,6 +65,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       }
       defaultWidth={parseSidebarWidth(jar.get(SIDEBAR_WIDTH_COOKIE)?.value)}
     >
+      <LoginLift />
       {children}
     </AppShell>
   )

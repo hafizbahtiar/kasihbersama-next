@@ -21,6 +21,7 @@ import { formatSen } from "../../../shared/lib/format-money.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
 import type { Reminder, ReminderGroup } from "../types/reminder.ts"
 
+const DAY_MS = 24 * 60 * 60_000
 /** How many days before, for the papers, a service and a bill. */
 const PAPERS = 30
 const SERVICE = 14
@@ -35,6 +36,10 @@ export const monthToAsk = (today: string) =>
   today >= addDays(lastDayToAsk(today), -ASK_REMINDER)
     ? today.slice(0, 7)
     : undefined
+
+/** How long this day still lasts in Malaysia, which has no summer time. */
+export const msToTomorrow = (now: Date) =>
+  DAY_MS - ((now.getTime() + 8 * 60 * 60_000) % DAY_MS)
 
 type Dated = Omit<Reminder, "group"> & { day: string; time?: string | null }
 

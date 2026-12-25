@@ -9,11 +9,7 @@ import {
   getSecondStepService,
 } from "../services"
 import { clientIp } from "../services/client-ip"
-import {
-  readSessionToken,
-  requireUser,
-  saveSessionToken,
-} from "../services/session"
+import { readSessionToken, requireUser, saveLogin } from "../services/session"
 import type { AuthUser, Proof } from "../types/auth"
 import { PROOF_NEEDED, type ThisDevice } from "../types/passkey"
 
@@ -71,9 +67,7 @@ export async function startPasskeyLoginAction() {
 }
 
 export async function finishPasskeyLoginAction(response: unknown) {
-  return toActionResult(async () => {
-    await saveSessionToken(
-      await getPasskeyService().finishLogin(response, await clientIp())
-    )
-  })
+  return toActionResult(async () =>
+    saveLogin(await getPasskeyService().finishLogin(response, await clientIp()))
+  )
 }

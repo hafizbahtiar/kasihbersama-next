@@ -6,6 +6,7 @@ import { encode } from "uqr"
 import type { AiRequest } from "../../../infrastructure/ai/ai-model.ts"
 import { OpenAiCompatibleModel } from "../../../infrastructure/ai/openai-compatible.ts"
 import { readQr } from "../../../shared/lib/read-qr.ts"
+import { testJpeg } from "../../../shared/lib/test-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { understandQr } from "../lib/e-invoice-qr.ts"
 import { lastDayToAsk, rejectUntil, stepOf } from "../lib/e-invoice.ts"
@@ -19,7 +20,7 @@ import {
 import { ReceiptReader } from "./receipt-reader.ts"
 
 const user = { id: "u1" } as AuthUser
-const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])])
+const jpeg = testJpeg()
 const code = (expected: string) => (error: unknown) =>
   (error as { code?: string }).code === expected
 const limiter = (allowed = 99) => ({ allow: async () => allowed-- > 0 })
@@ -171,7 +172,7 @@ test("only a real picture is sent, and only within the limits", async () => {
     ),
     code("receipt.read.off")
   )
-  const reader = new ReceiptReader({ model, limiter: limiter(3) })
+  const reader = new ReceiptReader({ model, limiter: limiter(4) })
   await assert.rejects(
     reader.read(user, new Blob(["<svg>"])),
     code("receipt.photo.invalid")
@@ -210,7 +211,7 @@ test("a provider's failure says nothing of the key or the picture", async () => 
       model: "some/model",
       reasoning,
       sessionHeader: "Session",
-      headers: { "No-Storage": "1" },
+      noStorageHeaders: { "No-Storage": "1" },
       fetcher: async (_url, init) => {
         calls.push(init!)
         return response()

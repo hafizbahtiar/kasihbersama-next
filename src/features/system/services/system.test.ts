@@ -157,6 +157,20 @@ test("a postcode answers with its towns, unless switched off", async () => {
     places.edit(admin, bangi.id, KAJANG),
     code("system.duplicate")
   )
+  // Two at once want the same name: one gets it, the other is told.
+  const both = await Promise.allSettled(
+    [bangi, kajang].map(({ id }) =>
+      places.edit(admin, id, { ...KAJANG, city: "Semenyih" })
+    )
+  )
+  const refused = both.filter((result) => result.status === "rejected")
+  assert.equal(refused.length, 1)
+  assert.ok(code("system.duplicate")(refused[0].reason))
+  await places
+    .edit(admin, bangi.id, { ...KAJANG, city: "Bangi" })
+    .catch(() => {})
+  await places.edit(admin, kajang.id, KAJANG)
+  await places.edit(admin, bangi.id, { ...KAJANG, city: "Bangi" })
   for (const missing of ["tiada", null]) {
     await assert.rejects(
       places.edit(admin, missing, { ...KAJANG, city: "Semenyih" }),

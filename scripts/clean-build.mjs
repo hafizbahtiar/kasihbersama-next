@@ -5,10 +5,12 @@ import {
   existsSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { parseEnv } from "node:util"
 
 const BUILD = ".open-next"
@@ -31,16 +33,28 @@ const secrets = readdirSync(".")
   .flatMap((name) => Object.entries(parseEnv(readFileSync(name, "utf8"))))
   .filter(([name, value]) => value && !PUBLIC.includes(name))
 
-const found = new Set()
-for (const file of readdirSync(BUILD, {
-  recursive: true,
-  withFileTypes: true,
-})) {
-  if (!file.isFile()) {
-    continue
+/** Also what a link leads to: it is uploaded as if it were there. */
+function* filesIn(folder, seen = new Set()) {
+  const real = realpathSync(folder)
+  if (seen.has(real)) {
+    return
   }
-  const path = join(file.parentPath, file.name)
-  if (isEnv(file.name)) {
+  seen.add(real)
+  for (const name of readdirSync(folder)) {
+    const path = join(folder, name)
+    // Undefined for a link that leads nowhere.
+    const target = statSync(path, { throwIfNoEntry: false })
+    if (target?.isDirectory()) {
+      yield* filesIn(path, seen)
+    } else if (target?.isFile()) {
+      yield path
+    }
+  }
+}
+
+const found = new Set()
+for (const path of filesIn(BUILD)) {
+  if (isEnv(basename(path))) {
     rmSync(path)
     continue
   }

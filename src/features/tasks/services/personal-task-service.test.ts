@@ -11,6 +11,7 @@ import {
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
+import { testJpeg } from "../../../shared/lib/test-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { Circle } from "../../circles/types/circle.ts"
 import { sortMyTasks } from "../lib/my-tasks.ts"
@@ -187,8 +188,8 @@ test("sent again after a lost signal, it is still one task", async () => {
   const id = crypto.randomUUID()
   await service.add(owner, input(), id)
   await service.add(owner, input(), id)
-  // Someone else's id gives them nothing, and changes nothing.
-  await service.add(other, input({ title: "Curi" }), id)
+  // Someone else's id is refused, and changes nothing.
+  await assert.rejects(service.add(other, input({ title: "Curi" }), id))
   assert.deepEqual(
     (await service.list(owner)).map(({ title }) => title),
     ["Bayar cukai"]
@@ -246,7 +247,7 @@ test("own payments are kept past 30 days, and only their owner's", async () => {
 
 test("own receipts and their photos are only their owner's", async () => {
   const today = dayFromNow(0)
-  const photo = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0])])
+  const photo = testJpeg()
   const id = crypto.randomUUID()
   await service.addReceipt(
     owner,
@@ -289,4 +290,15 @@ test("changes to one's own have a limit too", async () => {
   ]) {
     await assert.rejects(change, /Had hari ini/)
   }
+})
+
+test("own ones: an old copy changes nothing, and the bell reads open ones", async () => {
+  await service.add(owner, input())
+  const [before] = await service.list(owner)
+  const repository = new D1PersonalTaskRepository(db)
+  await db.update(personalTasks).set({ title: "Lain" })
+  assert.equal(await repository.update(owner.id, before, { title: "x" }), false)
+  assert.equal((await service.listOpen(owner))[0].title, "Lain")
+  await service.complete(owner, before.id, null)
+  assert.deepEqual(await service.listOpen(owner), [])
 })

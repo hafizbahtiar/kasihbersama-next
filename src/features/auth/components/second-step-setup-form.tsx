@@ -13,12 +13,13 @@ import {
   finishSecondStepSetupAction,
   turnOnSecondStepAction,
 } from "../actions/second-step-actions"
-import { openAsNewSession, pathAfterLogin } from "../lib/redirect"
+import { openAsNewSession } from "../lib/redirect"
 import type { SecondStepSetup } from "../types/second-step"
 import { AuthCard } from "./auth-card"
 import { AuthenticatorNameField } from "./authenticator-name-field"
 import { BackupCodes } from "./backup-codes"
 import { FormError } from "./form-error"
+import { useLoginIntro } from "./login-intro"
 import { LogoutButton } from "./logout-button"
 import { PasswordField } from "./password-field"
 import { SecondStepCodeField } from "./second-step-code-field"
@@ -61,6 +62,7 @@ export function SecondStepSetupForm({
   purpose,
 }: SecondStepSetupFormProps) {
   const { submit, isSubmitting, error } = useSubmit()
+  const playIntro = useLoginIntro()
   const { formRef, markSaved } = useFormGuard()
 
   function onFinish(event: FormEvent<HTMLFormElement>) {
@@ -76,7 +78,7 @@ export function SecondStepSetupForm({
       if (purpose === "required") {
         await unwrap(finishSecondStepSetupAction(input))
         markSaved()
-        openAsNewSession(pathAfterLogin(window.location.search))
+        playIntro()
         return
       }
       await unwrap(

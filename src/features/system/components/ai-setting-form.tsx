@@ -179,7 +179,8 @@ export function AiSettingForm({
           </dd>
         </dl>
         <p className="text-muted-foreground">
-          Daripada laman CommandCode, disemak {formatDay(FACTS_CHECKED_ON)}.
+          Daripada laman {AI_PROVIDERS[choice.provider].name}, disemak{" "}
+          {formatDay(FACTS_CHECKED_ON)}.
         </p>
       </section>
       {use === "receipt" ? (

@@ -147,6 +147,55 @@ test("oneself and a business are kept, with the numbers encrypted", async () => 
   )
 })
 
+test("the page gets enough to tell them apart, and no whole number", async () => {
+  await service.add(owner, ME)
+  await service.add(owner, { ...ME, tin: "" })
+  const [both, one] = await service.listSummaries(owner)
+  assert.deepEqual([both.tin, both.hasBoth], ["IG••••000", true])
+  assert.deepEqual([one.tin, one.hasBoth], ["", false])
+  assert.doesNotMatch(JSON.stringify([both, one]), /115002000|900101140000/)
+  assert.equal((await service.get(owner, both.id)).tin, "IG115002000")
+  await assert.rejects(
+    service.get(stranger, both.id),
+    code("tax_profile.not_found")
+  )
+})
+
+test("with a lost key, LHDN's old answer is gone, and nothing leaks", async (t) => {
+  const lhdn = new FakeLhdn()
+  await service.add(owner, ME)
+  const [{ id }] = await service.list(owner)
+  await withKey(1, lhdn).check(owner, id)
+  const log = t.mock.method(console, "error", () => {})
+  const other = withKey(2, lhdn)
+  assert.equal((await other.list(owner))[0].checkedAt, null)
+  const [summary] = await other.listSummaries(owner)
+  assert.deepEqual([summary.isReadable, summary.checkedAt], [false, null])
+  await assert.rejects(
+    other.check(owner, id),
+    code("tax_profile.check.incomplete")
+  )
+  assert.doesNotMatch(
+    JSON.stringify(log.mock.calls.map(({ arguments: it }) => String(it))),
+    /115002000|900101140000/
+  )
+  // Typed again, it can be checked again.
+  await other.edit(owner, id, ME)
+  await other.check(owner, id)
+  assert.notEqual((await other.list(owner))[0].checkedAt, null)
+})
+
+test("an address or id of someone else never comes through", async () => {
+  const theirs = await addAddress(stranger)
+  const id = crypto.randomUUID()
+  await service.add(owner, ME, id)
+  // As an old row could be, whatever the service allows now.
+  await db.update(taxProfiles).set({ addressId: theirs })
+  assert.equal((await service.list(owner))[0].address, "")
+  await assert.rejects(service.add(stranger, ME, id))
+  assert.deepEqual(await service.list(stranger), [])
+})
+
 test("nobody reaches someone else's, nor their address through it", async () => {
   await service.add(owner, ME)
   const [me] = await service.list(owner)

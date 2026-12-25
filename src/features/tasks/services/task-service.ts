@@ -80,13 +80,26 @@ export class TaskService {
   }
 
   /** Everyone in the circle sees them. Empty for outsiders. */
-  async list(user: AuthUser, circleId: unknown): Promise<ListedTask[]> {
+  async list(user: AuthUser, circleId: unknown) {
+    return this.listSince(user, circleId, new Date(Date.now() - FINISHED_MS))
+  }
+
+  /** As `list`, without those finished. */
+  async listOpen(user: AuthUser, circleId: unknown) {
+    return this.listSince(user, circleId, new Date())
+  }
+
+  private async listSince(
+    user: AuthUser,
+    circleId: unknown,
+    since: Date
+  ): Promise<ListedTask[]> {
     const circle = await this.deps.circles.findForUser(asId(circleId), user.id)
     if (!circle) {
       return []
     }
     const now = new Date()
-    return (await this.read(circle.id)).map((task) => ({
+    return (await this.deps.repository.list(circle.id, since)).map((task) => ({
       ...task,
       status: statusOf(task, now),
     }))

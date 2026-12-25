@@ -4,7 +4,11 @@ import type { AuthUser } from "@/features/auth/types/auth"
 import { D1CircleRepository } from "@/features/circles/repositories/d1-circle-repository"
 import { D1PersonRepository } from "@/features/persons/repositories/d1-person-repository"
 import { parseChoice } from "@/features/system/services/ai-setting-service"
-import { createAiModel, getAiModel } from "@/infrastructure/ai"
+import {
+  createAiModel,
+  getAiModel,
+  getAiProviderName,
+} from "@/infrastructure/ai"
 import { getDatabase } from "@/infrastructure/database"
 import { RateLimiter } from "@/infrastructure/database/rate-limiter"
 import { getFileStore } from "@/infrastructure/storage"
@@ -54,7 +58,8 @@ export const getReceiptReader = async () =>
     limiter: new RateLimiter(getDatabase()),
   })
 
-export const canReadReceipts = async () => Boolean(await getAiModel("receipt"))
+/** Who reads receipts now. Undefined when nobody does. */
+export const getReceiptReaderName = () => getAiProviderName("receipt")
 
 export const testReceiptModel = (
   user: AuthUser,

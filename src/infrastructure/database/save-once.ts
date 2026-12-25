@@ -1,7 +1,6 @@
 import { and, eq, type SQL } from "drizzle-orm"
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
 
-import { AppError } from "../../shared/lib/app-error.ts"
 import type { Database } from "./client.ts"
 
 type New = {
@@ -14,7 +13,7 @@ type New = {
 /**
  * Answers with `saved` when a row of theirs with that id is already there: the
  * first request arrived, and only its answer was lost. Nothing is written twice.
- * Someone else's row with that id is an error, and not something saved.
+ * Someone else's row with that id is an error as any other.
  */
 export async function saveOnce<T>(
   db: Database,
@@ -33,10 +32,7 @@ export async function saveOnce<T>(
       .from(table)
       .where(and(eq(table.id, id), isOwn))
     if (!own.length) {
-      throw new AppError(
-        "id.taken",
-        "Ini tidak disimpan. Muat semula halaman dan cuba lagi."
-      )
+      throw cause
     }
     return saved
   }

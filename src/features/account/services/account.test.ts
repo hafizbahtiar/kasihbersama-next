@@ -277,7 +277,7 @@ before(async () => {
 after(() => dispose())
 
 beforeEach(async () => {
-  for (const table of ["circles", "users", "rate_limits"]) {
+  for (const table of ["circles", "users", "rate_limits", "system_events"]) {
     await db.run(sql.raw(`DELETE FROM ${table}`))
   }
   for (const key of await keys()) {

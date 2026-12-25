@@ -183,13 +183,13 @@ any other https address is shown before it is opened, as it may be the shop's fo
 whether the two numbers belong together (`src/infrastructure/lhdn`). It does not check the name. The answer is kept until a
 number changes, and one person can ask 10 times a day. It needs a client id and secret, made in the MyInvois portal
 under "View and Register ERP": set `MYINVOIS_CLIENT_ID` and `MYINVOIS_CLIENT_SECRET` in `.env`, and send them to the live site with `npm run secrets:push:remote`. Without them the button is hidden. For LHDN's sandbox, which has its own
-keys, also set `MYINVOIS_API_URL=https://preprod-api.myinvois.hasil.gov.my`. Ask LHDN whether an app that issues no
+keys, also set `MYINVOIS_API_URL=https://preprod-api.myinvois.hasil.gov.my`; its keys are then never sent to the live site. Ask LHDN whether an app that issues no
 invoices may use it before other people join.
 
 "Baca resit" sends the picture to AI, which only fills in the form. Features ask `getAiModel("<use>")` (`src/infrastructure/ai/index.ts`) and never name a provider. Super admins
 choose the provider, model and reasoning of each use, or switch it off, under "Model AI" (`/system/ai`,
 table `ai_settings`), and can test a model there first. Opening the model list asks every model for one word, and "Semak model" only the chosen
-one, together at most 100 times a day. What is on offer, with its prices, is a list in
+one, together at most 100 questions a day. What is on offer, with its prices, is a list in
 `src/infrastructure/ai/models.ts`, copied from commandcode.ai: update it there when it changes. The default is
 CommandCode with `deepseek/deepseek-v4.1-flash`, not thinking. Every request carries `x-cmd-zdr: 1`, so the
 provider may not keep or train on it. Set `COMMANDCODE_API_KEY` in `.env`, and send it to the live site with `npm run secrets:push:remote`. Without it, only reading is off. One person can read 20

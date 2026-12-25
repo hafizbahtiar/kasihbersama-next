@@ -26,7 +26,7 @@ export async function addPasskey(proof?: Proof) {
 export async function loginWithPasskey() {
   const optionsJSON = await unwrap(startPasskeyLoginAction())
   const response = await ask(() => startAuthentication({ optionsJSON }))
-  await unwrap(finishPasskeyLoginAction(response))
+  return unwrap(finishPasskeyLoginAction(response))
 }
 
 /** The browser's own dialog. Its errors are in English, and rather technical. */

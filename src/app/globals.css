@@ -259,6 +259,89 @@
   }
 }
 
+/*
+ * After login (login-intro.tsx): the two halves of the logo, huge, close over the
+ * form, then the logo itself comes together. Its last part ends at 1s.
+ */
+.login-intro {
+  /* The logo's front half, green elsewhere, would vanish on the green. */
+  --brand: #fff;
+  view-transition-name: login-intro;
+}
+
+.login-intro-sweep {
+  --turn: 45deg;
+  position: absolute;
+  top: -90vmax;
+  left: -300vmax;
+  width: 300vmax;
+  height: 180vmax;
+  border-radius: 90vmax;
+  transform-origin: 100% 50%;
+  transform: rotate(var(--turn)) translateX(220vmax);
+  animation: login-sweep 450ms cubic-bezier(0.65, 0, 0.35, 1) 80ms backwards;
+}
+
+.login-intro-sweep:first-of-type {
+  --turn: 135deg;
+  left: calc(100vw - 300vmax);
+  animation-delay: 0s;
+}
+
+@keyframes login-sweep {
+  from {
+    transform: rotate(var(--turn));
+  }
+}
+
+/* Each half travels along its own length, in the logo's own units. */
+.login-intro-mark path {
+  --from: -450px 0;
+  animation: login-half 450ms cubic-bezier(0.16, 1, 0.3, 1) 300ms backwards;
+}
+
+.login-intro-mark path + path {
+  --from: 0 -450px;
+  animation-delay: 360ms;
+}
+
+@keyframes login-half {
+  from {
+    translate: var(--from);
+  }
+}
+
+.login-intro-mark {
+  animation: login-beat 280ms ease-in-out 720ms;
+}
+
+@keyframes login-beat {
+  40% {
+    scale: 1.08;
+  }
+}
+
+.login-intro-name {
+  animation: login-name 380ms cubic-bezier(0.16, 1, 0.3, 1) 620ms backwards;
+}
+
+@keyframes login-name {
+  from {
+    translate: 0 110%;
+  }
+}
+
+/* On the app's page. It waits a moment for the page underneath to change. */
+::view-transition-old(login-intro) {
+  animation: 400ms cubic-bezier(0.65, 0, 0.35, 1) 100ms both login-lift;
+}
+
+@keyframes login-lift {
+  to {
+    translate: 0 -100%;
+  }
+}
+
 /* Light <-> dark (theme-provider.tsx): the new theme opens in a circle. */
 .theme-reveal::view-transition-old(root) {
   animation: none;

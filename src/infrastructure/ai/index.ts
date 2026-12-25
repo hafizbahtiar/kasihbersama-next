@@ -5,7 +5,12 @@ import { getCloudflareContext } from "@opennextjs/cloudflare"
 import { getDatabase } from "../database"
 import type { AiModel } from "./ai-model"
 import { AiSettings } from "./ai-settings"
-import type { AiChoice, AiProvider, AiUse } from "./models"
+import {
+  AI_PROVIDERS,
+  type AiChoice,
+  type AiProvider,
+  type AiUse,
+} from "./models"
 import { OpenAiCompatibleModel } from "./openai-compatible"
 
 type Keys = Pick<CloudflareEnv, "COMMANDCODE_API_KEY">
@@ -24,8 +29,7 @@ const PROVIDERS: Record<
           apiKey,
           baseUrl: "https://api.commandcode.ai/provider/v1",
           sessionHeader: "CommandCode-Session-Id",
-          // Nothing kept and nothing trained on, or it refuses to answer.
-          headers: { "x-cmd-zdr": "1" },
+          noStorageHeaders: { "x-cmd-zdr": "1" },
         })
       : undefined,
 }
@@ -45,4 +49,12 @@ export const getAiSettings = () => new AiSettings(getDatabase())
 export async function getAiModel(use: AiUse) {
   const { isActive, ...choice } = await getAiSettings().get(use)
   return isActive ? createAiModel(choice) : undefined
+}
+
+/** Who a person's data goes to for this use, to tell them first. As above. */
+export async function getAiProviderName(use: AiUse) {
+  const { isActive, ...choice } = await getAiSettings().get(use)
+  return isActive && createAiModel(choice)
+    ? AI_PROVIDERS[choice.provider].name
+    : undefined
 }

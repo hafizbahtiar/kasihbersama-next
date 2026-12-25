@@ -16,6 +16,7 @@ import {
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
+import { testJpeg } from "../../../shared/lib/test-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { testReceiptReading } from "../../tasks/services/receipt-trial.ts"
 import { checkAiModels } from "./ai-health.ts"
@@ -96,7 +97,7 @@ test("a model that left the list gives way to the default, still off", async () 
 })
 
 test("a test is for super admins, and says why it failed", async () => {
-  const picture = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])])
+  const picture = testJpeg()
   const limiter = { allow: async () => true }
   const answers = (complete: () => Promise<string>) => ({ complete })
   const good = answers(async () => '{"is_receipt": true, "total": 5}')

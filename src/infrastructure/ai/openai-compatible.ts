@@ -12,7 +12,11 @@ type Config = {
   reasoning: AiReasoning
   /** A header that takes a new id for each conversation. */
   sessionHeader?: string
-  headers?: Record<string, string>
+  /**
+   * What makes this provider keep nothing and train on nothing, or refuse. A
+   * provider without such a thing cannot be used, so it is never optional.
+   */
+  noStorageHeaders: Record<string, string>
   fetcher?: typeof fetch
 }
 
@@ -36,15 +40,21 @@ export class OpenAiCompatibleModel implements AiModel {
     maxTokens,
     timeoutMs = 45_000,
   }: AiRequest) {
-    const { baseUrl, apiKey, model, reasoning, sessionHeader, headers } =
-      this.config
+    const {
+      baseUrl,
+      apiKey,
+      model,
+      reasoning,
+      sessionHeader,
+      noStorageHeaders,
+    } = this.config
     const isThinking = reasoning !== "off"
     const response = await (this.config.fetcher ?? fetch)(
       `${baseUrl}/chat/completions`,
       {
         method: "POST",
         headers: {
-          ...headers,
+          ...noStorageHeaders,
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
           ...(sessionHeader && { [sessionHeader]: crypto.randomUUID() }),

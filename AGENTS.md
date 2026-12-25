@@ -270,7 +270,7 @@ kandungan utama.
 - AI: ciri memanggil `getAiModel("<kegunaan>")` dan hanya mengenali `AiModel`. Pembekal, model
   dan tahap berfikir dipilih oleh super admin di `/system/ai`; senarai yang ditawarkan ada dalam
   `src/infrastructure/ai/models.ts`. Ciri AI baharu: satu entri dalam `AI_USES`, dan ujiannya dalam borang itu.
-  Pembekal mesti dilarang menyimpan atau melatih model dengan data (`x-cmd-zdr`). Jawapan AI ialah data yang tidak dipercayai:
+  Pembekal mesti dilarang menyimpan atau melatih model dengan data (`noStorageHeaders`, wajib). Setiap panggilan ada `maxTokens`. Jawapan AI ialah data yang tidak dipercayai:
   semak setiap nilai, isi borang sahaja dan jangan simpan sendiri. Data orang dihantar hanya apabila mereka
   menekan butang yang menyebut ke mana ia pergi. Setiap panggilan ada had, dan dasar privasi mesti menyebutnya.
 - `/calendar` ialah satu-satunya kalendar: semua circle orang itu, kenderaannya dan acaranya sendiri.
@@ -365,6 +365,9 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   nama, e-mel dan status sahaja, tidak pernah isinya. Peranan pelaku disemak semula dalam SQL (`runsPlatform`).
   Memadam circle terus bergantung pada `ON DELETE CASCADE`: jadual circle yang baharu mesti ada FK itu dan satu
   row dalam `fillCircle` (`accounts.test.ts`), dan fail circle mesti berada dalam folder yang dipadam oleh `eraseCircle`.
+- Apa yang super admin buat terhadap orang lain atau AI (`SYSTEM_ACTIONS`) ditulis ke `system_events` dalam batch yang sama
+  (`recordSystemEvent`), dengan id sahaja, tanpa nama atau e-mel, dan dikira oleh `limitChanges`. Memadam circle terus: pangkalan data
+  dahulu, kerana ia menyemak peranan, kemudian gambarnya; jika gambar gagal, tekan sekali lagi.
 - Padam akaun dan "Data saya" ada dalam `src/features/account`. Jadual peribadi baharu mesti `ON DELETE CASCADE` daripada
   `users` dan ditambah dalam `dataSections`; rujukan lain kepada orang (pencipta, pemegang tugasan) dikosongkan dalam
   `erase`. Isi satu row dalam `fill` (`account.test.ts`): ujian itu mencari sisa orang itu dalam setiap jadual.
@@ -380,7 +383,8 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   diberitahu kepada pemilik melalui e-mel. Cara log masuk baharu (Google, passkey, telefon) mesti melalui
   syarat yang sama, bukan menyemak peranan sendiri.
 - Perubahan keselamatan akaun (`/security`) meminta kata laluan sekarang, kod jika langkah kedua
-  hidup (`confirmIfOn`), dan memberitahu pemilik (`ownerNotice`). Dua pengecualian: menambah passkey tidak bertanya lagi dalam
+  hidup (`confirmIfOn`), dan memberitahu pemilik (`ownerNotice`). Tiga pengecualian: menukar nama aplikasi pengesah atau passkey tidak meminta atau
+  memberitahu apa-apa, kerana ia label sahaja dan menambah peranti sudah dilindungi; menambah passkey tidak bertanya lagi dalam
   10 minit selepas log masuk (`isRecentLogin`, diputuskan oleh pelayan), dan "Log keluar di tempat
   lain" hanya memberitahu pemilik. Menukar kata laluan atau e-mel
   memadam semua pautan e-mel yang belum digunakan. E-mel hanya bertukar selepas pautan dalam peti

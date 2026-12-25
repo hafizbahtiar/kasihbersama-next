@@ -95,7 +95,7 @@ const seenOf = (payment: Task): SeenPayment => ({
 
 /** What was spent in one month: a circle's, or what only the reader sees. */
 export function PaymentsView({
-  canRead,
+  readBy,
   circle,
   userId,
   payments,
@@ -105,8 +105,8 @@ export function PaymentsView({
   isCurrentMonth,
   href,
 }: {
-  /** Whether AI can read a receipt. */
-  canRead: boolean
+  /** Which AI provider reads receipts, if any. */
+  readBy?: string
   circle?: Circle
   userId: string
   payments: Task[]
@@ -457,7 +457,7 @@ export function PaymentsView({
         {dialog?.kind === "add" || editing?.isReceipt ? (
           <ReceiptForm
             receipt={editing}
-            canRead={canRead}
+            readBy={readBy}
             description={audience}
             onClose={close}
             onSave={save}

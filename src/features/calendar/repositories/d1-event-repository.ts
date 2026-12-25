@@ -88,7 +88,7 @@ export class D1EventRepository implements EventRepository {
       {
         table: calendarEvents,
         id,
-        isOwn: eq(calendarEvents.createdBy, actors[0].userId),
+        isOwn: eq(calendarEvents.createdBy, actors[0]?.userId ?? ""),
       },
       () =>
         recordChanges(

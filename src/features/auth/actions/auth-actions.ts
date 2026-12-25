@@ -8,16 +8,14 @@ import {
   clearSessionToken,
   readSessionToken,
   requireUser,
-  saveSessionToken,
+  saveLogin,
 } from "../services/session"
 import type { RegisterInput } from "../types/auth"
 
 export async function loginAction(email: string, password: string) {
-  return toActionResult(async () => {
-    await saveSessionToken(
-      await getAuthService().login(email, password, await clientIp())
-    )
-  })
+  return toActionResult(async () =>
+    saveLogin(await getAuthService().login(email, password, await clientIp()))
+  )
 }
 
 export async function logoutAction() {

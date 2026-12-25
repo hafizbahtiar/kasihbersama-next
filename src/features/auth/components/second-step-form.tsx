@@ -8,14 +8,15 @@ import { useSubmit } from "@/shared/hooks/use-submit"
 import { unwrap } from "@/shared/lib/action-result"
 
 import { confirmSecondStepAction } from "../actions/second-step-actions"
-import { openAsNewSession, pathAfterLogin } from "../lib/redirect"
 import { AuthCard } from "./auth-card"
 import { FormError } from "./form-error"
+import { useLoginIntro } from "./login-intro"
 import { LogoutButton } from "./logout-button"
 import { SecondStepCodeField } from "./second-step-code-field"
 
 export function SecondStepForm() {
   const { submit, isSubmitting, error } = useSubmit()
+  const playIntro = useLoginIntro()
   const [isBackup, setIsBackup] = useState(false)
 
   function onConfirm(event: FormEvent<HTMLFormElement>) {
@@ -23,7 +24,7 @@ export function SecondStepForm() {
     const code = String(new FormData(event.currentTarget).get("code"))
     void submit(async () => {
       await unwrap(confirmSecondStepAction(code))
-      openAsNewSession(pathAfterLogin(window.location.search))
+      playIntro()
     })
   }
 

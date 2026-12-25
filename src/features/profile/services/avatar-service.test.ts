@@ -12,6 +12,7 @@ import {
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import { FileStore } from "../../../infrastructure/storage/file-store.ts"
+import { testJpeg } from "../../../shared/lib/test-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { D1AvatarRepository } from "../repositories/d1-avatar-repository.ts"
 import { AvatarService } from "./avatar-service.ts"
@@ -38,11 +39,7 @@ const again = async (user: AuthUser) => ({
   avatarId: (await db.select().from(users).where(eq(users.id, user.id)))[0]
     .avatarId,
 })
-const picture = (last = 1, size = 4) => {
-  const bytes = new Uint8Array(size)
-  bytes.set([0xff, 0xd8, 0xff, last])
-  return new Blob([bytes])
-}
+const picture = (last = 1, size = 4) => testJpeg({ last, size })
 const stored = async () => (await bucket.list()).objects.length
 
 before(async () => {
@@ -74,7 +71,7 @@ test("a new picture replaces the old file, and removing leaves none", async () =
   assert.equal(await stored(), 1)
   assert.equal(await service.read(owner, first.avatarId!), undefined)
   const content = await service.read(owner, second.avatarId!)
-  assert.equal(new Uint8Array(content!)[3], 2)
+  assert.equal(new Uint8Array(content!).at(-1), 2)
 
   // Another tab, which still knows the first one.
   await assert.rejects(service.save(first, picture(3)), code("avatar.changed"))

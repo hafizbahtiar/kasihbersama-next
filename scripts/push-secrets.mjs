@@ -14,6 +14,12 @@ const NAMES = [
 ]
 
 const env = parseEnv(readFileSync(".env", "utf8"))
+// The live site always asks the real LHDN: see `vars` in wrangler.jsonc.
+const LHDN = "https://api.myinvois.hasil.gov.my"
+if ((env.MYINVOIS_API_URL || LHDN) !== LHDN) {
+  console.log("MYINVOIS_API_URL in .env is LHDN's sandbox: its keys stay here.")
+  env.MYINVOIS_CLIENT_ID = env.MYINVOIS_CLIENT_SECRET = ""
+}
 const filled = NAMES.filter((name) => env[name])
 console.log("Secrets: LIVE (remote)")
 console.log(`Sending: ${filled.join(", ") || "none"}`)

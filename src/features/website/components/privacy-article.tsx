@@ -1,6 +1,13 @@
 import Link from "next/link"
 
 import { CONTACT_EMAIL } from "@/config/site"
+import { READS_A_DAY } from "@/features/tasks/lib/receipt-answer"
+import { AI_PROVIDERS } from "@/infrastructure/ai/models"
+
+/** Whichever a super admin may choose. */
+const AI_NAMES = Object.values(AI_PROVIDERS)
+  .map(({ name }) => name)
+  .join(" atau ")
 
 export function PrivacyArticle() {
   return (
@@ -134,7 +141,8 @@ export function PrivacyArticle() {
           melalui peranan itu. Mereka melihat nama, e-mel, status dan tarikh
           daftar setiap akaun, serta nama dan pemilik circle yang sudah dipadam,
           supaya boleh menggantung akaun yang disalahgunakan dan memadam circle
-          terus apabila diminta.
+          terus apabila diminta. Kami merekodkan setiap kali mereka
+          melakukannya.
         </p>
         <p>
           Profil dan kenderaan ialah milik anda, bukan milik circle. Anda boleh
@@ -175,16 +183,19 @@ export function PrivacyArticle() {
         <p>
           Kami menggunakan Cloudflare (hosting, pangkalan data dan storan
           gambar) dan Resend (penghantaran e-mel). Jika anda menekan &quot;Baca
-          resit&quot;, gambar resit itu sahaja dihantar kepada CommandCode, yang
+          resit&quot;, gambar resit itu sahaja dihantar kepada {AI_NAMES}, yang
           menggunakan model AI yang dipilih oleh pentadbir platform untuk
           membacanya. Setiap permintaan melarang gambar itu disimpan di sana
           atau digunakan untuk melatih model. Kami tidak menghantar nama atau
           e-mel anda bersamanya, tetapi apa yang tercetak pada resit itu dapat
           dibaca di sana. Tanpa menekannya, gambar resit tidak dihantar kepada
-          AI. Apabila anda memilih kata laluan, kami menyemak dengan Have I Been
-          Pwned sama ada ia pernah bocor. Hanya lima aksara pertama hashnya
-          dihantar, tanpa e-mel atau nama anda. Kami tidak menjual data
-          peribadi.
+          AI. Seorang boleh membaca paling banyak {READS_A_DAY} resit sehari.
+          Jika anda menekan &quot;Semak dengan LHDN&quot; pada maklumat cukai
+          anda, TIN, jenis dan nombor pengenalan itu sahaja dihantar kepada
+          Lembaga Hasil Dalam Negeri untuk disahkan. Apabila anda memilih kata
+          laluan, kami menyemak dengan Have I Been Pwned sama ada ia pernah
+          bocor. Hanya lima aksara pertama hashnya dihantar, tanpa e-mel atau
+          nama anda. Kami tidak menjual data peribadi.
         </p>
       </section>
 

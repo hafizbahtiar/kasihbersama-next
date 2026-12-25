@@ -10,7 +10,7 @@ import {
   totalSen,
   unpaidBy,
 } from "@/features/tasks/lib/payments"
-import { canReadReceipts, getTaskService } from "@/features/tasks/services"
+import { getReceiptReaderName, getTaskService } from "@/features/tasks/services"
 import { inMalaysia } from "@/shared/lib/format-date"
 
 // Not the circle's name: a tab title is easily seen by others.
@@ -24,11 +24,11 @@ export default async function PaymentsPage({
   const { user, circle } = await openSection(circleId, "payments")
   const today = inMalaysia(new Date()).day
   const month = monthToShow((await searchParams).month, today)
-  const [payments, before, tasks, canRead] = await Promise.all([
+  const [payments, before, tasks, readBy] = await Promise.all([
     getTaskService().listPayments(user, circleId, month),
     getTaskService().listPayments(user, circleId, monthBefore(month)),
     getTaskService().list(user, circleId),
-    canReadReceipts(),
+    getReceiptReaderName(),
   ])
   return (
     <>
@@ -37,7 +37,7 @@ export default async function PaymentsPage({
         circle={circle}
         userId={user.id}
         payments={payments}
-        canRead={canRead}
+        readBy={readBy}
         lastMonth={totalSen(before)}
         unpaid={unpaidBy(tasks, month)}
         month={month}

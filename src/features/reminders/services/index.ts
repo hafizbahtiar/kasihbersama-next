@@ -28,14 +28,14 @@ export async function gatherReminders(
       Promise.all(
         circles.map(async (circle) => {
           const [tasks, events, receipts] = await Promise.all([
-            getTaskService().list(user, circle.id),
+            getTaskService().listOpen(user, circle.id),
             getEventService().list(user, circle.id, from, to),
             month ? getTaskService().listPayments(user, circle.id, month) : [],
           ])
           return { circle, tasks, events, receipts }
         })
       ),
-      getPersonalTaskService().list(user),
+      getPersonalTaskService().listOpen(user),
       getEventService().listOwn(user, from, to),
       getVehicleService().listOwn(user),
       month ? getPersonalTaskService().listPayments(user, month) : [],

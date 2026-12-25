@@ -46,12 +46,13 @@ export class PersonalTaskService {
     this.deps = deps
   }
 
-  async list(user: AuthUser): Promise<ListedTask[]> {
-    const now = new Date()
-    return (await this.read(user)).map((task) => ({
-      ...task,
-      status: statusOf(task, now),
-    }))
+  async list(user: AuthUser) {
+    return withStatus(await this.read(user))
+  }
+
+  /** As `list`, without those finished. */
+  async listOpen(user: AuthUser) {
+    return withStatus(await this.deps.repository.list(user.id, new Date()))
   }
 
   /** Bills paid and receipts of `month`. */
@@ -241,6 +242,11 @@ export class PersonalTaskService {
     }
     return task
   }
+}
+
+function withStatus(tasks: Task[]): ListedTask[] {
+  const now = new Date()
+  return tasks.map((task) => ({ ...task, status: statusOf(task, now) }))
 }
 
 function parse(raw: unknown, before?: Task) {

@@ -31,6 +31,14 @@ export async function saveSessionToken(token: string) {
   ;(await cookies()).set(name, token, { ...options, maxAge: SESSION_MS / 1000 })
 }
 
+/** Also says whether the second step is still to come. */
+export async function saveLogin(token: string) {
+  await saveSessionToken(token)
+  return {
+    owesSecondStep: Boolean(await getSecondStepService().find(token)),
+  }
+}
+
 export async function clearSessionToken() {
   // Not `delete`, whose cookie lacks what `__Host-` asks for.
   const { name, options } = sessionCookie()

@@ -12,6 +12,9 @@ import { MAX_ITEMS } from "./receipt-items.ts"
 const codes = (list: { value: string; label: string }[]) =>
   list.map(({ value, label }) => `${value} (${label})`).join(", ")
 
+/** For one person, and named in the privacy policy. */
+export const READS_A_DAY = 20
+
 export const RECEIPT_PROMPT = `You read one photo of a receipt or bill from Malaysia. Answer with one JSON object only, no prose:
 {"is_receipt": boolean, "shop": string|null, "category": string|null, "date": string|null, "total": number|null, "currency": string|null,
  "seller": string|null, "seller_tin": string|null, "seller_reg_no": string|null, "seller_sst_no": string|null,

@@ -36,25 +36,34 @@ const STALE_MS = 5 * 60_000
 export function ReminderBell({
   reminders,
   asOf,
+  staleIn,
 }: {
   reminders: Reminder[]
-  /** When they were gathered, in milliseconds. */
+  /** When they were gathered. Only tells one gathering from the next. */
   asOf: number
+  /** Milliseconds from then until the day is over in Malaysia. */
+  staleIn: number
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const isMobile = useIsMobile()
   const router = useRouter()
 
-  // Someone comes back to a page left open since yesterday.
+  // The page stays open into the next day, or someone comes back to it. Measured
+  // with this device's clock alone, which may not agree with ours.
   useEffect(() => {
+    const shownAt = Date.now()
     const refresh = () => {
-      if (!document.hidden && Date.now() - asOf > STALE_MS) {
+      if (!document.hidden && Date.now() - shownAt > STALE_MS) {
         router.refresh()
       }
     }
+    const nextDay = setTimeout(() => router.refresh(), staleIn + 5_000)
     document.addEventListener("visibilitychange", refresh)
-    return () => document.removeEventListener("visibilitychange", refresh)
-  }, [asOf, router])
+    return () => {
+      clearTimeout(nextDay)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [asOf, staleIn, router])
 
   const count = urgentCount(reminders)
   const bell = (

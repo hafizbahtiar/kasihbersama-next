@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree, Geist_Mono } from "next/font/google"
 
+import { LoginIntroProvider } from "@/features/auth/components/login-intro"
 import { AppProviders } from "@/shared/components/providers/app-providers"
 import { cn } from "@/shared/lib/utils"
 
@@ -24,7 +25,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={cn("font-sans antialiased", sans.variable, mono.variable)}
     >
       <body className="min-h-dvh">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <LoginIntroProvider>{children}</LoginIntroProvider>
+        </AppProviders>
       </body>
     </html>
   )

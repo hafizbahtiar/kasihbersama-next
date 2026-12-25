@@ -9,7 +9,7 @@ import {
   unpaidBy,
 } from "@/features/tasks/lib/payments"
 import {
-  canReadReceipts,
+  getReceiptReaderName,
   getPersonalTaskService,
 } from "@/features/tasks/services"
 import { inMalaysia } from "@/shared/lib/format-date"
@@ -23,11 +23,11 @@ export default async function SpendingPage({
   const today = inMalaysia(new Date()).day
   const month = monthToShow((await searchParams).month, today)
   const service = getPersonalTaskService()
-  const [payments, before, tasks, canRead] = await Promise.all([
+  const [payments, before, tasks, readBy] = await Promise.all([
     service.listPayments(user, month),
     service.listPayments(user, monthBefore(month)),
     service.list(user),
-    canReadReceipts(),
+    getReceiptReaderName(),
   ])
   return (
     <>
@@ -42,7 +42,7 @@ export default async function SpendingPage({
       <PaymentsView
         userId={user.id}
         payments={payments}
-        canRead={canRead}
+        readBy={readBy}
         lastMonth={totalSen(before)}
         unpaid={unpaidBy(tasks, month)}
         month={month}

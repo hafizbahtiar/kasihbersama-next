@@ -5,7 +5,12 @@ import type { FamilyEvent } from "../../calendar/types/calendar.ts"
 import type { CircleRole } from "../../circles/types/circle.ts"
 import type { ListedTask, Task } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
-import { buildReminders, monthToAsk, urgentCount } from "./reminders.ts"
+import {
+  buildReminders,
+  monthToAsk,
+  msToTomorrow,
+  urgentCount,
+} from "./reminders.ts"
 
 /** Friday 25 December 2026, 3 in the afternoon in Malaysia. */
 const NOW = new Date("2026-12-25T07:00:00Z")
@@ -233,4 +238,10 @@ test("an e-invoice still to ask for is reminded of until the month ends", () => 
   )
   const lastDay = new Date("2026-12-31T07:00:00Z")
   assert.equal(urgentCount(build({ receipts }, lastDay)), 2)
+})
+
+test("the bell is read again when the day ends in Malaysia", () => {
+  const hour = 60 * 60_000
+  assert.equal(msToTomorrow(new Date("2026-12-25T15:00:00Z")), hour)
+  assert.equal(msToTomorrow(new Date("2026-12-25T16:00:00Z")), 24 * hour)
 })

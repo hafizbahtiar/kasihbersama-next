@@ -16,6 +16,7 @@ import { AuthCard } from "./auth-card"
 import { AuthSwitchLink } from "./auth-switch-link"
 import { EmailField } from "./email-field"
 import { FormError } from "./form-error"
+import { useLoginIntro } from "./login-intro"
 import { PasskeyLoginButton } from "./passkey-login-button"
 import { PasswordField } from "./password-field"
 import { ResendVerificationButton } from "./resend-verification-button"
@@ -23,6 +24,15 @@ import { ResendVerificationButton } from "./resend-verification-button"
 export function LoginForm() {
   const { submit, isSubmitting, error } = useSubmit()
   const [email, setEmail] = useState("")
+  const playIntro = useLoginIntro()
+
+  function goOn({ owesSecondStep }: { owesSecondStep: boolean }) {
+    if (owesSecondStep) {
+      openAsNewSession(pathAfterLogin(window.location.search))
+    } else {
+      playIntro()
+    }
+  }
 
   function onLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -30,8 +40,7 @@ export function LoginForm() {
     const address = String(form.get("email"))
     setEmail(address)
     void submit(async () => {
-      await unwrap(loginAction(address, String(form.get("password"))))
-      openAsNewSession(pathAfterLogin(window.location.search))
+      goOn(await unwrap(loginAction(address, String(form.get("password")))))
     })
   }
 
@@ -68,10 +77,7 @@ export function LoginForm() {
           <PasskeyLoginButton
             isDisabled={isSubmitting}
             onPress={() =>
-              void submit(async () => {
-                await loginWithPasskey()
-                openAsNewSession(pathAfterLogin(window.location.search))
-              })
+              void submit(async () => goOn(await loginWithPasskey()))
             }
           />
         </FieldGroup>

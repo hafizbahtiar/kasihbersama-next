@@ -13,6 +13,8 @@
   "vars": {
     "APP_URL": "https://kasihbersama.com",
     "MAIL_FROM": "Kasih Bersama <noreply@kasihbersama.com>",
+    // The real one, and never the sandbox.
+    "MYINVOIS_API_URL": "https://api.myinvois.hasil.gov.my",
   },
   // A deploy stops when one of these is not set: `npx wrangler secret put <name>`.
   "secrets": { "required": ["DATA_KEY", "RESEND_API_KEY"] },

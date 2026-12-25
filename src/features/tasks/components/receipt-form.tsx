@@ -69,14 +69,14 @@ export const asReceiptInput = (receipt: Task) => ({
 /** Adds a receipt, or changes `receipt`. A picture can fill it in. */
 export function ReceiptForm({
   receipt,
-  canRead,
+  readBy,
   description,
   onClose,
   onSave,
 }: {
   receipt?: Task
   /** Whether AI can read its picture. */
-  canRead: boolean
+  readBy?: string
   description: string
   onClose: () => void
   onSave: (receipt: ReceiptInput) => Promise<void>
@@ -198,12 +198,12 @@ export function ReceiptForm({
       <PhotoField
         hasPhoto={Boolean(receipt?.photoId)}
         hint={
-          canRead
+          readBy
             ? "AI boleh mengisi borang ini daripadanya, atau isi sendiri."
             : undefined
         }
       >
-        {canRead ? (
+        {readBy ? (
           <div ref={readButton} className="flex flex-col items-start gap-2">
             <Button
               variant="outline"
@@ -214,7 +214,7 @@ export function ReceiptForm({
               {isReading ? "Membaca resit..." : "Baca resit"}
             </Button>
             <FieldDescription>
-              Gambar dihantar kepada CommandCode, perkhidmatan AI, untuk dibaca.
+              Gambar dihantar kepada {readBy}, perkhidmatan AI, untuk dibaca.
             </FieldDescription>
           </div>
         ) : null}
