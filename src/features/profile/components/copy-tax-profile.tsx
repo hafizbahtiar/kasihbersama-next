@@ -13,9 +13,15 @@ import { listTaxProfilesAction } from "../actions/tax-profile-actions"
 import { asMessage, kindOf } from "../lib/tax-profile"
 import type { TaxProfile } from "../types/tax-profile"
 
-export async function copyTaxProfile(profile: TaxProfile) {
+/** Handed over at once although it may still be on its way, as Safari wants. */
+export async function copyTaxProfile(
+  profile: TaxProfile | Promise<TaxProfile>
+) {
+  const text = Promise.resolve(profile).then(
+    (it) => new Blob([asMessage(it)], { type: "text/plain" })
+  )
   try {
-    await navigator.clipboard.writeText(asMessage(profile))
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })])
     toast.success("Disalin. Tampal dalam mesej atau borang penjual.")
   } catch {
     toast.error("Tidak dapat menyalin. Pilih teks itu dan salin sendiri.")

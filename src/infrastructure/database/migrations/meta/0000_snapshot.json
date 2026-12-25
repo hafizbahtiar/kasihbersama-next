@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "29194968-4239-4cae-8a99-91aaf18ff30f",
+  "id": "120efba1-6eb4-4668-824e-c86650053623",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1561,6 +1561,14 @@
           ],
           "isUnique": false
         },
+        "personal_tasks_paid_idx": {
+          "name": "personal_tasks_paid_idx",
+          "columns": [
+            "owner_id",
+            "paid_on"
+          ],
+          "isUnique": false
+        },
         "personal_tasks_photo_id_key": {
           "name": "personal_tasks_photo_id_key",
           "columns": [
@@ -1807,6 +1815,14 @@
           "columns": [
             "circle_id",
             "completed_at"
+          ],
+          "isUnique": false
+        },
+        "tasks_paid_idx": {
+          "name": "tasks_paid_idx",
+          "columns": [
+            "circle_id",
+            "paid_on"
           ],
           "isUnique": false
         },
@@ -3233,7 +3249,28 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "ai_settings_is_active_valid": {
+          "name": "ai_settings_is_active_valid",
+          "value": "\"ai_settings\".\"is_active\" in (0, 1)"
+        },
+        "ai_settings_use_length": {
+          "name": "ai_settings_use_length",
+          "value": "length(\"ai_settings\".\"use\") between 1 and 40"
+        },
+        "ai_settings_provider_length": {
+          "name": "ai_settings_provider_length",
+          "value": "length(\"ai_settings\".\"provider\") between 1 and 40"
+        },
+        "ai_settings_model_length": {
+          "name": "ai_settings_model_length",
+          "value": "length(\"ai_settings\".\"model\") between 1 and 100"
+        },
+        "ai_settings_reasoning_valid": {
+          "name": "ai_settings_reasoning_valid",
+          "value": "\"ai_settings\".\"reasoning\" in ('off', 'low', 'medium', 'high', 'xhigh', 'max')"
+        }
+      }
     },
     "postcodes": {
       "name": "postcodes",
@@ -3304,6 +3341,105 @@
         "postcodes_city_length": {
           "name": "postcodes_city_length",
           "value": "length(trim(\"postcodes\".\"city\")) between 1 and 60"
+        }
+      }
+    },
+    "system_events": {
+      "name": "system_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "system_events_actor_idx": {
+          "name": "system_events_actor_idx",
+          "columns": [
+            "actor_id"
+          ],
+          "isUnique": false
+        },
+        "system_events_user_idx": {
+          "name": "system_events_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "system_events_actor_id_users_id_fk": {
+          "name": "system_events_actor_id_users_id_fk",
+          "tableFrom": "system_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "system_events_user_id_users_id_fk": {
+          "name": "system_events_user_id_users_id_fk",
+          "tableFrom": "system_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "system_events_action_valid": {
+          "name": "system_events_action_valid",
+          "value": "\"system_events\".\"action\" in ('account_suspended', 'account_restored', 'circle_erased', 'ai_changed')"
         }
       }
     },

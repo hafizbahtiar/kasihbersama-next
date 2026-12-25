@@ -16,6 +16,7 @@ import {
   TAX_ID_TYPES,
   type TaxIdType,
   type TaxProfile,
+  type TaxProfileSummary,
 } from "../types/tax-profile.ts"
 
 type Dependencies = {
@@ -39,14 +40,29 @@ export class TaxProfileService {
 
   async list(user: AuthUser): Promise<TaxProfile[]> {
     const rows = await this.deps.repository.list(user.id)
-    return rows.map(({ sealed, ...row }) => ({
-      ...row,
-      ...this.open(user, row.id, sealed),
-      sstNo: row.sstNo ?? "",
-      email: row.email ?? "",
-      phone: row.phone ?? "",
-      addressId: row.addressId ?? "",
-    }))
+    return rows.map((row) => this.asWhole(user, row))
+  }
+
+  /** Whole, for a form or to copy. `listSummaries` says which there are. */
+  async get(user: AuthUser, id: unknown): Promise<TaxProfile> {
+    return this.asWhole(user, await this.find(user, id))
+  }
+
+  /** The page sends this with every tab, so the numbers are not in it. */
+  async listSummaries(user: AuthUser): Promise<TaxProfileSummary[]> {
+    const rows = await this.deps.repository.list(user.id)
+    return rows.map(({ id, idType, name, sealed, checkedAt }) => {
+      const numbers = this.open(user, id, sealed)
+      return {
+        id,
+        idType,
+        name,
+        tin: mask(numbers?.tin ?? ""),
+        hasBoth: Boolean(numbers?.tin && numbers.idNumber),
+        isReadable: numbers !== undefined,
+        checkedAt: numbers ? checkedAt : null,
+      }
+    })
   }
 
   /** `newId`: see `asNewId`. */
@@ -71,7 +87,7 @@ export class TaxProfileService {
     const known = this.open(user, before.id, before.sealed)
     const isSame =
       profile.idType === before.idType &&
-      numbers.tin === known.tin &&
+      numbers.tin === known?.tin &&
       numbers.idNumber === known.idNumber
     mustExist(
       await this.deps.repository.update(user.id, {
@@ -85,11 +101,12 @@ export class TaxProfileService {
   async check(user: AuthUser, id: unknown) {
     const { lhdn, limiter, repository } = this.deps
     const profile = await this.find(user, id)
-    if (profile.checkedAt) {
+    const numbers = this.open(user, profile.id, profile.sealed)
+    if (numbers && profile.checkedAt) {
       // LHDN wants an answer kept, not asked for again.
       return
     }
-    const { tin, idNumber } = this.open(user, profile.id, profile.sealed)
+    const { tin, idNumber } = numbers ?? {}
     if (!tin || !idNumber) {
       throw new AppError(
         "tax_profile.check.incomplete",
@@ -152,20 +169,45 @@ export class TaxProfileService {
     return { numbers, profile: { id, ...profile, sealed, checkedAt: null } }
   }
 
-  /** Sealed with a lost key, the rest of the profile page must still open. */
-  private open(user: AuthUser, id: string, sealed: string): Numbers {
+  private asWhole(
+    user: AuthUser,
+    {
+      sealed,
+      ...row
+    }: Awaited<ReturnType<TaxProfileRepository["list"]>>[number]
+  ): TaxProfile {
+    const numbers = this.open(user, row.id, sealed)
+    return {
+      ...row,
+      tin: numbers?.tin ?? "",
+      idNumber: numbers?.idNumber ?? "",
+      // LHDN's answer was about numbers nobody can read any more.
+      checkedAt: numbers ? row.checkedAt : null,
+      sstNo: row.sstNo ?? "",
+      email: row.email ?? "",
+      phone: row.phone ?? "",
+      addressId: row.addressId ?? "",
+    }
+  }
+
+  /** Undefined with a lost key: the rest of the profile page must still open. */
+  private open(user: AuthUser, id: string, sealed: string) {
     try {
       return JSON.parse(
         this.deps.getSecretBox().open(sealed, contextOf(user, id))
       ) as Numbers
-    } catch (cause) {
-      logError(`Tax profile ${id} cannot be opened:`, cause)
-      return { tin: "", idNumber: "" }
+    } catch {
+      // Not the cause, which can repeat what was inside.
+      logError("Tax profiles:", new Error(`${id} cannot be opened.`))
+      return undefined
     }
   }
 }
 
 const contextOf = (user: AuthUser, id: string) => `tax-profile:${user.id}:${id}`
+
+const mask = (tin: string) =>
+  tin && `${tin.slice(0, 2)}${"•".repeat(4)}${tin.slice(-3)}`
 
 function mustExist(isFound: boolean) {
   if (!isFound) {

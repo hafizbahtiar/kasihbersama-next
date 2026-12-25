@@ -101,30 +101,36 @@ export class EventService {
     const input = parse(rawInput)
     const after = describe(input)
     const found = await this.find(user, ids)
-    if (found.ownId !== undefined) {
-      mustApply(await this.deps.personal.update(user.id, found.ownId, input))
-      return
-    }
     const seen = rawSeen === undefined ? undefined : parse(rawSeen)
-    if (
-      seen &&
-      found.events.some(({ event }) =>
+    const mustBeAsSeen = (event: FamilyEvent) => {
+      if (
+        seen &&
         (Object.keys(seen) as (keyof FamilyEventInput)[]).some(
           (name) => event[name] !== seen[name]
         )
-      )
-    ) {
-      throw changed()
+      ) {
+        throw changed()
+      }
     }
+    if (found.ownId !== undefined) {
+      const event = await this.deps.personal.find(user.id, found.ownId)
+      if (!event) {
+        throw changed()
+      }
+      mustBeAsSeen(event)
+      mustApply(await this.deps.personal.update(user.id, event, input))
+      return
+    }
+    found.events.forEach(({ event }) => mustBeAsSeen(event))
     const changes = found.events.flatMap(({ actor, event }) => {
       const before = describe(event)
       if (before !== after) {
-        return [{ actor, id: event.id, subject: `${before}, kepada ${after}` }]
+        return [{ actor, event, subject: `${before}, kepada ${after}` }]
       }
       // The history is kept, so it says that the notes changed, not what they
       // said.
       return event.label !== input.label || event.notes !== input.notes
-        ? [{ actor, id: event.id, subject: `${before}, label atau nota` }]
+        ? [{ actor, event, subject: `${before}, label atau nota` }]
         : []
     })
     if (changes.length) {
@@ -151,7 +157,7 @@ export class EventService {
       await this.deps.repository.remove(
         found.events.map(({ actor, event }) => ({
           actor,
-          id: event.id,
+          event,
           subject: describe(event),
         }))
       )

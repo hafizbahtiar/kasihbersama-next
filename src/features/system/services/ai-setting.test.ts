@@ -10,7 +10,11 @@ import {
   type AiSetting,
 } from "../../../infrastructure/ai/models.ts"
 import type { Database } from "../../../infrastructure/database/client.ts"
-import { aiSettings } from "../../../infrastructure/database/schema/index.ts"
+import {
+  aiSettings,
+  systemEvents,
+  users,
+} from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { testReceiptReading } from "../../tasks/services/receipt-trial.ts"
@@ -34,6 +38,9 @@ const luna: AiSetting = {
 
 before(async () => {
   ;({ db, dispose } = await createTestDatabase())
+  await db
+    .insert(users)
+    .values({ id: admin.id, email: "x@example.com", displayName: "x" })
   service = new AiSettingService(new AiSettings(db))
 })
 after(() => dispose())
@@ -66,10 +73,19 @@ test("only a super admin sees or changes it, and only to what is offered", async
   assert.deepEqual(await service.list(admin), [
     { use: "receipt", ...luna, isActive: false },
   ])
+  assert.deepEqual(
+    (await db.select().from(systemEvents))
+      .map(({ actorId, subject }) => `${actorId} ${subject}`)
+      .sort(),
+    ["x receipt: commandcode gpt-6-luna medium", "x receipt: off"]
+  )
 })
 
 test("a model that left the list gives way to the default, still off", async () => {
   await db.update(aiSettings).set({ model: "gone" })
+  for (const wrong of [{ reasoning: "endless" }, { model: "" }]) {
+    await assert.rejects(db.update(aiSettings).set(wrong))
+  }
   assert.deepEqual(await new AiSettings(db).get("receipt"), {
     ...DEFAULT_CHOICE,
     isActive: false,
@@ -138,6 +154,16 @@ test("a check asks each model once, and says what is wrong", async () => {
     checkAiModels(
       admin,
       { createModel, limiter: { allow: async () => false } },
+      "receipt"
+    ),
+    code("rate_limit.exceeded")
+  )
+  // Every model asked counts, not every press of the button.
+  let left = AI_PROVIDERS.commandcode.models.length - 1
+  await assert.rejects(
+    checkAiModels(
+      admin,
+      { createModel, limiter: { allow: async () => left-- > 0 } },
       "receipt"
     ),
     code("rate_limit.exceeded")

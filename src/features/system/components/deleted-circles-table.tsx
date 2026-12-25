@@ -1,7 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { ArchiveXIcon, Trash2Icon } from "lucide-react"
+import { toast } from "sonner"
 
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -9,8 +11,9 @@ import {
   DataTable,
 } from "@/shared/components/data-table/data-table"
 import { TableActions } from "@/shared/components/data-table/table-actions"
-import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
-import { useQuickAction } from "@/shared/hooks/use-quick-action"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
+import { FormDialog } from "@/shared/components/dialog/form-dialog"
+import { TextField } from "@/shared/components/form/text-field"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatDate } from "@/shared/lib/format-date"
 
@@ -20,8 +23,9 @@ import type { DeletedCircle } from "../types/account"
 const helper = createDataTableColumnHelper<DeletedCircle>()
 
 export function DeletedCirclesTable({ rows }: { rows: DeletedCircle[] }) {
-  const { run, isBusy } = useQuickAction()
+  const router = useRouter()
   const [erasing, setErasing] = useState<DeletedCircle>()
+  const close = () => setErasing(undefined)
 
   const columns = helper.columns([
     helper.accessor("name", {
@@ -54,7 +58,6 @@ export function DeletedCirclesTable({ rows }: { rows: DeletedCircle[] }) {
               label: "Padam terus",
               icon: Trash2Icon,
               tone: "danger",
-              isDisabled: isBusy,
               onPress: () => setErasing(circle),
             },
           ]}
@@ -78,21 +81,30 @@ export function DeletedCirclesTable({ rows }: { rows: DeletedCircle[] }) {
         emptyTitle="Tiada circle yang dipadam"
         emptyDescription="Circle yang dipadam pemiliknya menunggu di sini sehingga dipadam terus."
       />
-      <ConfirmDialog
-        isOpen={Boolean(erasing)}
-        onOpenChange={() => setErasing(undefined)}
-        title={`Padam terus ${erasing?.name}?`}
-        description="Semua tugasan, acara, belanja, gambar resit, profil keluarga dan sejarahnya dipadam. Ini tidak boleh dibatalkan. Pastikan pemiliknya sendiri yang memintanya."
-        confirmLabel="Padam terus"
-        variant="destructive"
-        onConfirm={() => {
-          const { id, name } = erasing!
-          void run(
-            () => unwrap(eraseCircleAction(id)),
-            `${name} sudah dipadam terus.`
-          )
-        }}
-      />
+      <DialogPresence>
+        {erasing ? (
+          <FormDialog
+            title={`Padam terus ${erasing.name}?`}
+            description="Semua tugasan, acara, belanja, gambar resit, profil keluarga dan sejarahnya dipadam. Ini tidak boleh dibatalkan. Pastikan pemiliknya sendiri yang memintanya."
+            submitLabel="Padam terus"
+            errorTitle="Belum selesai dipadam"
+            onClose={close}
+            onSubmit={async (form) => {
+              const { id, name } = erasing
+              await unwrap(eraseCircleAction(id, String(form.get("name"))))
+              close()
+              toast.success(`${name} sudah dipadam terus.`)
+              router.refresh()
+            }}
+          >
+            <TextField
+              label={`Taip "${erasing.name}" untuk mengesahkan`}
+              name="name"
+              required
+            />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
     </>
   )
 }

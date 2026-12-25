@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import type { SecretBox } from "../../../infrastructure/security/secret-box.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { logError } from "../../../shared/lib/log-error.ts"
 import { ownerNotice } from "../lib/owner-notice.ts"
 import { hashToken, newToken } from "../lib/token.ts"
 import { matchStep, toBase32 } from "../lib/totp.ts"
@@ -292,13 +293,29 @@ export class SecondStepService {
       )
     }
     const box = getSecretBox()
-    for (const app of await repository.listAuthenticators(userId)) {
-      const secret = box.open(app.sealedSecret, secretContext(userId))
+    const apps = await repository.listAuthenticators(userId)
+    let unreadable = 0
+    for (const app of apps) {
+      let secret
+      try {
+        secret = box.open(app.sealedSecret, secretContext(userId))
+      } catch {
+        // One of them must not keep the owner from the others.
+        unreadable++
+        logError("Second step:", new Error(`App ${app.id} cannot be opened.`))
+        continue
+      }
       const step = matchStep(Buffer.from(secret, "base64"), code, Date.now())
       if (step !== undefined && (await repository.spendStep(app.id, step))) {
         await limiter.clear(tries)
         return true
       }
+    }
+    if (unreadable && unreadable === apps.length) {
+      throw new AppError(
+        "auth.second_step.unreadable",
+        "Aplikasi pengesah anda tidak dapat disemak sekarang. Guna kod sandaran."
+      )
     }
     return false
   }

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import {
   check,
+  index,
   integer,
   sqliteTable,
   text,
@@ -8,7 +9,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
-import { createdAt, id } from "./columns.ts"
+import { users } from "./auth.ts"
+import { createdAt, id, isOneOf } from "./columns.ts"
 
 /**
  * Lists everyone picks from and only super admins change. Nothing here is ever
@@ -117,10 +119,55 @@ export const postcodes = sqliteTable(
  * Which model answers each use of AI. No row means the default. What is
  * offered is a list in code (`infrastructure/ai/models.ts`), checked again when read.
  */
-export const aiSettings = sqliteTable("ai_settings", {
-  use: text().primaryKey(),
-  isActive: isActive(),
-  provider: text().notNull(),
-  model: text().notNull(),
-  reasoning: text().notNull(),
-})
+export const aiSettings = sqliteTable(
+  "ai_settings",
+  {
+    use: text().primaryKey(),
+    isActive: isActive(),
+    provider: text().notNull(),
+    model: text().notNull(),
+    reasoning: text().notNull(),
+  },
+  (t) => [
+    check("ai_settings_is_active_valid", sql`${t.isActive} in (0, 1)`),
+    check("ai_settings_use_length", sql`length(${t.use}) between 1 and 40`),
+    check(
+      "ai_settings_provider_length",
+      sql`length(${t.provider}) between 1 and 40`
+    ),
+    check(
+      "ai_settings_model_length",
+      sql`length(${t.model}) between 1 and 100`
+    ),
+    check(
+      "ai_settings_reasoning_valid",
+      isOneOf(t.reasoning, ["off", "low", "medium", "high", "xhigh", "max"])
+    ),
+  ]
+)
+
+export const SYSTEM_ACTIONS = [
+  "account_suspended",
+  "account_restored",
+  "circle_erased",
+  "ai_changed",
+] as const
+
+/** What super admins did that nobody else would see. Written with the change. */
+export const systemEvents = sqliteTable(
+  "system_events",
+  {
+    id: id(),
+    actorId: text().references(() => users.id, { onDelete: "set null" }),
+    action: text({ enum: SYSTEM_ACTIONS }).notNull(),
+    userId: text().references(() => users.id, { onDelete: "set null" }),
+    /** The id of an erased circle, or what was chosen for AI. No names. */
+    subject: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("system_events_actor_idx").on(t.actorId),
+    index("system_events_user_idx").on(t.userId),
+    check("system_events_action_valid", isOneOf(t.action, SYSTEM_ACTIONS)),
+  ]
+)

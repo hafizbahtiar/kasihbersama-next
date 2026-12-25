@@ -62,7 +62,7 @@ export class PersonalTaskService {
   /** `newId`: see `asNewId`. */
   async add(user: AuthUser, rawInput: unknown, newId?: unknown) {
     const fields = parse(rawInput)
-    await this.mustBeAllowed(user)
+    await this.limit(`task:add:${user.id}`, 200)
     await this.deps.repository.add(user.id, fields, asNewId(newId))
   }
 
@@ -138,7 +138,7 @@ export class PersonalTaskService {
   /** As in `TaskService`. */
   async addReceipt(user: AuthUser, raw: unknown, newId?: unknown) {
     const receipt = parseReceipt(raw)
-    await this.mustBeAllowed(user)
+    await this.limit(`task:add:${user.id}`, 200)
     await this.deps.photos.replace(
       user,
       { userId: user.id },
@@ -194,6 +194,7 @@ export class PersonalTaskService {
   }
 
   private async findPayment(user: AuthUser, taskId: unknown, rawSeen: unknown) {
+    await this.limit(`task:change:${user.id}`, 500)
     const seen = (rawSeen ?? {}) as Partial<SeenPayment>
     const month = seen.paidOn?.slice?.(0, 7)
     const task =
@@ -207,8 +208,8 @@ export class PersonalTaskService {
     return task
   }
 
-  private async mustBeAllowed(user: AuthUser) {
-    if (!(await this.deps.limiter.allow(`task:add:${user.id}`, 200, DAY))) {
+  private async limit(key: string, perDay: number) {
+    if (!(await this.deps.limiter.allow(key, perDay, DAY))) {
       throw new AppError(
         "rate_limit.exceeded",
         "Had hari ini sudah dicapai. Cuba lagi esok."
@@ -223,7 +224,9 @@ export class PersonalTaskService {
     )
   }
 
+  /** Every change begins here or in `findPayment`, so both are counted. */
   private async find(user: AuthUser, taskId: unknown) {
+    await this.limit(`task:change:${user.id}`, 500)
     const task = (await this.read(user)).find(({ id }) => id === taskId)
     if (!task) {
       throw changed()

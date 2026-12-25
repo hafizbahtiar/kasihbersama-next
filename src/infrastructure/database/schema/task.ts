@@ -164,6 +164,7 @@ export const tasks = sqliteTable(
   },
   (t) => [
     index("tasks_circle_idx").on(t.circleId, t.completedAt),
+    index("tasks_paid_idx").on(t.circleId, t.paidOn),
     index("tasks_person_idx").on(t.personId),
     index("tasks_assignee_idx").on(t.circleId, t.assigneeId),
     index("tasks_created_by_idx").on(t.createdBy),
@@ -196,6 +197,7 @@ export const personalTasks = sqliteTable(
   },
   (t) => [
     index("personal_tasks_owner_idx").on(t.ownerId, t.completedAt),
+    index("personal_tasks_paid_idx").on(t.ownerId, t.paidOn),
     uniqueIndex("personal_tasks_photo_id_key").on(t.photoId),
     ...taskChecks("personal_tasks", t),
   ]

@@ -16,6 +16,12 @@ type Config = {
   fetcher?: typeof fetch
 }
 
+/**
+ * What thinking may cost at most, since it counts as tokens too. Without a limit
+ * a model that does not stop is paid for until the timeout.
+ */
+const MAX_THINKING = 10_000
+
 /** Any provider that speaks OpenAI's `/chat/completions`. */
 export class OpenAiCompatibleModel implements AiModel {
   private readonly config: Config
@@ -46,8 +52,9 @@ export class OpenAiCompatibleModel implements AiModel {
         body: JSON.stringify({
           model,
           reasoning_effort: reasoning,
-          // Thinking counts as tokens too, and some models refuse these with it.
-          ...(!isThinking && { temperature: 0, max_tokens: maxTokens }),
+          max_tokens: maxTokens + (isThinking ? MAX_THINKING : 0),
+          // Some models refuse this one while they think.
+          ...(!isThinking && { temperature: 0 }),
           messages: [
             { role: "system", content: system },
             {

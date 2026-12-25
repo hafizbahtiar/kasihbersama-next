@@ -37,6 +37,7 @@ export const getPostcodeService = () =>
 export const getAccountService = () =>
   new AccountService({
     repository: new D1AccountRepository(getDatabase()),
+    limiter: new RateLimiter(getDatabase()),
     getMailer,
     appUrl: getAppUrl(),
     defer: (work) =>
@@ -47,6 +48,7 @@ export const getDeletedCircleService = () =>
   new DeletedCircleService({
     repository: new D1DeletedCircleRepository(getDatabase()),
     photos: getReceiptPhotos(),
+    limiter: new RateLimiter(getDatabase()),
   })
 
 export const getAiSettingService = () => new AiSettingService(getAiSettings())

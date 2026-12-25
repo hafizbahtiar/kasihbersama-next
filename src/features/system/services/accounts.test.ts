@@ -10,6 +10,7 @@ import {
   circles,
   emailTokens,
   sessions,
+  systemEvents,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
@@ -28,6 +29,7 @@ let bucket: R2Bucket
 let dispose: () => Promise<void>
 let accounts: AccountService
 let erasing: DeletedCircleService
+let photos: ReceiptPhotos
 let mails: Mail[]
 let admin: AuthUser
 let along: AuthUser
@@ -109,7 +111,13 @@ before(async () => {
 after(() => dispose())
 
 beforeEach(async () => {
-  for (const table of ["circles", "vehicles", "users"]) {
+  for (const table of [
+    "circles",
+    "vehicles",
+    "users",
+    "system_events",
+    "rate_limits",
+  ]) {
     await run(`DELETE FROM ${table}`)
   }
   for (const key of await keys()) {
@@ -121,19 +129,23 @@ beforeEach(async () => {
     "INSERT INTO vehicles (id, owner_id, name, plate, kind, created_at, numbers_at) VALUES ('myvi', 'along', 'Myvi', 'ABC1234', 'car', 1, 1)"
   )
   mails = []
+  const limiter = new RateLimiter(db)
+  photos = new ReceiptPhotos({
+    repository: new D1PhotoRepository(db),
+    files: new FileStore(bucket),
+    limiter,
+  })
   accounts = new AccountService({
     repository: new D1AccountRepository(db),
+    limiter,
     getMailer: () => ({ send: async (mail) => void mails.push(mail) }),
     appUrl: "https://app.example",
     defer: (work) => void work(),
   })
   erasing = new DeletedCircleService({
     repository: new D1DeletedCircleRepository(db),
-    photos: new ReceiptPhotos({
-      repository: new D1PhotoRepository(db),
-      files: new FileStore(bucket),
-      limiter: new RateLimiter(db),
-    }),
+    photos,
+    limiter,
   })
 })
 
@@ -175,7 +187,21 @@ test("suspending ends every login, and lifting it revives none", async () => {
   const stranger = await addUser("stranger", { emailVerifiedAt: null })
   assert.equal(await statusOf(stranger.id), "unverified")
   await accounts.setSuspended(admin, stranger.id, true)
+  await accounts.setSuspended(admin, stranger.id, false)
   assert.equal(mails.length, 2)
+
+  // Each is on record once, also that nothing changed the second time.
+  assert.deepEqual(
+    (await db.select().from(systemEvents))
+      .map(({ actorId, action, userId }) => `${actorId} ${action} ${userId}`)
+      .sort(),
+    [
+      "admin account_restored along",
+      "admin account_restored stranger",
+      "admin account_suspended along",
+      "admin account_suspended stranger",
+    ]
+  )
 })
 
 test("only a super admin may, and never to a super admin", async () => {
@@ -187,7 +213,7 @@ test("only a super admin may, and never to a super admin", async () => {
     () => accounts.setSuspended(along, other.id, true),
     () => accounts.setSuspended(along, along.id, false),
     () => erasing.list(along),
-    () => erasing.erase(along, "c"),
+    () => erasing.erase(along, "c", "c"),
   ]) {
     await assert.rejects(attack, code("forbidden"))
   }
@@ -214,12 +240,14 @@ test("only a super admin may, and never to a super admin", async () => {
     accounts.setSuspended(admin, along.id, true),
     code("account.unchanged")
   )
-  await assert.rejects(erasing.erase(admin, "c"), code("not_found"))
+  await assert.rejects(erasing.erase(admin, "c", "c"), code("not_found"))
   assert.equal((await db.select().from(circles)).length, 1)
+  assert.equal((await keys()).length, 1)
+  assert.equal((await db.select().from(systemEvents)).length, 0)
   assert.equal(mails.length, 0)
 })
 
-test("erasing a deleted circle leaves nothing of it, and nothing else changes", async () => {
+test("erasing a deleted circle leaves nothing of it, and nothing else changes", async (t) => {
   await fillCircle("c")
   await fillCircle("cc")
   const tables = (
@@ -242,7 +270,7 @@ test("erasing a deleted circle leaves nothing of it, and nothing else changes", 
   assert.deepEqual(await rowsOf("c"), full)
 
   // Still in use.
-  await assert.rejects(erasing.erase(admin, "c"), code("not_found"))
+  await assert.rejects(erasing.erase(admin, "c", "c"), code("not_found"))
   assert.equal((await keys()).length, 2)
   assert.deepEqual(await erasing.list(admin), [])
 
@@ -252,7 +280,24 @@ test("erasing a deleted circle leaves nothing of it, and nothing else changes", 
     .where(eq(circles.id, "c"))
   const [listed] = await erasing.list(admin)
   assert.equal(listed.ownerEmail, along.email)
-  await erasing.erase(admin, "c")
+  await assert.rejects(erasing.erase(admin, "c", "cc"), code("circle.name"))
+  assert.deepEqual(await rowsOf("c"), full)
+
+  // The storage fails after the circle is gone: asked again, it is finished.
+  const fail = t.mock.method(photos, "eraseCircle", () =>
+    Promise.reject(new Error("R2"))
+  )
+  t.mock.method(console, "error", () => {})
+  await assert.rejects(erasing.erase(admin, "c", "c"), code("circle.pictures"))
+  assert.equal((await keys()).length, 2)
+  fail.mock.restore()
+  await assert.rejects(erasing.erase(admin, "cc", "cc"), code("not_found"))
+  await erasing.erase(admin, "c", "c")
+  const [event, ...more] = await db.select().from(systemEvents)
+  assert.deepEqual(
+    [event.action, event.subject, more],
+    ["circle_erased", "c", []]
+  )
   assert.deepEqual(
     await rowsOf("c"),
     tables.map((name) => `${name}: 0`)
@@ -261,5 +306,14 @@ test("erasing a deleted circle leaves nothing of it, and nothing else changes", 
   assert.deepEqual(await keys(), ["receipts/circles/cc/one.jpg"])
   assert.deepEqual(await db.all(sql`pragma foreign_key_check`), [])
   assert.equal((await db.select().from(users)).length, 2)
-  await assert.rejects(erasing.erase(admin, "c"), code("not_found"))
+})
+
+test("a stolen login cannot suspend or erase everything at once", async () => {
+  for (let at = 0; at < 50; at++) {
+    await assert.rejects(erasing.erase(admin, "x", "x"), code("not_found"))
+  }
+  const isLimited = (error: unknown) =>
+    (error as { code?: string }).code === "rate_limit.exceeded"
+  await assert.rejects(erasing.erase(admin, "x", "x"), isLimited)
+  await assert.rejects(accounts.setSuspended(admin, along.id, true), isLimited)
 })

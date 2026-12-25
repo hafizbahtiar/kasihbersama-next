@@ -9,7 +9,8 @@ export type AiRequest = {
   /** What it must do, and never do. */
   system: string
   content: AiPart[]
-  maxTokens?: number
+  /** For the answer. Thinking first is given some more. */
+  maxTokens: number
   /** How long someone will wait. 45 seconds unless said otherwise. */
   timeoutMs?: number
 }

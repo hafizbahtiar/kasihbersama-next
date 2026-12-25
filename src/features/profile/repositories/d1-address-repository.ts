@@ -33,32 +33,38 @@ export class D1AddressRepository implements AddressRepository {
 
   async add(userId: string, address: AddressInput, limit: number, id: string) {
     // Counted by the insert itself, so two at once cannot pass the limit.
-    return saveOnce(async () => {
-      const added = await this.db
-        .insert(addresses)
-        .select(
-          this.db
-            .select({
-              id: sql<string>`${id}`.as("id"),
-              userId: users.id,
-              label: sql<string>`${address.label}`.as("label"),
-              line: sql<string>`${address.line}`.as("line"),
-              postcode: sql<string>`${address.postcode}`.as("postcode"),
-              city: sql<string>`${address.city}`.as("city"),
-              state: sql<string>`${address.state}`.as("state"),
-              createdAt: sql<Date>`${Date.now()}`.as("created_at"),
-            })
-            .from(users)
-            .where(
-              and(
-                eq(users.id, userId),
-                sql`(select count(*) from addresses a where a.user_id = ${userId}) < ${limit}`
+    const isOwn = eq(addresses.userId, userId)
+    return saveOnce(
+      this.db,
+      { table: addresses, id, isOwn },
+      async () => {
+        const added = await this.db
+          .insert(addresses)
+          .select(
+            this.db
+              .select({
+                id: sql<string>`${id}`.as("id"),
+                userId: users.id,
+                label: sql<string>`${address.label}`.as("label"),
+                line: sql<string>`${address.line}`.as("line"),
+                postcode: sql<string>`${address.postcode}`.as("postcode"),
+                city: sql<string>`${address.city}`.as("city"),
+                state: sql<string>`${address.state}`.as("state"),
+                createdAt: sql<Date>`${Date.now()}`.as("created_at"),
+              })
+              .from(users)
+              .where(
+                and(
+                  eq(users.id, userId),
+                  sql`(select count(*) from addresses a where a.user_id = ${userId}) < ${limit}`
+                )
               )
-            )
-        )
-        .returning({ id: addresses.id })
-      return added.length > 0
-    }, true)
+          )
+          .returning({ id: addresses.id })
+        return added.length > 0
+      },
+      true
+    )
   }
 
   async update(userId: string, id: string, address: AddressInput) {

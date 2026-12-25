@@ -9,6 +9,7 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -22,23 +23,28 @@ import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { StatusChip } from "@/shared/components/feedback/status-chip"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
+import { messageForError } from "@/shared/lib/app-error"
 import { formatDate } from "@/shared/lib/format-date"
 
 import {
   addTaxProfileAction,
   checkTaxProfileAction,
   editTaxProfileAction,
+  getTaxProfileAction,
   removeTaxProfileAction,
 } from "../actions/tax-profile-actions"
 import { kindOf } from "../lib/tax-profile"
 import type { SavedAddress } from "../types/profile"
-import type { TaxProfile } from "../types/tax-profile"
+import type { TaxProfile, TaxProfileSummary } from "../types/tax-profile"
 import { copyTaxProfile } from "./copy-tax-profile"
 import { readTaxProfileFields, TaxProfileFields } from "./tax-profile-fields"
 
-const helper = createDataTableColumnHelper<TaxProfile>()
+const helper = createDataTableColumnHelper<TaxProfileSummary>()
 
-type Dialog = { kind: "add" } | { kind: "edit" | "remove"; profile: TaxProfile }
+type Dialog =
+  | { kind: "add" }
+  | { kind: "edit"; profile: TaxProfile }
+  | { kind: "remove"; profile: TaxProfileSummary }
 
 export function TaxProfilesTable({
   profiles,
@@ -46,7 +52,7 @@ export function TaxProfilesTable({
   contact,
   canCheck,
 }: {
-  profiles: TaxProfile[]
+  profiles: TaxProfileSummary[]
   addresses: SavedAddress[]
   /** What a new one starts with. */
   contact: { email: string; phone: string }
@@ -56,7 +62,18 @@ export function TaxProfilesTable({
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
   const [dialog, setDialog] = useState<Dialog>()
+  const [isOpening, setIsOpening] = useState(false)
   const close = () => setDialog(undefined)
+  const edit = async (id: string) => {
+    setIsOpening(true)
+    try {
+      const profile = await unwrap(getTaxProfileAction(id))
+      setDialog({ kind: "edit", profile })
+    } catch (cause) {
+      toast.error(messageForError(cause))
+    }
+    setIsOpening(false)
+  }
   const editing = dialog?.kind === "edit" ? dialog.profile : undefined
   const removing = dialog?.kind === "remove" ? dialog.profile : undefined
 
@@ -74,9 +91,8 @@ export function TaxProfilesTable({
     }),
     helper.accessor("tin", {
       header: "TIN",
-      // Without either, they could not be decrypted.
       cell: ({ getValue, row }) =>
-        getValue() || (row.original.idNumber ? "-" : "Isi semula"),
+        row.original.isReadable ? getValue() || "-" : "Isi semula",
     }),
     ...(canCheck
       ? [
@@ -109,11 +125,12 @@ export function TaxProfilesTable({
             {
               label: "Salin untuk penjual",
               icon: CopyIcon,
-              onPress: () => void copyTaxProfile(profile),
+              onPress: () =>
+                void copyTaxProfile(unwrap(getTaxProfileAction(profile.id))),
             },
             canCheck &&
               !profile.checkedAt &&
-              Boolean(profile.tin && profile.idNumber) && {
+              profile.hasBoth && {
                 label: "Semak dengan LHDN",
                 icon: BadgeCheckIcon,
                 isDisabled: isBusy,
@@ -126,8 +143,8 @@ export function TaxProfilesTable({
             {
               label: "Sunting",
               icon: PencilIcon,
-              isDisabled: isBusy,
-              onPress: () => setDialog({ kind: "edit", profile }),
+              isDisabled: isBusy || isOpening,
+              onPress: () => void edit(profile.id),
             },
             {
               label: "Padam",

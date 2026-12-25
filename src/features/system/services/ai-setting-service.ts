@@ -31,7 +31,7 @@ export class AiSettingService {
   async save(user: AuthUser, rawUse: unknown, raw: unknown) {
     requireSuperAdmin(user)
     const use = parseUse(rawUse)
-    await this.settings.save(use, {
+    await this.settings.save(user.id, use, {
       ...parseChoice(use, raw),
       isActive: parseActive((raw as { isActive?: unknown } | null)?.isActive),
     })

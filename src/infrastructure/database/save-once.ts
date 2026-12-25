@@ -1,15 +1,44 @@
+import { and, eq, type SQL } from "drizzle-orm"
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
+
+import { AppError } from "../../shared/lib/app-error.ts"
+import type { Database } from "./client.ts"
+
+type New = {
+  table: SQLiteTable & { id: SQLiteColumn }
+  id: string
+  /** Whose it must be, for a row already there to be the same one. */
+  isOwn: SQL | undefined
+}
+
 /**
- * Answers with `saved` when a row with that id is already there: the first
- * request arrived, and only its answer was lost. Nothing is written twice.
+ * Answers with `saved` when a row of theirs with that id is already there: the
+ * first request arrived, and only its answer was lost. Nothing is written twice.
+ * Someone else's row with that id is an error, and not something saved.
  */
-export async function saveOnce<T>(save: () => Promise<T>, saved: T) {
+export async function saveOnce<T>(
+  db: Database,
+  { table, id, isOwn }: New,
+  save: () => Promise<T>,
+  saved: T
+) {
   try {
     return await save()
   } catch (cause) {
-    if (isTakenId(cause)) {
-      return saved
+    if (!isTakenId(cause)) {
+      throw cause
     }
-    throw cause
+    const own = await db
+      .select({ id: table.id })
+      .from(table)
+      .where(and(eq(table.id, id), isOwn))
+    if (!own.length) {
+      throw new AppError(
+        "id.taken",
+        "Ini tidak disimpan. Muat semula halaman dan cuba lagi."
+      )
+    }
+    return saved
   }
 }
 

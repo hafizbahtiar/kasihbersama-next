@@ -33,15 +33,26 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
         address: sql<string>`coalesce(${addresses.line} || ', ' || ${addresses.postcode} || ' ' || ${addresses.city} || ', ' || ${addresses.state}, '')`,
       })
       .from(taxProfiles)
-      .leftJoin(addresses, eq(addresses.id, taxProfiles.addressId))
+      .leftJoin(
+        addresses,
+        and(
+          eq(addresses.id, taxProfiles.addressId),
+          eq(addresses.userId, userId)
+        )
+      )
       .where(eq(taxProfiles.userId, userId))
       .orderBy(asc(taxProfiles.createdAt))
   }
 
   async add(userId: string, profile: StoredTaxProfile, limit: number) {
     // Counted by the insert itself, so two at once cannot pass the limit.
-    return saveOnce(async () => {
-      const added = await this.db.all(sql`
+    const isOwn = eq(taxProfiles.userId, userId)
+    const row = { table: taxProfiles, id: profile.id, isOwn }
+    return saveOnce(
+      this.db,
+      row,
+      async () => {
+        const added = await this.db.all(sql`
         insert into tax_profiles
           (id, user_id, id_type, name, sealed, sst_no, email, phone, address_id, created_at)
         select ${profile.id}, ${userId}, ${profile.idType}, ${profile.name}, ${profile.sealed},
@@ -49,8 +60,10 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
           ${Date.now()}
         where (select count(*) from tax_profiles where user_id = ${userId}) < ${limit}
         returning id`)
-      return added.length > 0
-    }, true)
+        return added.length > 0
+      },
+      true
+    )
   }
 
   async update(userId: string, { id, ...profile }: StoredTaxProfile) {

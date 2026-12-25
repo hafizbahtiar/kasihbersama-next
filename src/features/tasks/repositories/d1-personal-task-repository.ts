@@ -72,9 +72,14 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
     fields: PersonalTaskFields & PersonalTaskChange,
     id: string
   ) {
-    await saveOnce(async () => {
-      await this.db.insert(personalTasks).values({ id, ownerId, ...fields })
-    }, undefined)
+    await saveOnce(
+      this.db,
+      { table: personalTasks, id, isOwn: eq(personalTasks.ownerId, ownerId) },
+      async () => {
+        await this.db.insert(personalTasks).values({ id, ownerId, ...fields })
+      },
+      undefined
+    )
   }
 
   async update(ownerId: string, task: Task, change: PersonalTaskChange) {
@@ -148,7 +153,13 @@ const isUnchanged = (ownerId: string, task: Task) => {
   return and(
     eq(personalTasks.ownerId, ownerId),
     eq(personalTasks.id, id),
+    eq(personalTasks.title, task.title),
+    eq(personalTasks.isReceipt, task.isReceipt),
     sql`${personalTasks.dueOn} is ${dueOn}`,
+    sql`${personalTasks.dueAt} is ${task.dueAt}`,
+    sql`${personalTasks.repeat} is ${task.repeat}`,
+    sql`${personalTasks.weekdays} is ${task.weekdays}`,
+    sql`${personalTasks.repeatFrom} is ${task.repeatFrom}`,
     sql`${personalTasks.completedAt} is ${completedAt?.getTime() ?? null}`,
     eq(personalTasks.isBill, isBill),
     sql`${personalTasks.amountSen} is ${amountSen}`,

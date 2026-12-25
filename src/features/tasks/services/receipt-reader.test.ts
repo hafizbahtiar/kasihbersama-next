@@ -216,7 +216,11 @@ test("a provider's failure says nothing of the key or the picture", async () => 
         return response()
       },
     })
-  const ask = { system: "s", content: [{ type: "text" as const, text: "t" }] }
+  const ask = {
+    system: "s",
+    content: [{ type: "text" as const, text: "t" }],
+    maxTokens: 5,
+  }
   const answer = { choices: [{ message: { content: "ok" } }] }
   assert.equal(
     await model(async () => Response.json(answer)).complete(ask),
@@ -224,13 +228,13 @@ test("a provider's failure says nothing of the key or the picture", async () => 
   )
   assert.ok(new Headers(calls[0].headers).get("Session"))
   assert.equal(new Headers(calls[0].headers).get("No-Storage"), "1")
-  await model(async () => Response.json(answer), "high").complete({
-    ...ask,
-    maxTokens: 5,
-  })
+  assert.equal(JSON.parse(String(calls[0].body)).max_tokens, 5)
+  await model(async () => Response.json(answer), "high").complete(ask)
   const thinking = JSON.parse(String(calls[1].body))
   assert.equal(thinking.reasoning_effort, "high")
-  assert.equal("max_tokens" in thinking || "temperature" in thinking, false)
+  // Thinking has room of its own, but not without an end.
+  assert.equal(thinking.max_tokens, 10_005)
+  assert.equal("temperature" in thinking, false)
   for (const response of [
     async () => new Response("secret-key was wrong", { status: 401 }),
     async () => Response.json({ choices: [] }),

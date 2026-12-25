@@ -36,12 +36,14 @@ export async function checkAiModels(
   requireSuperAdmin(user)
   const use = parseUse(rawUse)
   const choices = raw === undefined ? everyChoice(use) : [parseChoice(use, raw)]
-  // Each one is paid for.
-  if (!(await limiter.allow("ai:check", 100, DAY))) {
-    throw new AppError(
-      "rate_limit.exceeded",
-      "Had 100 semakan sehari sudah dicapai. Cuba lagi esok."
-    )
+  // Each one is paid for, so each one counts.
+  for (let asked = 0; asked < choices.length; asked++) {
+    if (!(await limiter.allow("ai:check", 100, DAY))) {
+      throw new AppError(
+        "rate_limit.exceeded",
+        "Had 100 semakan sehari sudah dicapai. Cuba lagi esok."
+      )
+    }
   }
   return Promise.all(
     choices.map(async (choice) => {

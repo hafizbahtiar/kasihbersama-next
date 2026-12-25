@@ -26,7 +26,7 @@ export default async function ProfilePage() {
   const [profile, addresses, taxProfiles, shares, circles] = await Promise.all([
     service.get(user),
     getAddressService().list(user),
-    getTaxProfileService().list(user),
+    getTaxProfileService().listSummaries(user),
     service.listShares(user),
     getCircleService().listCircles(user),
   ])

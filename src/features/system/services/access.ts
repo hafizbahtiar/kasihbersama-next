@@ -23,3 +23,17 @@ export function parseActive(value: unknown) {
   }
   return value
 }
+
+export type Limiter = {
+  allow(key: string, limit: number, windowMs: number): Promise<boolean>
+}
+
+/** So one stolen login cannot suspend or erase everything at once. */
+export async function limitChanges(limiter: Limiter, { id }: AuthUser) {
+  if (!(await limiter.allow(`system:change:${id}`, 50, 24 * 60 * 60_000))) {
+    throw new AppError(
+      "rate_limit.exceeded",
+      "Had 50 perubahan sehari sudah dicapai. Cuba lagi esok."
+    )
+  }
+}

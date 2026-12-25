@@ -123,7 +123,7 @@ export class D1CircleRepository implements CircleRepository {
   async listEvents(circleId: string) {
     const isWork = sql`(${circleEvents.action} glob 'task_*'
       or ${circleEvents.action} glob 'event_*'
-      or ${circleEvents.action} glob 'list_*')`
+      or ${circleEvents.action} glob 'receipt_*')`
     const latest = (kind: SQL) =>
       this.db
         .select({
@@ -181,27 +181,34 @@ export class D1CircleRepository implements CircleRepository {
   ) {
     const now = Date.now()
     const isCreated = sql`exists (select 1 from circles c where c.id = ${id})`
-    return saveOnce(async () => {
-      const [created] = await this.db.batch([
-        this.db
-          .insert(circles)
-          .select(
-            sql`select ${id}, ${name}, ${now}, null where ${this.hasRoom(ownerId, maxCircles)}`
-          )
-          .returning({ id: circles.id }),
-        this.db
-          .insert(circleMembers)
-          .select(
-            sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null where ${isCreated}`
-          ),
-        this.db
-          .insert(circleEvents)
-          .select(
-            sql`select ${crypto.randomUUID()}, ${id}, ${ownerId}, 'created', ${name}, null, null, ${now} where ${isCreated}`
-          ),
-      ])
-      return created[0]?.id
-    }, id)
+    const isOwn = sql`exists (select 1 from circle_members m
+      where m.circle_id = ${id} and m.user_id = ${ownerId})`
+    return saveOnce(
+      this.db,
+      { table: circles, id, isOwn },
+      async () => {
+        const [created] = await this.db.batch([
+          this.db
+            .insert(circles)
+            .select(
+              sql`select ${id}, ${name}, ${now}, null where ${this.hasRoom(ownerId, maxCircles)}`
+            )
+            .returning({ id: circles.id }),
+          this.db
+            .insert(circleMembers)
+            .select(
+              sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null where ${isCreated}`
+            ),
+          this.db
+            .insert(circleEvents)
+            .select(
+              sql`select ${crypto.randomUUID()}, ${id}, ${ownerId}, 'created', ${name}, null, null, ${now} where ${isCreated}`
+            ),
+        ])
+        return created[0]?.id
+      },
+      id
+    )
   }
 
   async rename(actor: MemberRef, name: string) {

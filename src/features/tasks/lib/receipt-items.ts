@@ -4,6 +4,8 @@ import type { ReceiptItem, ReceiptItemInput } from "../types/task.ts"
 import { isCode, ITEM_CODES } from "./lhdn-codes.ts"
 
 export const MAX_ITEMS = 100
+/** With those left empty. No form sends more. */
+const MAX_ROWS = 500
 
 export const itemSen = ({ quantity, priceSen }: ReceiptItem) =>
   priceSen === null ? null : Math.round(quantity * priceSen)
@@ -14,15 +16,23 @@ export function typedItemSen({ quantity, price }: ReceiptItemInput) {
   return asNumber(price) && Number.isFinite(total) ? Math.round(total) : null
 }
 
+/** Anything but text is not empty, so it is refused below. */
 const isEmpty = (item: Partial<ReceiptItemInput>) =>
-  !item.name?.trim?.() && !item.quantity?.trim?.() && !item.price?.trim?.()
+  [item.name, item.quantity, item.price].every(
+    (value: unknown) =>
+      value == null || (typeof value === "string" && !value.trim())
+  )
 
 /** Null when nothing was listed. Rows left empty do not count. */
 export function parseItems(raw: unknown): ReceiptItem[] | null {
-  const items = (Array.isArray(raw) ? raw : [])
-    .map((item) => (item ?? {}) as Partial<ReceiptItemInput>)
-    .filter((item) => !isEmpty(item))
-  if (items.length > MAX_ITEMS) {
+  const rows: unknown[] = Array.isArray(raw) ? raw : []
+  const items =
+    rows.length > MAX_ROWS
+      ? undefined
+      : rows
+          .map((item) => (item ?? {}) as Partial<ReceiptItemInput>)
+          .filter((item) => !isEmpty(item))
+  if (!items || items.length > MAX_ITEMS) {
     throw new AppError(
       "receipt.items.too_many",
       `Paling banyak ${MAX_ITEMS} barang dalam satu resit.`
@@ -32,9 +42,14 @@ export function parseItems(raw: unknown): ReceiptItem[] | null {
 }
 
 function parseItem(raw: Partial<ReceiptItemInput>): ReceiptItem {
-  const name = String(raw.name ?? "")
-    .replace(/[\s\p{C}]+/gu, " ")
-    .trim()
+  if (
+    [raw.name, raw.quantity, raw.price, raw.code].some(
+      (value: unknown) => value != null && typeof value !== "string"
+    )
+  ) {
+    throw new AppError("receipt.item.invalid", "Butiran barang ini tidak sah.")
+  }
+  const name = (raw.name ?? "").replace(/[\s\p{C}]+/gu, " ").trim()
   if (!name || name.length > 200) {
     throw new AppError("receipt.item.name", "Isi nama setiap barang.")
   }

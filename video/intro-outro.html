@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- Open in a browser to preview: ?clip=intro|outro&size=wide|tall. render.mjs turns it into video. -->
+<meta charset="utf-8" />
+<title>Kasih Bersama: intro and outro</title>
+<style>
+  @font-face {
+    font-family: Figtree;
+    src: url("figtree-latin.woff2");
+    font-weight: 300 900;
+  }
+  body {
+    margin: 0;
+    overflow: hidden;
+  }
+  svg {
+    display: block;
+    font-family: Figtree;
+  }
+</style>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+  const query = new URLSearchParams(location.search)
+  const clip = query.get("clip") ?? "intro"
+  const isTall = query.get("size") === "tall"
+  const [W, H] = isTall ? [1080, 1920] : [1920, 1080]
+  const GREEN = "#1f4d4b"
+  const PEACH = "#e8a87c"
+  const isIntro = clip === "intro"
+  const ink = isIntro ? GREEN : "#fff"
+
+  // The front shape is copied from src/app/icon.svg. The back one is a whole
+  // capsule here: the front one cuts its notch, so the gap is right in motion too.
+  const FRONT =
+    "M-18-14H0A14 14 0 0 1 14 0V9A5 5 0 0 1 9 14H-18A14 14 0 0 1-18-14Z"
+  const BACK = "M-14-18A14 14 0 0 1 14-18V0A14 14 0 0 1-14 0Z"
+  const GAP = 2.6
+
+  // Resting places. `s` is pixels per logo unit; the wide one keeps the
+  // proportions of public/brand/wordmark-1024.png.
+  const lift = isIntro ? 0 : isTall ? 130 : 90
+  const HERO = { x: W / 2, y: H / 2, s: isTall ? 11 : 10 }
+  const REST = isTall
+    ? { x: W / 2, y: H / 2 - 130 - lift, s: 7 }
+    : { x: 501, y: H / 2 - lift, s: 3.65 }
+  const NAME = isTall
+    ? { x: W / 2, y: H / 2 + 165 - lift, size: 128, anchor: "middle" }
+    : { x: 652, y: H / 2 + 50 - lift, size: 143, anchor: "start" }
+  const LINES = isIntro
+    ? []
+    : isTall
+      ? [
+          { text: "Urus hal keluarga di satu tempat,", y: 1130, size: 52 },
+          { text: "bersama-sama", y: 1200, size: 52 },
+          { text: "kasihbersama.com", y: 1330, size: 52, isAddress: true },
+        ]
+      : [
+          {
+            text: "Urus hal keluarga di satu tempat, bersama-sama",
+            y: 640,
+            size: 46,
+          },
+          { text: "kasihbersama.com", y: 735, size: 46, isAddress: true },
+        ]
+
+  const clamp = (n) => Math.min(1, Math.max(0, n))
+  const during = (t, from, to) => clamp((t - from) / (to - from))
+  const out = (p) => 1 - (1 - p) ** 4
+  const into = (p) => p ** 3
+  const inOut = (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2)
+  const mix = (a, b, p) => a + (b - a) * p
+  /** One heartbeat: a push that settles. */
+  const beat = (t, at) =>
+    t < at ? 0 : Math.exp(-6 * (t - at)) * Math.sin(13 * (t - at)) * 0.13
+
+  const TIMES = isIntro
+    ? { front: 0.1, back: 0.25, move: 1.55, name: 1.95, leave: 99, end: 4.2 }
+    : { front: 0.75, back: 0.9, name: 1.35, lines: 1.8, leave: 4.6, end: 6.6 }
+
+  const stage = document.getElementById("stage")
+  stage.setAttribute("width", W)
+  stage.setAttribute("height", H)
+  stage.setAttribute("viewBox", `0 0 ${W} ${H}`)
+  stage.innerHTML = `
+    <defs>
+      <mask id="notch" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800">
+        <rect x="-400" y="-400" width="800" height="800" fill="#fff"/>
+        <path id="cut" d="${FRONT}" fill="#000" stroke="#000" stroke-width="${GAP * 2}"/>
+      </mask>
+      <clipPath id="line"><rect x="0" y="${NAME.y - NAME.size}" width="${W}" height="${NAME.size * 1.12}"/></clipPath>
+    </defs>
+    <rect id="wipeBack" fill="${PEACH}" x="-6000" y="-1700" width="6000" height="3400" rx="1700"/>
+    <rect id="wipeFront" fill="${GREEN}" x="-6000" y="-1700" width="6000" height="3400" rx="1700"/>
+    <g clip-path="url(#line)"><g id="name" fill="${ink}" font-weight="700" font-size="${NAME.size}"></g></g>
+    <g id="lines" text-anchor="middle"></g>
+    <g id="mark"><g transform="translate(0 4.5) rotate(45)">
+      <g mask="url(#notch)"><path id="back" d="${BACK}" fill="${PEACH}"/></g>
+      <path id="front" d="${FRONT}" fill="${ink}"/>
+    </g></g>`
+  const $ = (id) => document.getElementById(id)
+  const place = (id, value) => $(id).setAttribute("transform", value)
+
+  function addText(parent, text, attributes) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "text")
+    for (const [key, value] of Object.entries(attributes))
+      node.setAttribute(key, value)
+    node.textContent = text
+    return parent.appendChild(node)
+  }
+
+  let letters = []
+  let lines = []
+  const ready = document.fonts.load(`700 100px Figtree`).then((fonts) => {
+    if (!fonts.length) throw new Error("Figtree did not load")
+    // Laid out once as a whole so each letter keeps its kerning.
+    const whole = addText($("name"), "Kasih Bersama", {
+      x: NAME.x,
+      y: NAME.y,
+      "text-anchor": NAME.anchor,
+      "letter-spacing": "-0.025em",
+    })
+    const spots = [..."Kasih Bersama"].map((letter, i) => ({
+      letter,
+      x: whole.getStartPositionOfChar(i).x,
+    }))
+    whole.remove()
+    letters = spots
+      .filter(({ letter }) => letter !== " ")
+      .map(({ letter, x }) => addText($("name"), letter, { x, y: NAME.y }))
+    lines = LINES.map(({ text, y, size, isAddress }) =>
+      addText($("lines"), text, {
+        x: W / 2,
+        y,
+        "font-size": size,
+        "font-weight": isAddress ? 700 : 500,
+        fill: isAddress ? PEACH : "#fff",
+      })
+    )
+  })
+
+  function draw(t) {
+    const T = TIMES
+    const { leave } = T
+
+    // Each half travels along its own length, from its own top corner.
+    const away = isIntro ? 175 : 330
+    const gone = into(during(t, leave + 1.35, leave + 1.85))
+    const front = -away * (1 - out(during(t, T.front, T.front + 0.85)) + gone)
+    const back = -away * (1 - out(during(t, T.back, T.back + 0.95)) + gone)
+    place("front", `translate(${front} 0)`)
+    place("cut", `translate(${front} 0)`)
+    place("back", `translate(0 ${back})`)
+
+    const rested = isIntro
+      ? inOut(during(t, T.move, T.move + 0.75))
+      : 1 - inOut(during(t, leave + 0.15, leave + 0.85))
+    const pulse = 1 + beat(t, isIntro ? 0.95 : leave + 0.85)
+    const at = (key) => mix(HERO[key], REST[key], rested)
+    place("mark", `translate(${at("x")} ${at("y")}) scale(${at("s") * pulse})`)
+
+    letters.forEach((letter, i) => {
+      const rise = out(during(t, T.name + i * 0.035, T.name + i * 0.035 + 0.7))
+      const drop = into(during(t, leave + i * 0.012, leave + i * 0.012 + 0.3))
+      letter.setAttribute(
+        "transform",
+        `translate(0 ${NAME.size * 1.15 * (1 - rise + drop)})`
+      )
+    })
+    lines.forEach((line, i) => {
+      const from = T.lines + i * 0.18
+      const shown = out(during(t, from, from + 0.7))
+      line.setAttribute("opacity", shown * (1 - during(t, leave, leave + 0.25)))
+      line.setAttribute("transform", `translate(0 ${28 * (1 - shown)})`)
+    })
+
+    // The same two halves, huge, close over whatever was on screen.
+    const reach = isIntro ? 0 : 4200
+    const sweep = (from) => reach * inOut(during(t, from, from + 0.8))
+    place("wipeBack", `translate(${W} 0) rotate(135) translate(${sweep(0)} 0)`)
+    place("wipeFront", `rotate(45) translate(${sweep(0.12)} 0)`)
+    for (const id of ["wipeBack", "wipeFront"])
+      $(id).setAttribute("visibility", isIntro ? "hidden" : "visible")
+  }
+
+  window.clip = { ready, draw, seconds: TIMES.end, width: W, height: H }
+
+  if (!query.has("render"))
+    ready.then(() => {
+      stage.setAttribute("width", "100%")
+      stage.setAttribute("height", "100%")
+      stage.style.height = "100vh"
+      const start = performance.now()
+      const tick = (now) => {
+        draw((Math.max(0, now - start) / 1000) % (TIMES.end + 0.5))
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+</script>

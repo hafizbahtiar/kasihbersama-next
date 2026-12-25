@@ -250,6 +250,7 @@ CREATE TABLE `personal_tasks` (
 );
 --> statement-breakpoint
 CREATE INDEX `personal_tasks_owner_idx` ON `personal_tasks` (`owner_id`,`completed_at`);--> statement-breakpoint
+CREATE INDEX `personal_tasks_paid_idx` ON `personal_tasks` (`owner_id`,`paid_on`);--> statement-breakpoint
 CREATE UNIQUE INDEX `personal_tasks_photo_id_key` ON `personal_tasks` (`photo_id`);--> statement-breakpoint
 CREATE TABLE `tasks` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -295,6 +296,7 @@ CREATE TABLE `tasks` (
 );
 --> statement-breakpoint
 CREATE INDEX `tasks_circle_idx` ON `tasks` (`circle_id`,`completed_at`);--> statement-breakpoint
+CREATE INDEX `tasks_paid_idx` ON `tasks` (`circle_id`,`paid_on`);--> statement-breakpoint
 CREATE INDEX `tasks_person_idx` ON `tasks` (`person_id`);--> statement-breakpoint
 CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> statement-breakpoint
 CREATE INDEX `tasks_created_by_idx` ON `tasks` (`created_by`);--> statement-breakpoint
@@ -501,7 +503,12 @@ CREATE TABLE `ai_settings` (
 	`is_active` integer DEFAULT true NOT NULL,
 	`provider` text NOT NULL,
 	`model` text NOT NULL,
-	`reasoning` text NOT NULL
+	`reasoning` text NOT NULL,
+	CONSTRAINT "ai_settings_is_active_valid" CHECK("ai_settings"."is_active" in (0, 1)),
+	CONSTRAINT "ai_settings_use_length" CHECK(length("ai_settings"."use") between 1 and 40),
+	CONSTRAINT "ai_settings_provider_length" CHECK(length("ai_settings"."provider") between 1 and 40),
+	CONSTRAINT "ai_settings_model_length" CHECK(length("ai_settings"."model") between 1 and 100),
+	CONSTRAINT "ai_settings_reasoning_valid" CHECK("ai_settings"."reasoning" in ('off', 'low', 'medium', 'high', 'xhigh', 'max'))
 );
 --> statement-breakpoint
 CREATE TABLE `postcodes` (
@@ -516,6 +523,20 @@ CREATE TABLE `postcodes` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `postcodes_place_key` ON `postcodes` (`postcode`,lower("city"),`state`);--> statement-breakpoint
+CREATE TABLE `system_events` (
+	`id` text PRIMARY KEY NOT NULL,
+	`actor_id` text,
+	`action` text NOT NULL,
+	`user_id` text,
+	`subject` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
+	CONSTRAINT "system_events_action_valid" CHECK("system_events"."action" in ('account_suspended', 'account_restored', 'circle_erased', 'ai_changed'))
+);
+--> statement-breakpoint
+CREATE INDEX `system_events_actor_idx` ON `system_events` (`actor_id`);--> statement-breakpoint
+CREATE INDEX `system_events_user_idx` ON `system_events` (`user_id`);--> statement-breakpoint
 CREATE TABLE `vehicle_brands` (
 	`id` text PRIMARY KEY NOT NULL,
 	`type` text NOT NULL,

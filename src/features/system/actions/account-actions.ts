@@ -14,7 +14,7 @@ export async function setSuspendedAction(id: string, isSuspended: boolean) {
   )
 }
 
-export async function eraseCircleAction(id: string) {
+export async function eraseCircleAction(id: string, name: string) {
   const user = await requireUser("/system/circles")
-  return toActionResult(() => getDeletedCircleService().erase(user, id))
+  return toActionResult(() => getDeletedCircleService().erase(user, id, name))
 }

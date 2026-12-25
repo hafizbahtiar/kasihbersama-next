@@ -63,13 +63,16 @@ export function recordChange(
   return recordChanges(db, [change], condition, apply)
 }
 
-/** The same for one change in several circles: all of them, or none. */
+/** The same for one change in several circles: all of them, or none. False without any. */
 export async function recordChanges(
   db: Database,
   changes: Change[],
   condition: SQL,
   apply: (recorded: SQL) => BatchItem<"sqlite">[]
 ) {
+  if (!changes.length) {
+    return false
+  }
   const rows = changes.map((change) => ({ id: crypto.randomUUID(), ...change }))
   const recorded = sql`exists (select 1 from circle_events e where e.id = ${rows[0].id})`
   const [events] = await db.batch([

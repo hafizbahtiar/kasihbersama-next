@@ -44,28 +44,20 @@ export class D1PostcodeRepository implements PostcodeRepository {
     return added.length > 0
   }
 
-  async update(id: string, place: PostcodeInput) {
-    const taken = await this.db
+  async update(id: string, { postcode, city, state }: PostcodeInput) {
+    // The unique index refuses a place that is taken, also for two at once.
+    const saved = await this.db.all(sql`
+      update or ignore ${postcodes}
+      set postcode = ${postcode}, city = ${city}, state = ${state}
+      where id = ${id} returning id`)
+    if (saved.length) {
+      return "saved"
+    }
+    const existing = await this.db
       .select({ id: postcodes.id })
       .from(postcodes)
-      .where(
-        and(
-          eq(postcodes.postcode, place.postcode),
-          sql`lower(${postcodes.city}) = lower(${place.city})`,
-          eq(postcodes.state, place.state),
-          sql`${postcodes.id} <> ${id}`
-        )
-      )
-      .get()
-    if (taken) {
-      return "taken"
-    }
-    const saved = await this.db
-      .update(postcodes)
-      .set(place)
       .where(eq(postcodes.id, id))
-      .returning({ id: postcodes.id })
-    return saved.length ? "saved" : "missing"
+    return existing.length ? "taken" : "missing"
   }
 
   async setActive(id: string, isActive: boolean) {

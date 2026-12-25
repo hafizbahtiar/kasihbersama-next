@@ -4,10 +4,17 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
 import type { AccountRepository } from "../repositories/account-repository.ts"
-import { notListed, parseActive, requireSuperAdmin } from "./access.ts"
+import {
+  limitChanges,
+  notListed,
+  parseActive,
+  requireSuperAdmin,
+  type Limiter,
+} from "./access.ts"
 
 type Dependencies = {
   repository: AccountRepository
+  limiter: Limiter
   getMailer: () => Mailer
   appUrl: string
   /** Runs after the answer is sent. A failed email undoes nothing. */
@@ -31,6 +38,7 @@ export class AccountService {
   async setSuspended(user: AuthUser, id: unknown, isSuspended: unknown) {
     requireSuperAdmin(user)
     const suspend = parseActive(isSuspended)
+    await limitChanges(this.deps.limiter, user)
     const account = await this.deps.repository.find(asId(id))
     if (!account) {
       throw notListed()
@@ -51,7 +59,7 @@ export class AccountService {
       )
     }
     // An address nobody confirmed may be a stranger's.
-    if (account.status !== "unverified") {
+    if (account.isEmailVerified) {
       this.tell(account.email, suspend)
     }
   }

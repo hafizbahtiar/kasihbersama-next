@@ -193,9 +193,14 @@ export class D1VehicleRepository implements VehicleRepository {
   }
 
   async add(ownerId: string, vehicle: StoredVehicle, id: string) {
-    await saveOnce(async () => {
-      await this.db.insert(vehicles).values({ id, ownerId, ...vehicle })
-    }, undefined)
+    await saveOnce(
+      this.db,
+      { table: vehicles, id, isOwn: eq(vehicles.ownerId, ownerId) },
+      async () => {
+        await this.db.insert(vehicles).values({ id, ownerId, ...vehicle })
+      },
+      undefined
+    )
   }
 
   async listCatalogIds(id: string) {
@@ -258,11 +263,20 @@ export class D1VehicleRepository implements VehicleRepository {
     service: VehicleServiceInput,
     id: string
   ) {
-    await saveOnce(async () => {
-      await this.db
-        .insert(vehicleServices)
-        .values({ id, vehicleId, ...service })
-    }, undefined)
+    await saveOnce(
+      this.db,
+      {
+        table: vehicleServices,
+        id,
+        isOwn: eq(vehicleServices.vehicleId, vehicleId),
+      },
+      async () => {
+        await this.db
+          .insert(vehicleServices)
+          .values({ id, vehicleId, ...service })
+      },
+      undefined
+    )
   }
 
   async updateService(

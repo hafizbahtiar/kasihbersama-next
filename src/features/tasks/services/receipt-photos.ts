@@ -1,7 +1,7 @@
 import type { FileStore } from "../../../infrastructure/storage/file-store.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
-import { readJpeg } from "../../../shared/lib/read-jpeg.ts"
+import { mayBeJpeg, readJpeg } from "../../../shared/lib/read-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type {
   PhotoOwner,
@@ -29,7 +29,7 @@ const folderOf = (owner: PhotoOwner) =>
 const keyOf = (owner: PhotoOwner, photoId: string) =>
   `${folderOf(owner)}${photoId}.jpg`
 
-/** The pictures of receipts. Each has its own id, so a browser may keep it. */
+/** The pictures of receipts. Each has its own id. */
 export class ReceiptPhotos {
   private readonly deps: Dependencies
 
@@ -76,7 +76,10 @@ export class ReceiptPhotos {
         }
       }
     } catch (cause) {
-      logError(`Receipt pictures ${ids.join(", ")} may still be stored:`, cause)
+      logError(
+        `May still be stored, to delete by hand: ${ids.map((id) => keyOf(owner, id)).join(", ")}`,
+        cause
+      )
     }
   }
 
@@ -97,12 +100,9 @@ export class ReceiptPhotos {
   }
 
   private async store(user: AuthUser, owner: PhotoOwner, picture: unknown) {
-    const content = await readJpeg(picture)
-    if (!content) {
-      throw new AppError(
-        "receipt.photo.invalid",
-        "Gambar resit ini tidak boleh digunakan."
-      )
+    // Counted before it is opened, which costs time and memory.
+    if (!mayBeJpeg(picture)) {
+      throw invalid()
     }
     if (
       !(await this.deps.limiter.allow(`receipt:photo:${user.id}`, 100, DAY))
@@ -112,8 +112,18 @@ export class ReceiptPhotos {
         "Had gambar hari ini sudah dicapai. Cuba lagi esok."
       )
     }
+    const content = await readJpeg(picture)
+    if (!content) {
+      throw invalid()
+    }
     const photoId = crypto.randomUUID()
     await this.deps.files.put(keyOf(owner, photoId), content)
     return photoId
   }
 }
+
+const invalid = () =>
+  new AppError(
+    "receipt.photo.invalid",
+    "Gambar resit ini tidak boleh digunakan."
+  )

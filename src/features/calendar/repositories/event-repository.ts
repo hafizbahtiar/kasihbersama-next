@@ -1,12 +1,16 @@
 import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import type { FamilyEvent, FamilyEventInput } from "../types/calendar.ts"
 
-/** `subject` is what the history says about it. */
-export type EventChange = { actor: MemberRef; id: string; subject: string }
+/** `event`: as the service saw it. `subject` is what the history says about it. */
+export type EventChange = {
+  actor: MemberRef
+  event: FamilyEvent
+  subject: string
+}
 
 /**
  * Changes answer false, and do nothing, as in `CircleRepository`: in every
- * circle they name, or in none.
+ * circle they name, or in none, and only while each event is still as seen.
  */
 export interface EventRepository {
   /**

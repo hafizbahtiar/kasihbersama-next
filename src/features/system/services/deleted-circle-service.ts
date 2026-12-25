@@ -1,11 +1,19 @@
+import { AppError } from "../../../shared/lib/app-error.ts"
+import { logError } from "../../../shared/lib/log-error.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
 import type { DeletedCircleRepository } from "../repositories/deleted-circle-repository.ts"
-import { notListed, requireSuperAdmin } from "./access.ts"
+import {
+  limitChanges,
+  notListed,
+  requireSuperAdmin,
+  type Limiter,
+} from "./access.ts"
 
 type Dependencies = {
   repository: DeletedCircleRepository
   photos: { eraseCircle(circleId: string): Promise<void> }
+  limiter: Limiter
 }
 
 /** Deleting a circle only closes it. This erases one for good, when asked to. */
@@ -21,17 +29,35 @@ export class DeletedCircleService {
     return this.deps.repository.list()
   }
 
-  async erase(user: AuthUser, id: unknown) {
+  /** `typedName`: the circle's name, typed to be sure it is the right one. */
+  async erase(user: AuthUser, rawId: unknown, typedName: unknown) {
     requireSuperAdmin(user)
-    const circle = await this.deps.repository.find(asId(id))
-    if (!circle) {
+    await limitChanges(this.deps.limiter, user)
+    const { repository, photos } = this.deps
+    const id = asId(rawId)
+    const circle = await repository.find(id)
+    if (circle && asId(typedName).trim() !== circle.name.trim()) {
+      throw new AppError(
+        "system.circle.name",
+        "Nama circle tidak sama. Taip nama itu seperti yang dipaparkan."
+      )
+    }
+    // The database first: it checks the role again, and a picture cannot come
+    // back. Erased before, it is asked again for the pictures only.
+    const isErased = circle
+      ? await repository.erase(user.id, id)
+      : await repository.wasErased(user.id, id)
+    if (!isErased) {
       throw notListed()
     }
-    // Pictures first: if they fail, the circle is still listed to try again,
-    // while without its row nobody would know they are there.
-    await this.deps.photos.eraseCircle(circle.id)
-    if (!(await this.deps.repository.erase(user.id, circle.id))) {
-      throw notListed()
+    try {
+      await photos.eraseCircle(id)
+    } catch (cause) {
+      logError(`Pictures of the erased circle ${id} are still stored:`, cause)
+      throw new AppError(
+        "system.circle.pictures",
+        "Circle ini sudah dipadam, tetapi gambarnya belum. Tekan sekali lagi."
+      )
     }
   }
 }

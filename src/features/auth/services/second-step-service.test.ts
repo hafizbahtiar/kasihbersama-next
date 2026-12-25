@@ -649,3 +649,25 @@ test("with an app connected, account changes need its code too", async () => {
   await assert.rejects(change(setup.backupCodes[0]), INVALID)
   assert.ok(await auth.currentUser(await change(appCode(setup))))
 })
+
+test("one unreadable app does not keep its owner from the others", async (t) => {
+  t.mock.method(console, "error", () => {})
+  const { setup } = await setUp()
+  const [app] = await db.select().from(authenticators)
+  await db.insert(authenticators).values({
+    ...app,
+    id: "0-broken",
+    name: "Lama",
+    sealedSecret: "x",
+    createdAt: new Date(0),
+  })
+  await second.confirm(await login(), appCode(setup))
+
+  // None can be read: say so, instead of calling a right code wrong.
+  await db.update(authenticators).set({ sealedSecret: "x" })
+  await assert.rejects(
+    second.confirm(await login(), appCode(setup, 1)),
+    code("auth.second_step.unreadable")
+  )
+  await second.confirm(await login(), setup.backupCodes[0])
+})

@@ -23,5 +23,18 @@ export type TaxProfile = TaxProfileInput & {
   checkedAt: Date | null
 }
 
+/** For the table: enough to know which one, not enough to use it. */
+export type TaxProfileSummary = Pick<
+  TaxProfile,
+  "id" | "idType" | "name" | "checkedAt"
+> & {
+  /** Its first and last characters. */
+  tin: string
+  /** Whether LHDN can be asked about it. */
+  hasBoth: boolean
+  /** False when its numbers were sealed with a key that is lost. */
+  isReadable: boolean
+}
+
 /** Oneself and a few businesses. */
 export const MAX_TAX_PROFILES = 5

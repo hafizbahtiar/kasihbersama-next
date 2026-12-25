@@ -42,6 +42,8 @@ export class D1PersonRepository implements PersonRepository {
   ) {
     const { circleId, userId: actorId } = actor
     return saveOnce(
+      this.db,
+      { table: persons, id, isOwn: eq(persons.circleId, circleId) },
       () =>
         recordChange(
           this.db,

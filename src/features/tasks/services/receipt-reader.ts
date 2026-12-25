@@ -1,7 +1,7 @@
 import type { AiModel } from "../../../infrastructure/ai/ai-model.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
-import { readJpeg } from "../../../shared/lib/read-jpeg.ts"
+import { mayBeJpeg, readJpeg } from "../../../shared/lib/read-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { readReceiptAnswer, RECEIPT_PROMPT } from "../lib/receipt-answer.ts"
 
@@ -31,23 +31,21 @@ export class ReceiptReader {
         "Bacaan resit belum dihidupkan. Isi borang ini sendiri."
       )
     }
+    // Counted before the picture is opened, which costs time and memory.
+    if (!mayBeJpeg(picture)) {
+      throw invalid()
+    }
+    if (!(await limiter.allow(`receipt:read:${user.id}`, 20, DAY))) {
+      throw tooMany()
+    }
     const content = await readJpeg(picture)
     if (!content) {
-      throw new AppError(
-        "receipt.photo.invalid",
-        "Gambar resit ini tidak boleh digunakan."
-      )
+      throw invalid()
     }
-    // Each one is paid for: the second limit is for everyone together, so many
-    // new accounts cannot spend it all.
-    if (
-      !(await limiter.allow(`receipt:read:${user.id}`, 20, DAY)) ||
-      !(await limiter.allow("receipt:read", 300, DAY))
-    ) {
-      throw new AppError(
-        "rate_limit.exceeded",
-        "Had bacaan resit hari ini sudah dicapai. Isi borang ini sendiri."
-      )
+    // Each one is paid for. This limit is for everyone together, so many new
+    // accounts cannot spend it all.
+    if (!(await limiter.allow("receipt:read", 300, DAY))) {
+      throw tooMany()
     }
     const answer = await model
       .complete({
@@ -80,6 +78,18 @@ export class ReceiptReader {
     return draft
   }
 }
+
+const invalid = () =>
+  new AppError(
+    "receipt.photo.invalid",
+    "Gambar resit ini tidak boleh digunakan."
+  )
+
+const tooMany = () =>
+  new AppError(
+    "rate_limit.exceeded",
+    "Had bacaan resit hari ini sudah dicapai. Isi borang ini sendiri."
+  )
 
 const unreadable = () =>
   new AppError(

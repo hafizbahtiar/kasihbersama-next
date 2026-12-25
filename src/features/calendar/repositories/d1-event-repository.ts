@@ -84,6 +84,12 @@ export class D1EventRepository implements EventRepository {
       userId,
     }))
     return saveOnce(
+      this.db,
+      {
+        table: calendarEvents,
+        id,
+        isOwn: eq(calendarEvents.createdBy, actors[0].userId),
+      },
       () =>
         recordChanges(
           this.db,
@@ -124,7 +130,10 @@ export class D1EventRepository implements EventRepository {
     apply: (isChanged: SQL) => BatchItem<"sqlite">
   ) {
     const refs = JSON.stringify(
-      changes.map(({ actor, id }) => ({ id, circleId: actor.circleId }))
+      changes.map(({ actor, event }) => ({
+        ...event,
+        circleId: actor.circleId,
+      }))
     )
     return recordChanges(
       this.db,
@@ -138,6 +147,12 @@ export class D1EventRepository implements EventRepository {
         select 1 from json_each(${refs}) r where not exists (
           select 1 from calendar_events v where v.id = r.value->>'id'
             and v.circle_id = r.value->>'circleId'
+            and v.title = r.value->>'title' and v.day = r.value->>'day'
+            and v.starts_at is r.value->>'startsAt'
+            and v.ends_on is r.value->>'endsOn'
+            and v.ends_at is r.value->>'endsAt'
+            and v.place is r.value->>'place' and v.label is r.value->>'label'
+            and v.notes is r.value->>'notes' and v.repeat is r.value->>'repeat'
         )
       )`,
       (recorded) => [

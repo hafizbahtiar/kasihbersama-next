@@ -13,6 +13,12 @@ export async function listTaxProfilesAction() {
   return toActionResult(() => getTaxProfileService().list(user))
 }
 
+/** The numbers of one, only when they are needed. */
+export async function getTaxProfileAction(id: string) {
+  const user = await requireUser("/profile")
+  return toActionResult(() => getTaxProfileService().get(user, id))
+}
+
 export async function addTaxProfileAction(
   input: TaxProfileInput,
   newId: string

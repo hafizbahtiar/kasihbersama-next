@@ -6,6 +6,7 @@ import type { Database } from "../../../infrastructure/database/client.ts"
 import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
 import {
   personalTasks,
+  rateLimits,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
@@ -268,4 +269,24 @@ test("own receipts and their photos are only their owner's", async () => {
   assert.equal(files.size, 1)
   await service.removePayment(owner, id, payment)
   assert.equal(files.size, 0)
+})
+
+test("changes to one's own have a limit too", async () => {
+  await service.add(owner, input())
+  const [{ id }] = await service.list(owner)
+  await db.insert(rateLimits).values({
+    key: `task:change:${owner.id}`,
+    count: 500,
+    resetsAt: new Date(Date.now() + 60_000),
+  })
+  for (const change of [
+    () => service.edit(owner, id, input(), null),
+    () => service.complete(owner, id, null),
+    () => service.reopen(owner, id),
+    () => service.editPayment(owner, id, null, null),
+    () => service.removePayment(owner, id, null),
+    () => service.remove(owner, id),
+  ]) {
+    await assert.rejects(change, /Had hari ini/)
+  }
 })

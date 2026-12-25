@@ -125,6 +125,12 @@ export class D1TaskRepository implements TaskRepository {
     const { category, paidOn = null, photoId = null, isReceipt } = input
     const { completedAt, completedBy = null, items, details } = input
     return saveOnce(
+      this.db,
+      {
+        table: tasks,
+        id,
+        isOwn: and(eq(tasks.circleId, circleId), eq(tasks.createdBy, actorId)),
+      },
       () =>
         recordChange(
           this.db,
@@ -231,6 +237,7 @@ export class D1TaskRepository implements TaskRepository {
   private isUnchanged(circleId: string, task: Task) {
     const { id, assigneeId, dueOn, completedAt } = task
     const { isBill, amountSen, paidOn, category, photoId } = task
+    const { title, personId, dueAt, repeat, weekdays, repeatFrom } = task
     return sql`exists (
       select 1 from tasks t where t.id = ${id} and t.circle_id = ${circleId}
         and t.assignee_id is ${assigneeId} and t.due_on is ${dueOn}
@@ -239,6 +246,10 @@ export class D1TaskRepository implements TaskRepository {
         and t.paid_on is ${paidOn} and t.category is ${category}
         and t.photo_id is ${photoId} and t.items is ${asJson(task.items)}
         and t.details is ${asJson(task.details)}
+        and t.title = ${title} and t.person_id is ${personId}
+        and t.due_at is ${dueAt} and t.repeat is ${repeat}
+        and t.weekdays is ${weekdays} and t.repeat_from is ${repeatFrom}
+        and t.is_receipt = ${Number(task.isReceipt)}
     )`
   }
 }

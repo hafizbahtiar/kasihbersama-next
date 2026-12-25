@@ -111,10 +111,7 @@ export class TaskService {
       rawInput
     )
     if (!(await this.deps.limiter.allow(`task:add:${user.id}`, 200, DAY))) {
-      throw new AppError(
-        "rate_limit.exceeded",
-        "Had hari ini sudah dicapai. Cuba lagi esok."
-      )
+      throw tooMany()
     }
     const subject = [
       input.title,
@@ -142,7 +139,7 @@ export class TaskService {
     rawInput: unknown,
     rawSeen: unknown
   ) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     const seen = (rawSeen ?? {}) as Partial<SeenTask>
     if (
@@ -189,7 +186,7 @@ export class TaskService {
 
   /** "Saya buat". Only a task nobody has: of two people, one gets it. */
   async take(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     if (task.assigneeId) {
       throw new AppError("task.taken", "Tugasan ini sudah diambil orang lain.")
@@ -207,7 +204,8 @@ export class TaskService {
 
   /**
    * Anyone who does tasks may, not only whoever has it: families help out.
-   * `seenDueOn` keeps a second press from finishing the next date as well.
+   * `seenDueOn` keeps a second press from finishing the next date as well. A
+   * date still to come is fine: bills are often paid early.
    * Answers with that next date, or null when it does not repeat. A bill needs
    * `rawPayment`, what was paid and when.
    */
@@ -218,7 +216,7 @@ export class TaskService {
     seenDueOn: unknown,
     rawPayment?: unknown
   ) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     if (task.dueOn !== seenDueOn) {
       throw changed()
@@ -260,7 +258,7 @@ export class TaskService {
   }
 
   async reopen(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     const task = await this.find(actor.circleId, taskId)
     if (!task.completedAt) {
       throw changed()
@@ -289,10 +287,7 @@ export class TaskService {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const receipt = parseReceipt(raw)
     if (!(await this.deps.limiter.allow(`task:add:${user.id}`, 200, DAY))) {
-      throw new AppError(
-        "rate_limit.exceeded",
-        "Had hari ini sudah dicapai. Cuba lagi esok."
-      )
+      throw tooMany()
     }
     await this.deps.photos.replace(
       user,
@@ -328,7 +323,7 @@ export class TaskService {
     rawSeen: unknown,
     raw: unknown
   ) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     const task = await this.findPayment(actor.circleId, taskId, rawSeen)
     if (task.isReceipt) {
       this.mustManage(actor, task)
@@ -369,15 +364,23 @@ export class TaskService {
     taskId: unknown,
     rawSeen: unknown
   ) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     const task = await this.findPayment(actor.circleId, taskId, rawSeen)
     await this.discard(actor, task)
   }
 
   /** Whoever added it, or the owner and admins. */
   async remove(user: AuthUser, circleId: unknown, taskId: unknown) {
-    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const actor = await this.toChange(user, circleId)
     await this.discard(actor, await this.find(actor.circleId, taskId))
+  }
+
+  /** Counted before anything else: every change fills the circle's history. */
+  private async toChange(user: AuthUser, circleId: unknown) {
+    if (!(await this.deps.limiter.allow(`task:change:${user.id}`, 500, DAY))) {
+      throw tooMany()
+    }
+    return requireHelper(this.deps.circles, user, circleId)
   }
 
   private async discard(actor: MemberRef, task: Task) {
@@ -454,6 +457,12 @@ export class TaskService {
     return { input, person, assignee }
   }
 }
+
+const tooMany = () =>
+  new AppError(
+    "rate_limit.exceeded",
+    "Had hari ini sudah dicapai. Cuba lagi esok."
+  )
 
 const describeBill = ({
   amountSen,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { after, before, beforeEach, test } from "node:test"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
@@ -889,4 +889,44 @@ test("a missed weekly bill is still owed; a missed school run is over", () => {
   }
   assert.equal(nextDueOn(rule, "2026-12-25"), "2026-12-28")
   assert.equal(nextDueOn({ ...rule, isBill: true }, "2026-12-25"), "2026-12-14")
+})
+
+test("changes have a limit of their own, on every way to make one", async () => {
+  const id = await add(owner)
+  await db.insert(rateLimits).values({
+    key: `task:change:${owner.id}`,
+    count: 500,
+    resetsAt: new Date(Date.now() + 60_000),
+  })
+  const [adding, ...changes] = attempts(owner, circleId, id)
+  await refusedAll(
+    [
+      ...changes,
+      service.editPayment(owner, circleId, id, null, null),
+      service.removePayment(owner, circleId, id, null),
+    ],
+    code("rate_limit.exceeded")
+  )
+  await adding
+  // Someone else's are not counted with them.
+  await service.take(helper, circleId, id)
+})
+
+test("busy receipts do not push role changes out of the history", async () => {
+  await db.insert(circleEvents).values(
+    Array.from({ length: 9 }, () => ({
+      circleId,
+      action: "receipt_added" as const,
+      subject: "x",
+    }))
+  )
+  await db.run(sql`insert into circle_events (id, circle_id, action, subject, created_at)
+    select lower(hex(randomblob(16))), circle_id, action, subject, ${Date.now() + 1000}
+    from circle_events a, (select 1 from circle_events limit 9), (select 1 from circle_events limit 9)
+    where action = 'receipt_added'`)
+  const events = await circleRepository.listEvents(circleId)
+  assert.ok(events.some(({ action }) => action === "created"))
+  assert.ok(
+    events.filter(({ action }) => action === "receipt_added").length === 200
+  )
 })

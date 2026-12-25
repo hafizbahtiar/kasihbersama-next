@@ -98,6 +98,12 @@ const addCircle = async (id: string, members: [string, string][]) => {
 async function fill() {
   const own = { user_id: "along", created_at: 1 }
   const mine = { owner_id: "along", created_at: 1 }
+  await into("system_events", {
+    ...own,
+    id: "se",
+    actor_id: "along",
+    action: "account_restored",
+  })
   await into("sessions", { ...own, id: "s", client: "web", expires_at: 9e12 })
   await into("user_credentials", { user_id: "along", password_hash: "x" })
   await into("authenticators", {

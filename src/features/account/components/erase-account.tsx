@@ -89,7 +89,8 @@ export function EraseAccount({
             onClose={() => setIsOpen(false)}
             onSubmit={async (form) => {
               await unwrap(eraseAccountAction(readProof(form)))
-              openAsNewSession("/account-deleted")
+              // Once the form counts as saved, or the browser asks to stay.
+              setTimeout(() => openAsNewSession("/account-deleted"))
             }}
           >
             <ProofFields hasSecondStep={hasSecondStep} />

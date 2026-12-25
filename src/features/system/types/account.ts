@@ -7,6 +7,8 @@ export type AccountRow = {
   email: string
   status: AccountStatus
   isSuperAdmin: boolean
+  /** Also of a suspended one, whose status does not say. */
+  isEmailVerified: boolean
   createdAt: Date
 }
 
