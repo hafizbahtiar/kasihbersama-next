@@ -48,6 +48,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table"
+import { useOpenFromAddress } from "@/shared/hooks/use-open-from-address"
 import { cn } from "@/shared/lib/utils"
 
 const dataTableFeatures = tableFeatures({
@@ -85,6 +86,8 @@ interface DataTableProps<TData extends RowData> extends TableViewProps<TData> {
    * this title. Those with a page have `rowHref`.
    */
   detailTitle?: (row: TData) => string
+  /** Whether `?open=<row id>` in the address opens that row's details. */
+  opensFromAddress?: boolean
 }
 
 /**
@@ -93,12 +96,18 @@ interface DataTableProps<TData extends RowData> extends TableViewProps<TData> {
  */
 export function DataTable<TData extends RowData>({
   detailTitle,
+  opensFromAddress,
   ...props
 }: DataTableProps<TData>) {
   const [opened, setOpened] = useState<OpenedRow>()
   return (
     <>
-      <TableView {...props} detailTitle={detailTitle} onDetails={setOpened} />
+      <TableView
+        {...props}
+        detailTitle={detailTitle}
+        opensFromAddress={opensFromAddress}
+        onDetails={setOpened}
+      />
       <DialogPresence>
         {opened ? (
           <RowDetails row={opened} onClose={() => setOpened(undefined)} />
@@ -149,6 +158,7 @@ function TableView<TData extends RowData>({
   rowHref,
   onRowOpen,
   detailTitle,
+  opensFromAddress,
   onDetails,
   columns,
   data,
@@ -275,6 +285,15 @@ function TableView<TData extends RowData>({
       actions: cells.find(({ id }) => id === "action")?.value,
     })
   }
+  useOpenFromAddress((id) => {
+    // Not only this page of the table.
+    const row = opensFromAddress
+      ? table.getCoreRowModel().rows.find((each) => each.id === id)
+      : undefined
+    if (row) {
+      openRow(row)
+    }
+  })
   const canOpen = Boolean(rowHref ?? onRowOpen ?? detailTitle)
 
   const sourceEmpty = data.length === 0 && !isLoading && !errorMessage

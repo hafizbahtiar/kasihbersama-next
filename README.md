@@ -63,19 +63,20 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 
 ## What works today
 
-| Feature    | Does                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| `website`  | Public home page, privacy policy and terms                                                 |
-| `auth`     | Register, log in, reset or change password, change email, two-step login, passkeys         |
-| `circles`  | Family circles, invitations, four roles, handing over ownership, history                   |
-| `persons`  | Profiles of the family, with or without an account                                         |
-| `tasks`    | What needs doing, once or every week, month or year, for whom, by when, by whom            |
-| `calendar` | One calendar of all that has a date, in every circle and for oneself, with public holidays |
-| `profile`  | A person's own name, phone, birth date and addresses; circles see what they allow          |
-| `vehicles` | A person's own vehicles, their papers and services, and which circle sees what             |
-| `system`   | Brands, models, variants and postcodes, which only super admins change                     |
-| `plans`    | What someone may have, such as three circles, ready for paid plans later                   |
-| `shell`    | The frame around signed-in pages: sidebar, header and content card                         |
+| Feature     | Does                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `website`   | Public home page, privacy policy and terms                                                 |
+| `auth`      | Register, log in, reset or change password, change email, two-step login, passkeys         |
+| `circles`   | Family circles, invitations, four roles, handing over ownership, history                   |
+| `persons`   | Profiles of the family, with or without an account                                         |
+| `tasks`     | What needs doing, once or every week, month or year, for whom, by when, by whom            |
+| `calendar`  | One calendar of all that has a date, in every circle and for oneself, with public holidays |
+| `profile`   | A person's own name, phone, birth date and addresses; circles see what they allow          |
+| `vehicles`  | A person's own vehicles, their papers and services, and which circle sees what             |
+| `reminders` | The bell in the header: what is late, due today or soon, worked out from stored dates      |
+| `system`    | Brands, models, variants and postcodes, which only super admins change                     |
+| `plans`     | What someone may have, such as three circles, ready for paid plans later                   |
+| `shell`     | The frame around signed-in pages: sidebar, header and content card                         |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change

@@ -296,6 +296,7 @@ export function TasksTable({
         data={tasks}
         getRowId={(task) => task.id}
         detailTitle={(task) => task.title}
+        opensFromAddress={view === "mine"}
         pageSize={10}
         toolbarStart={summary}
         paginate={!summary}

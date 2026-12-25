@@ -1,14 +1,23 @@
-import type { ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
 import { cookies } from "next/headers"
 
+import type { AuthUser } from "@/features/auth/types/auth"
+import type { CircleSummary } from "@/features/circles/types/circle"
 import { getCurrentUser } from "@/features/auth/services/session"
 import { getCircleService } from "@/features/circles/services"
 import { planOf } from "@/features/plans/lib/plan"
+import { ReminderBell } from "@/features/reminders/components/reminder-bell"
+import { gatherReminders } from "@/features/reminders/services"
 import { AppShell } from "@/features/shell/components/app-shell"
 import {
   parseSidebarWidth,
   SIDEBAR_WIDTH_COOKIE,
 } from "@/features/shell/lib/sidebar-width"
+
+async function Reminders(props: { user: AuthUser; circles: CircleSummary[] }) {
+  const reminders = await gatherReminders(props.user, props.circles)
+  return <ReminderBell reminders={reminders} asOf={new Date().getTime()} />
+}
 
 /** Only the frame. Each page calls `requireUser` for itself. */
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -32,6 +41,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       circles={circles.map(({ id, name, role }) => ({ id, name, role }))}
       canCreateCircle={circles.length < planOf(user).circles}
       defaultOpen={jar.get("sidebar_state")?.value !== "false"}
+      headerEnd={
+        // Sent after the page, which must not wait for it.
+        <Suspense>
+          <Reminders user={user} circles={circles} />
+        </Suspense>
+      }
       defaultWidth={parseSidebarWidth(jar.get(SIDEBAR_WIDTH_COOKIE)?.value)}
     >
       {children}

@@ -92,6 +92,7 @@ Pengecualian: paparan yang BUKAN senarai rekod - kad tetapan, borang, keutamaan
 kategori × saluran - kekal sebagai `Card`/`Field`. Grid bulan dan minggu
 kalendar juga bukan senarai, termasuk isi satu hari yang dibuka daripadanya; di situ sahaja
 butang Tambah berada dalam bar kalendar. Paparan "Senarai" tetap `DataTable`.
+Loceng "Peringatan" juga bukan jadual: ia senarai pendek dalam popover.
 
 ## 2. Borang dalam dialog guna `ResponsiveDialog`
 
@@ -251,6 +252,10 @@ kandungan utama.
 - `/calendar` ialah satu-satunya kalendar: semua circle orang itu, kenderaannya dan acaranya sendiri.
   Circle tiada halaman kalendar; `?circle=<id>` menapisnya. Ciri baharu yang ada tarikh ditambah dalam
   `buildCalendar`.
+- Loceng "Peringatan" dalam header (`src/features/reminders`) dikira daripada tarikh yang sudah ada
+  (`buildReminders`); ia tidak menyimpan apa-apa, dan tiada "tanda dibaca". Nombornya hanya mengira yang
+  lewat dan untuk hari ini. Ciri baharu yang ada tarikh akhir ditambah di situ juga. Rekod tanpa halaman
+  sendiri dibuka melalui `?open=<id>` (`useOpenFromAddress`).
 - Cuti umum (`calendar/lib/public-holidays.ts`) ditaip daripada PDF rasmi Bahagian Kabinet, kerana
   tiada API. Tambah tahun baharu daripada PDF itu sahaja (sekitar Ogos), kemudian kiraan setiap
   negeri dalam `holidays.test.ts`. Tanpa negeri dipilih, semuanya dipaparkan. Perayaan dalam

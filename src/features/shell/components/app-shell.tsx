@@ -29,6 +29,8 @@ type AppShellProps = {
   canCreateCircle: boolean
   defaultOpen: boolean
   defaultWidth: number
+  /** Beside the account menu. */
+  headerEnd: ReactNode
   children: ReactNode
 }
 
@@ -39,6 +41,7 @@ export function AppShell({
   canCreateCircle,
   defaultOpen,
   defaultWidth,
+  headerEnd,
   children,
 }: AppShellProps) {
   const [width, setWidth] = useState(defaultWidth)
@@ -72,7 +75,8 @@ export function AppShell({
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mx-1 my-4.5" />
           <AppBreadcrumb circles={circles} />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            {headerEnd}
             <DropdownMenuTrigger>
               <Button
                 variant="ghost"

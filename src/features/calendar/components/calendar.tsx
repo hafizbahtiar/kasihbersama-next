@@ -21,6 +21,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/shared/components/ui/toggle-group"
+import { useOpenFromAddress } from "@/shared/hooks/use-open-from-address"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 
 import {
@@ -73,6 +74,15 @@ export function Calendar(props: CalendarProps) {
   const canAdd =
     !period.circleId || writable.some(({ id }) => id === period.circleId)
   const close = () => setDialog(undefined)
+  useOpenFromAddress((id) => {
+    const found = items.filter(({ refs }) =>
+      refs?.some(({ event }) => event.id === id)
+    )
+    const item = found.find(({ day }) => day === period.day) ?? found[0]
+    if (item) {
+      setDialog({ kind: "item", item })
+    }
+  })
 
   return (
     <>

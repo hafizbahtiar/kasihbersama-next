@@ -106,7 +106,8 @@ export const MONTHS = Array.from({ length: 12 }, (_, index) =>
   format({ month: "short" })(`2000-${String(index + 1).padStart(2, "0")}-01`)
 )
 
-const formatDayMonth = format({ day: "numeric", month: "short" })
+/** "12 Jan" */
+export const formatDayMonth = format({ day: "numeric", month: "short" })
 const formatFullDay = format({
   day: "numeric",
   month: "short",
@@ -219,7 +220,10 @@ const vehicleItems = (vehicle: Vehicle, circle?: Circle) =>
  * One person's same event in several circles is one event, also after that
  * account is gone. Once a circle changes its own, they differ and show apart.
  */
-function groupEvents(sources: CalendarSource[], ownEvents: FamilyEvent[]) {
+export function groupEvents(
+  sources: Pick<CalendarSource, "circle" | "events">[],
+  ownEvents: FamilyEvent[]
+) {
   const groups = new Map<string, EventRef[]>()
   for (const { circle, events } of sources) {
     for (const event of events) {

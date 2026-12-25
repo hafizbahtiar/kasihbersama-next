@@ -27,6 +27,11 @@ const FEATURES: {
       "Semua circle anda dalam satu kalendar. Tambah acara untuk diri sendiri, satu circle atau semuanya. Cuti umum negeri anda sudah ada.",
   },
   {
+    title: "Peringatan",
+    description:
+      "Loceng dalam aplikasi menunjukkan apa yang lewat, untuk hari ini dan hampir tiba. Peringatan melalui e-mel atau notifikasi telefon belum ada.",
+  },
+  {
     title: "Rekod kesihatan",
     description: "Ubat, bacaan dan imunisasi setiap orang yang dijaga.",
     isPlanned: true,
