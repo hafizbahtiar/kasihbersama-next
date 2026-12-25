@@ -62,7 +62,8 @@ export function VerifyEmailForm() {
       footer={
         <p className="text-center">
           Lupa, atau bukan anda yang mendaftar?{" "}
-          <TextLink href="/forgot-password">Pilih kata laluan baharu</TextLink>
+          <TextLink href="/forgot-password">Pilih kata laluan baharu</TextLink>.
+          Sudah disahkan? <TextLink href="/login">Log masuk</TextLink>
         </p>
       }
     >

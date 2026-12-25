@@ -203,14 +203,13 @@ export class D1AuthRepository implements AuthRepository {
     ])
   }
 
-  async findEmailTokenOwner(tokenHash: string, purpose: EmailTokenPurpose) {
-    const row = await this.db
-      .select({ email: users.email })
+  findEmailTokenOwner(tokenHash: string, purpose: EmailTokenPurpose) {
+    return this.db
+      .select({ email: users.email, displayName: users.displayName })
       .from(emailTokens)
       .innerJoin(users, eq(users.id, emailTokens.userId))
       .where(this.liveToken(tokenHash, purpose))
       .get()
-    return row?.email
   }
 
   async verifyEmail(tokenHash: string) {

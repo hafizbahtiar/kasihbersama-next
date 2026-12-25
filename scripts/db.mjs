@@ -10,11 +10,16 @@ import {
   mkdirSync,
   readFileSync,
   chmodSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
 } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { backup, DatabaseSync } from "node:sqlite"
 import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
+import { getPlatformProxy } from "wrangler"
 
 const ROLLBACKS = "src/infrastructure/database/rollbacks"
 
@@ -67,14 +72,104 @@ function openLocal() {
   return db
 }
 
-/** The copy holds password hashes and private data, so only its owner reads it. */
+/** The local bucket that holds the pictures. */
+async function withFiles(work) {
+  // Quiet: it warns about secrets that only the live site needs.
+  const level = process.env.WRANGLER_LOG
+  process.env.WRANGLER_LOG = "error"
+  const { env, dispose } = await getPlatformProxy({
+    persist: { path: join(values["persist-to"], "v3") },
+    remoteBindings: false,
+  })
+  try {
+    return await work(env.FILES)
+  } finally {
+    await dispose()
+    if (level === undefined) {
+      delete process.env.WRANGLER_LOG
+    } else {
+      process.env.WRANGLER_LOG = level
+    }
+  }
+}
+
+async function keysIn(bucket) {
+  const keys = []
+  let page
+  do {
+    page = await bucket.list({ cursor: page?.cursor })
+    keys.push(...page.objects.map(({ key }) => key))
+  } while (page.truncated)
+  return keys
+}
+
+/**
+ * One file: the database, and the pictures in a table of their own, `_files`.
+ * It holds password hashes and private data, so only its owner reads it.
+ */
 async function save(db) {
   mkdirSync(values.backups, { recursive: true, mode: 0o700 })
   const stamp = new Date().toISOString().replace(/[:.]/g, "-")
   const path = join(values.backups, `${stamp}.sqlite`)
-  await backup(db, path)
-  chmodSync(path, 0o600)
-  console.log(`Backup: ${path}`)
+  // It gets its real name only when everything is in it.
+  const partial = `${path}.partial`
+  await backup(db, partial)
+  chmodSync(partial, 0o600)
+  const copy = new DatabaseSync(partial)
+  // Otherwise opening it later leaves -wal and -shm files beside it.
+  copy.exec("PRAGMA journal_mode = DELETE")
+  copy.exec("CREATE TABLE _files (key TEXT PRIMARY KEY, content BLOB NOT NULL)")
+  const add = copy.prepare("INSERT INTO _files VALUES (?, ?)")
+  const count = await withFiles(async (bucket) => {
+    const keys = await keysIn(bucket)
+    for (const key of keys) {
+      const found = await bucket.get(key)
+      // Null when someone changed their picture a moment ago.
+      if (found) {
+        add.run(key, new Uint8Array(await found.arrayBuffer()))
+      }
+    }
+    return keys.length
+  })
+  copy.close()
+  renameSync(partial, path)
+  console.log(`Backup: ${path} (database, pictures: ${count})`)
+}
+
+/** Nothing is removed until the new database, which no longer needs it, is in place. */
+async function putBack(source, target) {
+  const hasFiles = source
+    .prepare("SELECT 1 FROM sqlite_master WHERE name = '_files'")
+    .get()
+  if (!hasFiles) {
+    await backup(source, target)
+    console.log("This backup is from before pictures were saved. Yours stay.")
+    return
+  }
+  const folder = mkdtempSync(join(tmpdir(), "kasihbersama-restore-"))
+  try {
+    const path = join(folder, "database.sqlite")
+    await backup(source, path)
+    const plain = new DatabaseSync(path)
+    plain.exec("DROP TABLE _files")
+    plain.exec("VACUUM")
+    await withFiles(async (bucket) => {
+      const kept = new Set()
+      for (const row of source.prepare("SELECT * FROM _files").iterate()) {
+        await bucket.put(row.key, row.content)
+        kept.add(row.key)
+      }
+      await backup(plain, target)
+      const extra = (await keysIn(bucket)).filter((key) => !kept.has(key))
+      for (const key of extra) {
+        await bucket.delete(key)
+      }
+      console.log(`Pictures: ${kept.size}`)
+    })
+    plain.close()
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 }
 
 async function confirm(question) {
@@ -185,7 +280,7 @@ const commands = {
     await save(db)
     const target = db.location()
     db.close()
-    await backup(source, target)
+    await putBack(source, target)
     console.log(`Restored: ${file}`)
   },
 }

@@ -8,9 +8,14 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../types/auth.ts"
 const asText = (value: unknown) =>
   typeof value === "string" ? value.slice(0, 1000) : ""
 
+// Plain addresses only. Mail services read "a<siti@example.com>" as Siti's, so
+// one inbox could pass for many, each with its own limits.
+const EMAIL =
+  /^[^\s@<>()[\]\\,;:"\p{C}]+@[\p{L}\p{M}\p{N}-]+(\.[\p{L}\p{M}\p{N}-]+)+$/u
+
 export function parseEmail(value: unknown) {
   const email = asText(value).trim().toLowerCase()
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email.length > 254 || !EMAIL.test(email)) {
     throw new AppError("auth.email.invalid", "Alamat e-mel tidak sah.")
   }
   return email

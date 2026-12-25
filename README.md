@@ -13,7 +13,8 @@ npm run db:seed:system
 npm run dev
 ```
 
-Without a mail account, `npm run dev` prints each email, with its link, in the terminal.
+Without a mail account, `npm run dev` prints each email's link in the terminal. When Mailpit is
+running (EnvKit has it), the whole email is also in its inbox at <http://localhost:8025>.
 
 | Command                      | Does                                                      |
 | ---------------------------- | --------------------------------------------------------- |
@@ -25,7 +26,7 @@ Without a mail account, `npm run dev` prints each email, with its link, in the t
 | `npm run db:status`          | Lists local migrations still to apply                     |
 | `npm run db:down`            | Undoes the last migration, locally                        |
 | `npm run db:reset`           | Empties the local database and builds it again            |
-| `npm run db:backup`          | Copies the local database to `backups/`                   |
+| `npm run db:backup`          | Saves the local database and pictures in `backups/`       |
 | `npm run db:restore`         | Puts a copy back: `-- backups/<file>.sqlite`              |
 | `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`   |
 | `npm run db:seed:system`     | Fills vehicle brands, models, variants and postcodes      |
@@ -46,6 +47,11 @@ each command says which database it is using:
 database. Undoing any migration but the first needs its SQL in
 `src/infrastructure/database/rollbacks/<same name>.sql`. Git ignores `backups/`: the copies
 hold real data.
+
+Each backup is one file with the database and the profile pictures, and restoring replaces both.
+Copy it somewhere else too: a backup on the same Mac is lost with the Mac. Keep it private.
+`npm run dev` encrypts authenticator secrets with a fixed key in the code, so there is no key to
+save, but anyone with the file and the code can read them.
 
 Locally, the seed makes a password and writes it to `CREDENTIALS.md`, which Git ignores. It
 never replaces a password that is already set. With `:remote` it sets none: the super

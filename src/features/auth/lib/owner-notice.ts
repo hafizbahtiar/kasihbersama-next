@@ -12,6 +12,7 @@ export const ownerNotice = (
 ) => ({
   subject: change,
   heading: change,
-  body: `Ini berlaku pada akaun Kasih Bersama anda sebentar tadi. Jika anda yang melakukannya, abaikan e-mel ini. Jika bukan, ${canReset ? RESET : ""}hubungi ${CONTACT_EMAIL}.`,
+  body: `Ini berlaku pada akaun Kasih Bersama anda sebentar tadi. Jika anda yang melakukannya, anda tidak perlu buat apa-apa.`,
   action: { label: "Semak keselamatan akaun", url: `${appUrl}/security` },
+  note: `Bukan anda? Sila ${canReset ? RESET : ""}hubungi ${CONTACT_EMAIL}.`,
 })

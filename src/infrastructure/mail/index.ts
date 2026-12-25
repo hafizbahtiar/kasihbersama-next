@@ -2,7 +2,7 @@ import "server-only"
 
 import { getCloudflareContext } from "@opennextjs/cloudflare"
 
-import { ConsoleMailer, ResendMailer, type Mailer } from "./mailer"
+import { LocalMailer, ResendMailer, type Mailer } from "./mailer"
 
 /** In production, only what is set on Cloudflare counts, as with APP_URL. */
 export function getMailer(): Mailer {
@@ -16,5 +16,5 @@ export function getMailer(): Mailer {
   if (isLive) {
     throw new Error("Set RESEND_API_KEY and MAIL_FROM to send email.")
   }
-  return new ConsoleMailer()
+  return new LocalMailer()
 }

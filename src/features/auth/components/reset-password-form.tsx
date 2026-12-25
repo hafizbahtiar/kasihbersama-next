@@ -32,7 +32,7 @@ export function ResetPasswordForm() {
     return (
       <AuthCard
         title="Kata laluan ditukar"
-        description="Log masuk dengan kata laluan baharu anda."
+        description="Semua peranti sudah dilog keluar, dan passkey anda dibuang. Log masuk dengan kata laluan baharu, kemudian tambah passkey semula jika perlu."
       >
         <LinkButton href="/login" size="xl" className="w-full">
           Log masuk
@@ -56,7 +56,12 @@ export function ResetPasswordForm() {
   return (
     <AuthCard
       title="Pilih kata laluan baharu"
-      footer={<TextLink href="/forgot-password">Minta pautan baharu</TextLink>}
+      footer={
+        <p className="text-center">
+          <TextLink href="/forgot-password">Minta pautan baharu</TextLink> atau{" "}
+          <TextLink href="/login">log masuk</TextLink>
+        </p>
+      }
     >
       <form method="post" onSubmit={onSubmit}>
         <FieldGroup>

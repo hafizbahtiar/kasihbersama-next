@@ -48,21 +48,24 @@ const EMAILS = {
     path: "/verify-email",
     lifetimeMs: DAY,
     subject: "Sahkan e-mel anda",
-    body: "Tekan butang di bawah untuk mengesahkan akaun Kasih Bersama anda. Pautan ini sah selama 24 jam. Jika anda tidak mendaftar, abaikan e-mel ini.",
+    body: "Tekan butang di bawah untuk mengesahkan akaun Kasih Bersama anda. Pautan ini sah selama 24 jam.",
+    note: "Jika anda tidak mendaftar, abaikan e-mel ini.",
     label: "Sahkan e-mel",
   },
   reset_password: {
     path: "/reset-password",
     lifetimeMs: HOUR,
     subject: "Pilih kata laluan baharu",
-    body: "Tekan butang di bawah untuk memilih kata laluan baharu. Pautan ini sah selama 1 jam. Jika anda tidak memintanya, abaikan e-mel ini.",
+    body: "Tekan butang di bawah untuk memilih kata laluan baharu. Pautan ini sah selama 1 jam.",
+    note: "Jika anda tidak memintanya, abaikan e-mel ini. Kata laluan anda tidak berubah.",
     label: "Pilih kata laluan",
   },
   change_email: {
     path: "/confirm-email",
     lifetimeMs: HOUR,
     subject: "Sahkan e-mel baharu anda",
-    body: "Tekan butang di bawah untuk menggunakan alamat ini pada akaun Kasih Bersama anda. Pautan ini sah selama 1 jam. Jika anda tidak memintanya, abaikan e-mel ini.",
+    body: "Tekan butang di bawah untuk menggunakan alamat ini pada akaun Kasih Bersama anda. Pautan ini sah selama 1 jam.",
+    note: "Jika anda tidak memintanya, abaikan e-mel ini. Tiada apa-apa berubah.",
     label: "Sahkan e-mel baharu",
   },
 } satisfies Record<EmailTokenPurpose, object>
@@ -71,14 +74,16 @@ const EMAILS = {
 const ALREADY_REGISTERED = {
   subject: "Anda sudah mempunyai akaun",
   heading: "Anda sudah mempunyai akaun",
-  body: 'Seseorang, mungkin anda, cuba mendaftar dengan e-mel ini. Akaun anda tidak berubah. Log masuk seperti biasa, atau tekan "Lupa kata laluan" di halaman itu untuk memilih kata laluan baharu. Jika bukan anda, abaikan e-mel ini.',
+  body: 'Seseorang, mungkin anda, cuba mendaftar dengan e-mel ini. Akaun anda tidak berubah. Log masuk seperti biasa, atau tekan "Lupa kata laluan" di halaman itu untuk memilih kata laluan baharu.',
+  note: "Jika bukan anda, abaikan e-mel ini.",
 }
 
 /** For someone changing their email to one that has an account already. */
 const ALREADY_USED = {
   subject: "E-mel ini sudah mempunyai akaun",
   heading: "E-mel ini sudah mempunyai akaun",
-  body: "Seseorang, mungkin anda, cuba menggunakan alamat ini pada akaun Kasih Bersama yang lain. Tiada apa-apa berubah, kerana alamat ini sudah mempunyai akaunnya sendiri. Jika bukan anda, abaikan e-mel ini.",
+  body: "Seseorang, mungkin anda, cuba menggunakan alamat ini pada akaun Kasih Bersama yang lain. Tiada apa-apa berubah, kerana alamat ini sudah mempunyai akaunnya sendiri.",
+  note: "Jika bukan anda, abaikan e-mel ini.",
 }
 
 type Dependencies = {
@@ -108,7 +113,8 @@ export class AuthService {
   /**
    * Creates the account without signing in: the email must be verified first.
    * Answers the same when the email has an account already; only its inbox is
-   * told. False when the email could not be sent.
+   * told, or gets the link again when it was never confirmed. False when the
+   * email could not be sent.
    */
   async register(input: RegisterInput, ip: string) {
     const displayName = parseDisplayName(input.displayName)
@@ -127,8 +133,14 @@ export class AuthService {
       passwordHash: await hashPassword(password),
     })
     try {
-      if (userId) {
-        await this.sendLink(userId, email, "verify_email")
+      const existing = userId
+        ? undefined
+        : await this.deps.repository.findAccount(email)
+      const isWaiting =
+        existing && !existing.isEmailVerified && !existing.isSuspended
+      const linkFor = isWaiting ? existing.id : userId
+      if (linkFor) {
+        await this.sendLink(linkFor, email, "verify_email")
       } else {
         await this.deps.getMailer().send({
           to: email,
@@ -296,13 +308,14 @@ export class AuthService {
     const tokenHash = hashToken(parseToken(rawToken))
     await this.limitByIp("login", ip, 30, 15 * MINUTE)
     const { repository } = this.deps
-    const oldEmail = await repository.findEmailTokenOwner(
+    const owner = await repository.findEmailTokenOwner(
       tokenHash,
       "change_email"
     )
-    if (!oldEmail) {
+    if (!owner) {
       throw deadLink()
     }
+    const oldEmail = owner.email
     await this.confirmPassword(oldEmail, password, ip)
     if (!(await repository.changeEmail(tokenHash))) {
       throw deadLink()
@@ -359,13 +372,14 @@ export class AuthService {
     const tokenHash = hashToken(parseToken(rawToken))
     await this.limitByIp("login", ip, 30, 15 * MINUTE)
     const { repository } = this.deps
-    const email = await repository.findEmailTokenOwner(
+    const owner = await repository.findEmailTokenOwner(
       tokenHash,
       "verify_email"
     )
-    if (!email) {
+    if (!owner) {
       throw deadLink()
     }
+    const { email } = owner
     if (!(await this.checkPassword(email, password, ip))) {
       throw new AppError(
         "auth.credentials.invalid",
@@ -387,14 +401,15 @@ export class AuthService {
     await this.limitByIp("use_reset_link", ip, 30, 15 * MINUTE)
     const { repository } = this.deps
     // Checked first because hashing is slow, and again when the link is spent.
-    const email = await repository.findEmailTokenOwner(
+    const owner = await repository.findEmailTokenOwner(
       tokenHash,
       "reset_password"
     )
-    if (!email) {
+    if (!owner) {
       throw deadLink()
     }
-    const password = parseNewPassword(rawPassword, [email])
+    const { email, displayName } = owner
+    const password = parseNewPassword(rawPassword, [email, displayName])
     await this.refuseBreached(password)
     if (
       !(await repository.resetPassword(tokenHash, await hashPassword(password)))
@@ -402,6 +417,7 @@ export class AuthService {
       throw deadLink()
     }
     await this.deps.limiter.clear(passwordTries(email))
+    this.tellOwner(email, "Kata laluan anda ditukar")
   }
 
   /** So the owner notices when it was not them. A failed email undoes nothing. */
@@ -485,7 +501,7 @@ export class AuthService {
     purpose: EmailTokenPurpose,
     newEmail?: string
   ) {
-    const { path, lifetimeMs, subject, body, label } = EMAILS[purpose]
+    const { path, lifetimeMs, subject, body, label, note } = EMAILS[purpose]
     const token = newToken()
     await this.deps.repository.saveEmailToken({
       tokenHash: hashToken(token),
@@ -501,6 +517,7 @@ export class AuthService {
       heading: subject,
       body,
       action: { label, url: `${this.deps.appUrl}${path}#token=${token}` },
+      note,
     })
   }
 
@@ -532,5 +549,5 @@ const wrongCredentials = () =>
 const deadLink = () =>
   new AppError(
     "auth.token.invalid",
-    "Pautan ini tidak sah, sudah digunakan, atau sudah tamat. Minta pautan baharu."
+    "Pautan ini tidak sah, sudah digunakan, atau sudah tamat. Jika anda baru menggunakannya, cuba log masuk. Jika tidak, minta pautan baharu."
   )

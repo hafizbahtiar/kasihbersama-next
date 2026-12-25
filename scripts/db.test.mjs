@@ -5,17 +5,45 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { after, test } from "node:test"
+import { getPlatformProxy } from "wrangler"
 
 const folder = mkdtempSync(join(tmpdir(), "db-script-"))
 after(() => rmSync(folder, { recursive: true, force: true }))
 
-function db(...args) {
+const stateOf = (name) => join(folder, name)
+
+async function inBucket(state, work) {
+  const { env, dispose } = await getPlatformProxy({
+    persist: { path: join(stateOf(state), "v3") },
+    remoteBindings: false,
+  })
+  try {
+    return await work(env.FILES)
+  } finally {
+    await dispose()
+  }
+}
+const picturesIn = (state) =>
+  inBucket(state, async (bucket) => {
+    const { objects } = await bucket.list()
+    return Promise.all(
+      objects.map(async ({ key }) => [
+        key,
+        Buffer.from(await (await bucket.get(key)).arrayBuffer()).toString(
+          "hex"
+        ),
+      ])
+    )
+  })
+
+const db = (...args) => dbIn("state", ...args)
+function dbIn(state, ...args) {
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [
       "scripts/db.mjs",
       ...args,
-      `--persist-to=${folder}/state`,
+      `--persist-to=${stateOf(state)}`,
       `--backups=${folder}/backups`,
     ],
     {
@@ -26,9 +54,9 @@ function db(...args) {
   return { status, output: stdout + stderr }
 }
 
-function read(sql) {
+function read(sql, state = "state") {
   const [path] = globSync(
-    `${folder}/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite`
+    `${stateOf(state)}/v3/d1/miniflare-D1DatabaseObject/*.sqlite`
   ).filter((name) => !name.endsWith("metadata.sqlite"))
   const local = new DatabaseSync(path)
   try {
@@ -81,4 +109,43 @@ test("up, down, reset and restore, never without a backup or on the live one", (
   assert.equal(schema().length, 0)
   assert.equal(db("up").status, 0)
   assert.deepEqual(schema(), full)
+})
+
+test("a backup brings the pictures back too, even into an empty copy", async () => {
+  assert.equal(dbIn("old", "up").status, 0)
+  read(
+    "INSERT INTO users (id, email, display_name, avatar_id, created_at) VALUES ('u', 'a@b.c', 'Along', 'one', 1)",
+    "old"
+  )
+  await inBucket("old", async (bucket) => {
+    await bucket.put("avatars/one", new Uint8Array([0, 255, 7]))
+  })
+  const saved = dbIn("old", "backup")
+  assert.match(saved.output, /pictures: 1/)
+  const [, path] = saved.output.match(/Backup: (\S+)/)
+  assert.equal(statSync(path).mode & 0o777, 0o600)
+  assert.deepEqual(globSync(`${folder}/backups/*{partial,wal,shm}*`), [])
+
+  assert.equal(dbIn("new", "up").status, 0)
+  await inBucket("new", async (bucket) => {
+    await bucket.put("avatars/later", "x")
+  })
+  assert.equal(dbIn("new", "restore", path, "--yes").status, 0)
+  assert.deepEqual(
+    read("SELECT display_name, avatar_id FROM users", "new").map(Object.values),
+    [["Along", "one"]]
+  )
+  assert.deepEqual(await picturesIn("new"), [["avatars/one", "00ff07"]])
+  const extra = read(
+    "SELECT name FROM sqlite_master WHERE name = '_files'",
+    "new"
+  )
+  assert.equal(extra.length, 0)
+
+  // A backup made before pictures were saved says nothing about them.
+  const before = new DatabaseSync(path)
+  before.exec("DROP TABLE _files")
+  before.close()
+  assert.equal(dbIn("new", "restore", path, "--yes").status, 0)
+  assert.equal((await picturesIn("new")).length, 1)
 })

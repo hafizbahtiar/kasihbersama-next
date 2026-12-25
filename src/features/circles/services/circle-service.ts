@@ -186,8 +186,9 @@ export class CircleService {
         subject: "Jemputan ke circle keluarga",
         heading: "Anda dijemput ke circle keluarga",
         // No circle name or display name: both are free text from a stranger.
-        body: `${user.email} menjemput anda berkongsi urusan keluarga di Kasih Bersama. Log masuk atau daftar dengan alamat e-mel ini untuk menerima atau menolak. Jemputan ini sah selama 14 hari. Jika anda tidak mengenali pengirimnya, abaikan e-mel ini.`,
+        body: `${user.email} menjemput anda berkongsi urusan keluarga di Kasih Bersama. Log masuk atau daftar dengan alamat e-mel ini untuk menerima atau menolak. Jemputan ini sah selama 14 hari.`,
         action: { label: "Lihat jemputan", url: `${this.deps.appUrl}/home` },
+        note: "Jika anda tidak mengenali pengirimnya, abaikan e-mel ini.",
       })
       return true
     } catch (cause) {

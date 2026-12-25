@@ -735,3 +735,49 @@ test("one inbox cannot be flooded with change requests", async () => {
   )
   assert.ok(passed(results) <= 5)
 })
+
+test("one inbox written many ways cannot get round the limits", async () => {
+  for (const email of [
+    "a<siti@example.com>",
+    "a,siti@example.com",
+    '"a"siti@example.com',
+    "si\u200bti@example.com",
+    "siti@example.com>",
+  ]) {
+    await assert.rejects(
+      auth.register({ displayName: "Siti", email, password: PASSWORD }, IP),
+      code("auth.email.invalid"),
+      email
+    )
+  }
+  assert.equal(mails.length, 0)
+})
+
+test("registering again before confirming sends the link again", async () => {
+  await register()
+  await register()
+  assert.equal(mails.length, 2)
+  await auth.verifyEmail(lastToken(), PASSWORD, IP)
+  await auth.login(EMAIL, PASSWORD, IP)
+})
+
+test("a reset follows the same password rules, and the owner is told", async () => {
+  await auth.register(
+    { displayName: "Kamariah Zainuddin", email: EMAIL, password: PASSWORD },
+    IP
+  )
+  await auth.verifyEmail(lastToken(), PASSWORD, IP)
+  await auth.forgotPassword(EMAIL, IP)
+  await settle()
+  const link = lastToken()
+  await assert.rejects(
+    auth.resetPassword(link, "kamariahzainuddin1", IP),
+    code("auth.password.weak")
+  )
+  const before = mails.length
+  await auth.resetPassword(link, "kata-baharu-1", IP)
+  await settle()
+  assert.equal(mails.length, before + 1)
+  assert.equal(mails.at(-1)!.to, EMAIL)
+  assert.match(mails.at(-1)!.subject, /Kata laluan anda ditukar/)
+})

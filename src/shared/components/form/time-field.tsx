@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { ClockIcon } from "lucide-react"
 import { Dialog } from "react-aria-components"
 
@@ -106,6 +106,26 @@ export function TimeField({
   )
 }
 
+/** Runs as the row appears, so later presses do not move the list. */
+function scrollToMiddle(row: HTMLElement | null) {
+  const list = row?.parentElement
+  if (list) {
+    list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2
+  }
+}
+
+/**
+ * Also puts the keyboard there. The list's own `autoFocus` would start at
+ * midnight. A frame later, because the dialog takes the focus as it opens, and
+ * scrolled last, because the list goes back to its top when it gets the focus.
+ */
+function startHere(row: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    row?.focus({ preventScroll: true })
+    scrollToMiddle(row)
+  })
+}
+
 function Column({
   label,
   items,
@@ -127,22 +147,10 @@ function Column({
   onPick: (id: string) => void
 }) {
   const id = useId()
-  const column = useRef<HTMLDivElement>(null)
-  const [first] = useState(selected ?? start)
-
-  // Only as it opens: later presses must not move the list.
-  useEffect(() => {
-    const item = column.current?.querySelector<HTMLElement>(
-      `[data-key="${first}"]`
-    )
-    const list = item?.parentElement
-    if (item && list) {
-      list.scrollTop = item.offsetTop - list.clientHeight / 2
-    }
-  }, [first])
+  const [first] = useState(selected || start)
 
   return (
-    <div ref={column} className={cn("flex min-h-0 flex-col", className)}>
+    <div className={cn("flex min-h-0 flex-col", className)}>
       <p
         id={id}
         className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground"
@@ -157,12 +165,21 @@ function Column({
         selectedKeys={selected ? [selected] : []}
         disabledKeys={isDisabled ? items.map((item) => item.id) : []}
         onSelectionChange={(keys) => onPick(String([...keys][0]))}
-        autoFocus={autoFocus}
         className="relative min-h-0 flex-1 overscroll-contain p-1"
       >
         {(item) => (
-          // Taller for a thumb.
-          <SelectItem id={item.id} className="pointer-coarse:py-2.5">
+          <SelectItem
+            id={item.id}
+            ref={
+              item.id !== first
+                ? undefined
+                : autoFocus
+                  ? startHere
+                  : scrollToMiddle
+            }
+            // Taller for a thumb.
+            className="pointer-coarse:py-2.5"
+          >
             {item.label}
           </SelectItem>
         )}

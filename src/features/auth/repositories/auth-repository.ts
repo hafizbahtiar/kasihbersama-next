@@ -49,11 +49,11 @@ export interface AuthRepository {
 
   /** Earlier links keep working until one of them is used. */
   saveEmailToken(token: EmailToken): Promise<void>
-  /** The email address a live link belongs to. */
+  /** Whose live link it is. */
   findEmailTokenOwner(
     tokenHash: string,
     purpose: EmailTokenPurpose
-  ): Promise<string | undefined>
+  ): Promise<Pick<AuthUser, "email" | "displayName"> | undefined>
   /** Both spend the link, and answer false when it was spent or expired. */
   verifyEmail(tokenHash: string): Promise<boolean>
   resetPassword(tokenHash: string, passwordHash: string): Promise<boolean>
