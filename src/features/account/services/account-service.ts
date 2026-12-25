@@ -1,9 +1,10 @@
 import { CONTACT_EMAIL } from "../../../config/site.ts"
 import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { logError } from "../../../shared/lib/log-error.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { AccountRepository } from "../repositories/account-repository.ts"
-import type { Proof } from "../types/account.ts"
+import type { FileErasure, Proof } from "../types/account.ts"
 
 type Dependencies = {
   repository: AccountRepository
@@ -13,7 +14,7 @@ type Dependencies = {
     eraseCircle(circleId: string): Promise<void>
     eraseUser(userId: string): Promise<void>
   }
-  avatars: { erase(user: AuthUser): Promise<void> }
+  avatars: { erase(avatarId: string): Promise<void> }
   getMailer: () => Mailer
   appUrl: string
   /** Runs after the answer is sent. A failed email undoes nothing. */
@@ -33,7 +34,7 @@ export class AccountService {
   }
 
   async erase(user: AuthUser, rawProof: unknown, ip: string) {
-    const { repository, receipts, avatars } = this.deps
+    const { repository } = this.deps
     if (user.isSuperAdmin) {
       throw new AppError(
         "account.super_admin",
@@ -47,17 +48,10 @@ export class AccountService {
       { password: String(password ?? ""), code: String(code ?? "") },
       ip
     )
-    // Closed first, so nobody can join while they are being erased.
-    const closed = await repository.closeOwned(user.id)
-    // Then pictures: if they fail, the account is still there to try again,
-    // while without it nobody would know whose they are.
-    for (const circleId of closed) {
-      await receipts.eraseCircle(circleId)
-    }
-    await receipts.eraseUser(user.id)
-    await avatars.erase(user)
+    // The database first: it checks everything again, and a picture cannot come
+    // back. It notes the pictures, so whatever fails after it is tried again.
     if (!(await repository.erase(user.id))) {
-      // Someone handed them a circle a moment ago.
+      // Someone handed them a circle, or joined theirs, a moment ago.
       await this.refuseSharedCircles(user)
       throw new AppError(
         "account.changed",
@@ -65,6 +59,42 @@ export class AccountService {
       )
     }
     this.tell(user.email)
+    await this.eraseFiles()
+  }
+
+  /**
+   * Deletes the pictures of accounts that are gone, also those that failed
+   * before. Never throws: each stays noted until it is really deleted.
+   */
+  async eraseFiles() {
+    const { repository } = this.deps
+    try {
+      for (const files of await repository.listFiles()) {
+        try {
+          await this.eraseFilesOf(files)
+          await repository.forgetFiles(files)
+        } catch (cause) {
+          logError(
+            `Still stored, and tried again later: ${files.kind} ${files.subjectId}`,
+            cause
+          )
+        }
+      }
+    } catch (cause) {
+      logError("Pictures of erased accounts, tried again later:", cause)
+    }
+  }
+
+  private eraseFilesOf({ kind, subjectId }: FileErasure) {
+    const { receipts, avatars } = this.deps
+    switch (kind) {
+      case "user":
+        return receipts.eraseUser(subjectId)
+      case "avatar":
+        return avatars.erase(subjectId)
+      case "circle":
+        return receipts.eraseCircle(subjectId)
+    }
   }
 
   private async refuseSharedCircles(user: AuthUser) {

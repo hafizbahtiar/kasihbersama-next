@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import {
   check,
   index,
+  primaryKey,
   integer,
   sqliteTable,
   text,
@@ -169,5 +170,25 @@ export const systemEvents = sqliteTable(
     index("system_events_actor_idx").on(t.actorId),
     index("system_events_user_idx").on(t.userId),
     check("system_events_action_valid", isOneOf(t.action, SYSTEM_ACTIONS)),
+  ]
+)
+
+export const FILE_OWNERS = ["user", "avatar", "circle"] as const
+
+/**
+ * Pictures of an erased account that are still stored. Written in the batch that
+ * erases it, when nothing else is left to say whose they were, and gone once
+ * they are. Bare ids, as what they named no longer exists.
+ */
+export const fileErasures = sqliteTable(
+  "file_erasures",
+  {
+    kind: text({ enum: FILE_OWNERS }).notNull(),
+    subjectId: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.subjectId] }),
+    check("file_erasures_kind_valid", isOneOf(t.kind, FILE_OWNERS)),
   ]
 )

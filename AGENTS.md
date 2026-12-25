@@ -371,7 +371,9 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - Padam akaun dan "Data saya" ada dalam `src/features/account`. Jadual peribadi baharu mesti `ON DELETE CASCADE` daripada
   `users` dan ditambah dalam `dataSections`; rujukan lain kepada orang (pencipta, pemegang tugasan) dikosongkan dalam
   `erase`. Isi satu row dalam `fill` (`account.test.ts`): ujian itu mencari sisa orang itu dalam setiap jadual.
-  Gambar dipadam dahulu, kemudian akaun, supaya kegagalan boleh dicuba semula.
+  Pangkalan data dahulu, dalam satu batch yang menyemak semula semuanya dan mencatat gambar yang perlu dipadam (`file_erasures`),
+  kemudian gambarnya. Catatan hanya hilang apabila gambar itu sudah dipadam; yang gagal dicuba lagi oleh pemadaman akaun
+  seterusnya dan apabila `/system/users` dibuka (`eraseFiles`).
 - Satu log masuk = satu row `sessions`; token (cookie web, access dan refresh telefon) hidup
   dalam `session_tokens` sebagai hash. Refresh token yang datang semula selepas `used_at`
   bermakna dicuri: padam seluruh sesi.

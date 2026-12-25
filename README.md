@@ -113,7 +113,8 @@ Neither page shows what people keep in the app.
 Anyone else can end their own account in "Keselamatan", under "Akaun", and download everything of
 theirs first, as one HTML file with the pictures inside (`/my-data`). Deleting asks for the password,
 and the code when two-step login is on. It is refused while they own a circle with other members.
-Super admins cannot be deleted. `src/features/account` holds both.
+Super admins cannot be deleted. `src/features/account` holds both. Pictures that cannot be deleted at that
+moment stay noted in `file_erasures`, and are tried again when the next account is deleted or a super admin opens "Pengguna".
 
 Super admins also change the system's lists under "Sistem". Nothing in those lists is
 deleted, only switched off, so vehicles that already use a brand keep it. `npm run

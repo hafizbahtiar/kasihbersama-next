@@ -88,7 +88,7 @@ export class ReceiptPhotos {
     await this.deps.files.deleteAll(folderOf({ circleId }))
   }
 
-  /** Those of nobody but them. Only for an account that is going too. */
+  /** Those of nobody but them. Only for an account that is gone. */
   async eraseUser(userId: string) {
     await this.deps.files.deleteAll(folderOf({ userId }))
   }

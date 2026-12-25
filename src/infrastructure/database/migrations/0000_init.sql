@@ -511,6 +511,14 @@ CREATE TABLE `ai_settings` (
 	CONSTRAINT "ai_settings_reasoning_valid" CHECK("ai_settings"."reasoning" in ('off', 'low', 'medium', 'high', 'xhigh', 'max'))
 );
 --> statement-breakpoint
+CREATE TABLE `file_erasures` (
+	`kind` text NOT NULL,
+	`subject_id` text NOT NULL,
+	`created_at` integer NOT NULL,
+	PRIMARY KEY(`kind`, `subject_id`),
+	CONSTRAINT "file_erasures_kind_valid" CHECK("file_erasures"."kind" in ('user', 'avatar', 'circle'))
+);
+--> statement-breakpoint
 CREATE TABLE `postcodes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`postcode` text NOT NULL,

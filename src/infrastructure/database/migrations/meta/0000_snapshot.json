@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "120efba1-6eb4-4668-824e-c86650053623",
+  "id": "d394bb59-50e0-49b7-8617-16ac80c47153",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -3269,6 +3269,50 @@
         "ai_settings_reasoning_valid": {
           "name": "ai_settings_reasoning_valid",
           "value": "\"ai_settings\".\"reasoning\" in ('off', 'low', 'medium', 'high', 'xhigh', 'max')"
+        }
+      }
+    },
+    "file_erasures": {
+      "name": "file_erasures",
+      "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "file_erasures_kind_subject_id_pk": {
+          "columns": [
+            "kind",
+            "subject_id"
+          ],
+          "name": "file_erasures_kind_subject_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "file_erasures_kind_valid": {
+          "name": "file_erasures_kind_valid",
+          "value": "\"file_erasures\".\"kind\" in ('user', 'avatar', 'circle')"
         }
       }
     },

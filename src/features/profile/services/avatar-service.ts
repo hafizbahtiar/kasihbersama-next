@@ -60,11 +60,9 @@ export class AvatarService {
     await this.discard(user.avatarId)
   }
 
-  /** Unlike `remove`, a failure is told. Only for an account that is going too. */
-  async erase({ avatarId }: AuthUser) {
-    if (avatarId) {
-      await this.deps.files.delete(keyOf(avatarId))
-    }
+  /** Unlike `remove`, a failure is told. Only for an account that is gone. */
+  async erase(avatarId: string) {
+    await this.deps.files.delete(keyOf(avatarId))
   }
 
   /** Undefined for a stranger, as for one that does not exist. */

@@ -54,3 +54,9 @@ export type OwnData = OwnRecords & {
   taxProfiles: TaxProfile[]
   vehicles: ListedVehicle[]
 }
+
+/** Pictures to delete: a person's receipts, a profile picture, or a circle's receipts. */
+export type FileErasure = {
+  kind: "user" | "avatar" | "circle"
+  subjectId: string
+}

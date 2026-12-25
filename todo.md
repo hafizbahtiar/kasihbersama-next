@@ -7,7 +7,9 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
 
 Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **212/212**. Residu kecil dicatat di bawah item berkaitan; ciri baharu (lists, avatar, personal tasks, repeat) turut disemak — tiada CRITICAL/HIGH.
 
-Semakan penuh kedua: **25 Dis 2026** — ciri baru (resit/e-Invois/QR, AI, tax profile, reminders, system accounts, `clean-build`, `push-secrets`); `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **265/265**. 0 CRITICAL/HIGH; **6 MEDIUM (M15–M20)** + **24 LOW (L26–L49)** baharu, 28 dibetulkan, 2 diterima dengan sebab (L30, L33). Tiada regresi fix lama.
+Semakan penuh kedua: **25 Dis 2026** — ciri baru (resit/e-Invois/QR, AI, tax profile, reminders, system accounts, `clean-build`, `push-secrets`); `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **293/293**. 0 CRITICAL/HIGH; **6 MEDIUM (M15–M20)** + **24 LOW (L26–L49)** baharu, 28 dibetulkan, 2 diterima dengan sebab (L30, L33). Tiada regresi fix lama.
+
+Disemak semula: **25 Dis 2026** — kesemua 28 fix disahkan dalam kod; L30/L33 diterima; 293/293 test lulus. Ciri baharu `account` (`/my-data` dan padam akaun) turut disemak.
 
 ---
 
@@ -212,7 +214,10 @@ Semakan penuh kedua: **25 Dis 2026** — ciri baru (resit/e-Invois/QR, AI, tax p
 - [x] **Lists** (`src/features/lists`) (**ciri ini dibuang pada 25 Dis 2026**; kod terakhir dalam commit `ec694f7`) — tenant/role via `holds(actor)` SQL, `id` item UUID + `on conflict do nothing` (retry idempotent), personal owner-scoped; nota kecil: `rename` untuk mana-mana helper (konsisten dengan edit item; `remove` guna `canRemoveList`).
 - [x] **Avatar/R2** (`src/app/avatars/[avatarId]/route.ts`, `src/infrastructure/storage`, `avatar-service.ts`) — bucket private, route semak sesi + `canSee`, JPEG magic + 800 KB + rate limit 20/hari, id baharu setiap tukar, fail lama dipadam, `avatar_id` unique.
 - [x] **Personal tasks** — owner-scoped, optimistic concurrency, `completeOnce` batch, cleanup selepas 30 hari.
-- [x] **Repeat tasks/events** — diuji termasuk 29 Feb dan sempadan tahun (212 test lulus).
+- [x] **Repeat tasks/events** — diuji termasuk 29 Feb dan sempadan tahun (293 test lulus).
+- [x] **Akaun & Data saya** (`src/features/account`, `/my-data`, `/system/users`, `/system/circles`) — route semak sesi + `sec-fetch-site` + had 5/jam; eksport HTML escape + CSP `default-src 'none'`; padam akaun perlu password + 2FA; SQL guard `mayGo` + audit `system_events`; `system_events` FK `set null`.
+  - **Nota verifikasi (25 Dis 2026):** gambar dipadam sebelum guarded DB delete terakhir; race sempit (peranan/ownership berubah serentak) boleh tinggalkan akaun tanpa gambar — tiada kesan pada data keluarga.
+  - **Dibetulkan (25 Dis 2026):** race itu disahkan dengan ujian pada kod lama (akaun kekal, gambar hilang, dan circle sendiri tertutup). Kini satu batch menyemak semula, memadam akaun serta circle sendiri, dan mencatat gambar dalam `file_erasures`; jika ditolak, tiada apa-apa berubah. Fail dipadam selepas itu, dan catatannya hanya hilang apabila fail sudah dipadam. Yang gagal atau terhenti di tengah jalan dicuba lagi (`eraseFiles`) oleh pemadaman akaun seterusnya dan apabila `/system/users` dibuka. Ujian: `account.test.ts`.
 
 ---
 
@@ -221,7 +226,7 @@ Semakan penuh kedua: **25 Dis 2026** — ciri baru (resit/e-Invois/QR, AI, tax p
 - [x] Semua item P1 audit asal siap + test cover untuk setiap fix (terutama calendar multi-circle & auth batch).
 - [x] `npm run typecheck` lulus.
 - [x] `npm run lint` lulus.
-- [x] `npm test` lulus (semua test, 265/265).
+- [x] `npm test` lulus (semua test, 293/293).
 - [x] `vulnerable.md` dikemas kini — tanda item yang siap/berubah.
 - [x] Verifikasi bebas (25 Dis 2026) selesai — 31 `[x]` disahkan, 12 `[-]` diterima, 2 ditangguh; residu kecil dicatat.
 - [x] Semakan akhir (25 Dis 2026): L14 dan residu L13, L17, M13 dibetulkan; residu M5, L19, L25 tidak perlu diubah. Tinggal **I1**, yang memerlukan keputusan.

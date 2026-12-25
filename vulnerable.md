@@ -97,7 +97,7 @@ tasks, `/system/users`, `/system/circles`, `push-secrets`, `clean-build`. Ciri `
 dibuang.
 
 - **Branch:** `development` (HEAD `3f043ad` + edit aktif: `/system/users`, `/system/circles`, `clean-build`, `push-secrets`)
-- **Static check:** `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **265/265**
+- **Static check:** `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **293/293**
 - **Keputusan:** 0 CRITICAL · 0 HIGH · **6 MEDIUM baharu (M15–M20)** · **24 LOW baharu (L26–L49)** — 28 dibetulkan, 2 diterima (L30, L33).
 - **Regresi:** tiada. Semua 31 fix audit asal masih utuh.
 
@@ -427,12 +427,25 @@ dibuang.
 - **Fix:** tambah CHECK dan lajur audit.
 - **Penyelesaian:** CHECK untuk setiap kolum, dan setiap perubahan direkodkan dalam `system_events`. Ujian: `ai-setting.test.ts`.
 
-**Disahkan OK (semakan kedua):** 265 test lulus; tiada regresi fix lama; semua actions guna
+**Disahkan OK (semakan kedua):** 293 test lulus; tiada regresi fix lama; semua actions guna
 `requireUser`; page guna `requireUser`/`openSection`/`openSystemPage`; tenant/owner scoping dan
 `holds`/`runsPlatform` dalam SQL; tax profile AES-GCM AAD + `ownAddress` + had 5; AI key env sahaja,
 hanya gambar + prompt tetap bila butang ditekan, jawapan divalidasi field-by-field; tiada SSRF
 (LHDN/AI/QR host tetap); wang integer sen + CHECK; SQL parameterized; `push-secrets` guna stdin JSON;
 photo/avatar routes semak sesi + pemilikan; email escape + redirect selamat; tiada sink XSS baharu.
+Ciri `account` (`/my-data`, padam akaun, `/system/users`, `/system/circles`) turut disemak: route
+semak sesi + `sec-fetch-site` + had 5/jam, eksport HTML escape + CSP `default-src 'none'`, padam
+akaun perlu password + 2FA + SQL guard `mayGo`, audit `system_events`.
+
+**Verifikasi semula (25 Dis 2026):** kesemua 28 pembetulan disahkan dalam kod; L30/L33 diterima;
+`npm test` 293/293.
+
+**Residu padam akaun, dibetulkan (25 Dis 2026):** gambar dahulunya dipadam sebelum semakan SQL terakhir, jadi peranan
+atau pemilikan yang berubah serentak boleh meninggalkan akaun tanpa gambar dan circle sendiri tertutup. Kini pangkalan
+data dahulu, dalam satu batch yang sama-sama berjaya atau tiada langsung, bersama catatan gambar yang perlu dipadam
+(`file_erasures`: jenis dan id sahaja, tanpa nama). Kegagalan R2, atau terhenti selepas batch itu, tidak menghilangkan
+catatan dan dicuba lagi. Ujian dalam `account.test.ts` meliputi peranan super admin, pemilikan dan ahli baharu pada saat
+akhir, kegagalan R2, serta terhenti selepas pangkalan data.
 
 ---
 
@@ -928,4 +941,4 @@ Ciri yang masuk selepas audit asal turut disemak — tiada CRITICAL/HIGH.
 - **Open redirect / CSRF / XSS:** `pathAfterLogin` (`auth/lib/redirect.ts:11-24`) tolak origin luar, `//`, backslash tricks; tiada route handler/GET mutation; semua `<form>` guna `method="post"`; tiada sink user-controlled (`dangerouslySetInnerHTML` hanya tema constant), mail HTML escape `&<>"`, token tidak disimpan localStorage.
 - **Secrets & scripts:** `.env*` (kecuali `.env.example`), `CREDENTIALS.md`, `backups/` di-gitignore dan tidak tracked; `db.mjs` guna spawn arg-array, backup 0700/0600, `:remote` hanya untuk `up`/`status`.
 - **Caching:** tiada `revalidatePath`/ISR/`cacheComponents`; private pages depend `cookies()`/`requireUser` → dynamic; prerender manifest hanya public/auth pages.
-- **Tests:** 265 test lulus (auth, second-step, passkey, calendar, shifts, vehicles, schema, rate limiter, log error, avatar, personal task, network, db script, receipts, e-invoice, tax profile, AI, accounts).
+- **Tests:** 293 test lulus (auth, second-step, passkey, calendar, shifts, vehicles, schema, rate limiter, log error, avatar, personal task, network, db script, receipts, e-invoice, tax profile, AI, accounts).

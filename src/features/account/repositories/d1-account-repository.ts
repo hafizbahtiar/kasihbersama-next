@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
@@ -8,6 +8,7 @@ import {
   circleInvitations,
   circleMembers,
   circles,
+  fileErasures,
   passkeys,
   personalEvents,
   personalTasks,
@@ -17,6 +18,7 @@ import {
   vehicles,
   vehicleServices,
 } from "../../../infrastructure/database/schema/index.ts"
+import type { FileErasure } from "../types/account.ts"
 import type { AccountRepository } from "./account-repository.ts"
 
 export class D1AccountRepository implements AccountRepository {
@@ -42,26 +44,6 @@ export class D1AccountRepository implements AccountRepository {
     return { shared: pick(true), alone: pick(false) }
   }
 
-  async closeOwned(userId: string) {
-    const [, closed] = await this.db.batch([
-      this.db
-        .update(circles)
-        .set({ deletedAt: new Date() })
-        .where(
-          and(
-            this.isOwnedBy(userId),
-            isNull(circles.deletedAt),
-            sql`(select count(*) from circle_members m where m.circle_id = ${circles.id}) = 1`
-          )
-        ),
-      this.db
-        .select({ id: circles.id })
-        .from(circles)
-        .where(and(this.isOwnedBy(userId), isNotNull(circles.deletedAt))),
-    ])
-    return closed.map(({ id }) => id)
-  }
-
   async erase(userId: string) {
     // Still true after each step, until the last one removes the account.
     const mayGo = sql`exists (
@@ -69,8 +51,23 @@ export class D1AccountRepository implements AccountRepository {
     ) and not exists (
       select 1 from circle_members o join circles c on c.id = o.circle_id
       where o.user_id = ${userId} and o.role = 'owner' and c.deleted_at is null
+        and exists (
+          select 1 from circle_members m
+          where m.circle_id = c.id and m.user_id <> o.user_id
+        )
     )`
     const results = await this.db.batch([
+      // First, while their picture and circles are still known.
+      this.db.insert(fileErasures).select(sql`
+        select 'user', u.id, ${Date.now()} from users u
+          where u.id = ${userId} and ${mayGo}
+        union all
+        select 'avatar', u.avatar_id, ${Date.now()} from users u
+          where u.id = ${userId} and u.avatar_id is not null and ${mayGo}
+        union all
+        select 'circle', o.circle_id, ${Date.now()} from circle_members o
+          where o.user_id = ${userId} and o.role = 'owner' and ${mayGo}
+      `),
       // The family sees that someone left. Without a name: that goes too.
       this.db.insert(circleEvents).select(
         this.db
@@ -94,11 +91,7 @@ export class D1AccountRepository implements AccountRepository {
             )
           )
       ),
-      this.db
-        .delete(circles)
-        .where(
-          and(this.isOwnedBy(userId), isNotNull(circles.deletedAt), mayGo)
-        ),
+      this.db.delete(circles).where(and(this.isOwnedBy(userId), mayGo)),
       this.db
         .delete(circleInvitations)
         .where(
@@ -127,7 +120,23 @@ export class D1AccountRepository implements AccountRepository {
         .where(and(eq(users.id, userId), mayGo))
         .returning({ id: users.id }),
     ])
-    return results[6].length > 0
+    return results[7].length > 0
+  }
+
+  async listFiles() {
+    return this.db
+      .select({ kind: fileErasures.kind, subjectId: fileErasures.subjectId })
+      .from(fileErasures)
+      .orderBy(fileErasures.createdAt)
+      .limit(100)
+  }
+
+  async forgetFiles({ kind, subjectId }: FileErasure) {
+    await this.db
+      .delete(fileErasures)
+      .where(
+        and(eq(fileErasures.kind, kind), eq(fileErasures.subjectId, subjectId))
+      )
   }
 
   async read(userId: string) {

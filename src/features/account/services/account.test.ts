@@ -8,6 +8,7 @@ import type { Database } from "../../../infrastructure/database/client.ts"
 import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
 import {
   circles,
+  fileErasures,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
@@ -42,6 +43,8 @@ let ownData: OwnDataService
 let photos: ReceiptPhotos
 let mails: Mail[]
 let along: AuthUser
+/** Happens between the first check and the end. */
+let meanwhile: () => Promise<unknown>
 
 const code = (expected: string) => (error: unknown) =>
   (error as { code?: string }).code === expected
@@ -277,7 +280,13 @@ before(async () => {
 after(() => dispose())
 
 beforeEach(async () => {
-  for (const table of ["circles", "users", "rate_limits", "system_events"]) {
+  for (const table of [
+    "circles",
+    "users",
+    "rate_limits",
+    "system_events",
+    "file_erasures",
+  ]) {
     await db.run(sql.raw(`DELETE FROM ${table}`))
   }
   for (const key of await keys()) {
@@ -286,6 +295,7 @@ beforeEach(async () => {
   along = await addUser("along", "face")
   await addUser("angah")
   mails = []
+  meanwhile = async () => {}
 
   const repository = new D1AccountRepository(db)
   const files = new FileStore(bucket)
@@ -307,6 +317,7 @@ beforeEach(async () => {
       if (password !== PROOF.password) {
         throw new AppError("auth.credentials.invalid", "Kata laluan salah.")
       }
+      await meanwhile()
     },
     receipts: photos,
     avatars,
@@ -404,6 +415,7 @@ test("nothing goes without the password, for a super admin, or while a family de
   // What guards is the SQL: a role or circle gained after the page was opened.
   const repository = new D1AccountRepository(db)
   assert.equal(await repository.erase("along"), false)
+  assert.deepEqual(await db.select().from(fileErasures), [])
   await db.run(sql`update circles set deleted_at = 1 where id = 'solo'`)
   await db.run(
     sql`update users set platform_role = 'super_admin' where id = 'along'`
@@ -413,17 +425,102 @@ test("nothing goes without the password, for a super admin, or while a family de
   assert.equal(mails.length, 0)
 })
 
-test("when a picture cannot be deleted, the account is still there to try again", async () => {
+test("refused at the last moment, nothing at all is gone", async () => {
   await fill()
+  const files = await keys()
+  const setOwner = (id: string, before: string) => [
+    `update circle_members set role = 'admin' where circle_id = 'family' and user_id = '${before}'`,
+    `update circle_members set role = 'owner' where circle_id = 'family' and user_id = '${id}'`,
+  ]
+  for (const [refusal, change, undo] of [
+    [
+      "account.changed",
+      ["update users set platform_role = 'super_admin' where id = 'along'"],
+      ["update users set platform_role = null where id = 'along'"],
+    ],
+    [
+      "account.owns_circles",
+      setOwner("along", "angah"),
+      setOwner("angah", "along"),
+    ],
+    // Someone accepts an invitation to the circle that was theirs alone.
+    [
+      "account.owns_circles",
+      [
+        "insert into circle_members (circle_id, user_id, role, joined_at) values ('solo', 'angah', 'viewer', 1)",
+      ],
+      [
+        "delete from circle_members where circle_id = 'solo' and role = 'viewer'",
+      ],
+    ],
+  ] as const) {
+    let changed: unknown
+    meanwhile = async () => {
+      for (const statement of change) {
+        await db.run(sql.raw(statement))
+      }
+      changed = await everything()
+    }
+    await assert.rejects(accounts.erase(along, PROOF, IP), code(refusal))
+    assert.deepEqual(await keys(), files)
+    assert.deepEqual(await everything(), changed)
+    for (const statement of undo) {
+      await db.run(sql.raw(statement))
+    }
+  }
+  assert.equal(mails.length, 0)
+})
+
+test("pictures that cannot be deleted are noted, and deleted later", async (t) => {
+  await fill()
+  const log = t.mock.method(console, "error", () => {})
   const eraseUser = photos.eraseUser.bind(photos)
   photos.eraseUser = async () => {
     throw new Error("R2 is away")
   }
-  await assert.rejects(accounts.erase(along, PROOF, IP), /R2/)
-  assert.equal((await db.select().from(users)).length, 2)
-  photos.eraseUser = eraseUser
   await accounts.erase(along, PROOF, IP)
-  assert.equal((await db.select().from(users)).length, 1)
+  // The account is gone and they are told; one failure stops no other picture.
+  assert.deepEqual(
+    (await db.select().from(users)).map(({ id }) => id),
+    ["angah"]
+  )
+  assert.equal(mails.length, 1)
+  const rest = ["receipts/circles/family/x.jpg", "receipts/users/angah/x.jpg"]
+  assert.deepEqual(
+    await keys(),
+    [...rest, "receipts/users/along/own.jpg"].sort()
+  )
+  const noted = async () =>
+    (await db.select().from(fileErasures)).map(
+      ({ kind, subjectId }) => `${kind} ${subjectId}`
+    )
+  assert.deepEqual(await noted(), ["user along"])
+  assert.match(String(log.mock.calls[0].arguments[0]), /user along/)
+
+  await accounts.eraseFiles()
+  assert.deepEqual(await noted(), ["user along"])
+  photos.eraseUser = eraseUser
+  await accounts.eraseFiles()
+  assert.deepEqual(await noted(), [])
+  assert.deepEqual(await keys(), rest)
+})
+
+test("stopped right after the database, every picture is still noted", async () => {
+  await fill()
+  // Changed in another tab: the one of now goes, and not the one of the page.
+  await db.run(sql`update users set avatar_id = 'newer' where id = 'along'`)
+  await bucket.put("avatars/newer", "gambar")
+  await bucket.delete("avatars/face")
+  assert.equal(await new D1AccountRepository(db).erase("along"), true)
+  assert.equal((await db.select().from(fileErasures)).length, 4)
+
+  // Whoever comes next finishes it.
+  await accounts.eraseFiles()
+  assert.deepEqual(await db.select().from(fileErasures), [])
+  assert.deepEqual(await keys(), [
+    "receipts/circles/family/x.jpg",
+    "receipts/users/angah/x.jpg",
+  ])
 })
 
 test("the file holds everything of theirs, nothing of others, and runs nothing", async () => {
