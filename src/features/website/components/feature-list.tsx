@@ -10,7 +10,12 @@ const FEATURES: {
   {
     title: "Tugasan",
     description:
-      "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya. Boleh berulang setiap minggu, bulan atau tahun, seperti hantar anak ke sekolah atau bayar bil.",
+      "Untuk seorang atau seluruh keluarga, dengan tarikh dan nama orang yang membuatnya. Boleh berulang setiap minggu, bulan atau tahun, seperti hantar anak ke sekolah.",
+  },
+  {
+    title: "Bil dan belanja",
+    description:
+      "Diingatkan seminggu lebih awal, walaupun belum ada orang yang mengambilnya. Rekod bayaran dan resit, dengan gambar jika mahu, dan lihat jumlah setiap bulan mengikut jenis. Anda tetap membayar melalui bank sendiri.",
   },
   {
     title: "Kenderaan",

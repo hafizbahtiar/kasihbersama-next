@@ -1,0 +1,337 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ImageIcon,
+  PencilIcon,
+  ReceiptTextIcon,
+  Trash2Icon,
+} from "lucide-react"
+import { toast } from "sonner"
+
+import {
+  canDoTasks,
+  canManagePersons,
+} from "@/features/circles/lib/permissions"
+import type { Circle } from "@/features/circles/types/circle"
+import { CellText } from "@/shared/components/data-table/cell-text"
+import {
+  createDataTableColumnHelper,
+  DataTable,
+} from "@/shared/components/data-table/data-table"
+import { TableActions } from "@/shared/components/data-table/table-actions"
+import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
+import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
+import { LinkButton } from "@/shared/components/ui/button"
+import { useQuickAction } from "@/shared/hooks/use-quick-action"
+import { unwrap } from "@/shared/lib/action-result"
+import { formatDay } from "@/shared/lib/format-date"
+import { formatSen } from "@/shared/lib/format-money"
+
+import {
+  addPersonalReceiptAction,
+  editPersonalPaymentAction,
+  removePersonalPaymentAction,
+} from "../actions/personal-task-actions"
+import {
+  addReceiptAction,
+  editPaymentAction,
+  removePaymentAction,
+} from "../actions/task-actions"
+import { categoryLabel, RECEIPT_CATEGORIES } from "../lib/categories"
+import {
+  monthAfter,
+  monthBefore,
+  monthTitle,
+  totalsByCategory,
+  totalSen,
+} from "../lib/payments"
+import type { ReceiptInput, SeenPayment, Task } from "../types/task"
+import { PaymentDetails } from "./payment-details"
+import { PaymentForm } from "./payment-form"
+
+const helper = createDataTableColumnHelper<Task>()
+
+const FILTER = {
+  columnId: "category",
+  label: "Jenis",
+  options: RECEIPT_CATEGORIES.map(({ label }) => ({ value: label, label })),
+}
+
+type Dialog =
+  { kind: "add" } | { kind: "open" | "edit" | "remove"; payment: Task }
+
+const whoRecorded = ({ completedByName }: Task) =>
+  completedByName ?? "Akaun yang sudah dipadam"
+const seenOf = (payment: Task): SeenPayment => ({
+  title: payment.title,
+  category: payment.category,
+  amountSen: payment.amountSen,
+  paidOn: payment.paidOn,
+  photoId: payment.photoId,
+})
+
+/** What was spent in one month: a circle's, or what only the reader sees. */
+export function PaymentsView({
+  circle,
+  userId,
+  payments,
+  lastMonth,
+  unpaid,
+  month,
+  isCurrentMonth,
+  href,
+}: {
+  circle?: Circle
+  userId: string
+  payments: Task[]
+  /** The total of the month before, in sen. */
+  lastMonth: number
+  /** Bills still to pay this month. */
+  unpaid: Task[]
+  month: string
+  isCurrentMonth: boolean
+  /** This page, to which the month is added. */
+  href: string
+}) {
+  const router = useRouter()
+  const { run, isBusy } = useQuickAction()
+  const [dialog, setDialog] = useState<Dialog>()
+  const close = () => setDialog(undefined)
+  const canAdd = !circle || canDoTasks(circle.role)
+  const canRemove = (payment: Task) =>
+    canAdd &&
+    (!circle || payment.createdBy === userId || canManagePersons(circle.role))
+  // Anyone may correct a bill, as anyone may pay it.
+  const canEdit = (payment: Task) =>
+    payment.isReceipt ? canRemove(payment) : canAdd
+  const withoutGuess = unpaid.filter(({ amountSen }) => !amountSen).length
+  const opened = dialog?.kind === "open" ? dialog.payment : undefined
+  const editing = dialog?.kind === "edit" ? dialog.payment : undefined
+  const removing = dialog?.kind === "remove" ? dialog.payment : undefined
+
+  async function save(input: ReceiptInput) {
+    if (editing) {
+      const seen = seenOf(editing)
+      await unwrap(
+        circle
+          ? editPaymentAction(circle.id, editing.id, seen, input)
+          : editPersonalPaymentAction(editing.id, seen, input)
+      )
+    } else {
+      const id = crypto.randomUUID()
+      await unwrap(
+        circle
+          ? addReceiptAction(circle.id, input, id)
+          : addPersonalReceiptAction(input, id)
+      )
+    }
+    close()
+    toast.success(editing ? "Disimpan." : "Resit ditambah.")
+    router.refresh()
+  }
+
+  const columns = helper.columns([
+    helper.accessor("title", {
+      header: "Belanja",
+      cell: ({ getValue, row: { original: payment } }) => (
+        <span className="flex items-center gap-1.5">
+          <CellText>{getValue()}</CellText>
+          {payment.photoId ? (
+            <ImageIcon
+              aria-label="Ada gambar"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          ) : null}
+        </span>
+      ),
+    }),
+    // Second, so a phone shows it without scrolling.
+    helper.accessor("amountSen", {
+      header: "Jumlah",
+      cell: ({ getValue }) => (
+        <span className="tabular-nums">{formatSen(getValue()!)}</span>
+      ),
+    }),
+    helper.accessor(({ category }) => categoryLabel(category!), {
+      id: "category",
+      header: "Jenis",
+      filterFn: "equalsString",
+    }),
+    ...(circle
+      ? [
+          helper.accessor(whoRecorded, {
+            id: "who",
+            header: "Direkod oleh",
+            cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
+          }),
+        ]
+      : []),
+    helper.accessor("paidOn", {
+      header: "Tarikh",
+      cell: ({ getValue }) => formatDay(getValue()!),
+    }),
+    ...(canAdd
+      ? [
+          helper.display({
+            id: "action",
+            header: () => <span className="flex justify-end">Tindakan</span>,
+            enableSorting: false,
+            cell: ({ row: { original: payment } }) => (
+              <TableActions
+                about={payment.title}
+                actions={[
+                  canEdit(payment) && {
+                    label: "Sunting",
+                    icon: PencilIcon,
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "edit", payment }),
+                  },
+                  canRemove(payment) && {
+                    label: "Buang",
+                    icon: Trash2Icon,
+                    tone: "danger",
+                    isDisabled: isBusy,
+                    onPress: () => setDialog({ kind: "remove", payment }),
+                  },
+                ]}
+              />
+            ),
+          }),
+        ]
+      : []),
+  ])
+
+  return (
+    <>
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <div className="flex items-center gap-1">
+            <LinkButton
+              href={`${href}month=${monthBefore(month)}`}
+              variant="ghost"
+              size="icon"
+              aria-label="Bulan sebelumnya"
+              className="-ml-2"
+            >
+              <ChevronLeftIcon />
+            </LinkButton>
+            <h2 className="text-lg font-semibold">{monthTitle(month)}</h2>
+            {isCurrentMonth ? null : (
+              <LinkButton
+                href={`${href}month=${monthAfter(month)}`}
+                variant="ghost"
+                size="icon"
+                aria-label="Bulan seterusnya"
+              >
+                <ChevronRightIcon />
+              </LinkButton>
+            )}
+          </div>
+          <p className="text-3xl font-semibold tabular-nums">
+            {formatSen(totalSen(payments))}
+          </p>
+          <div className="text-sm text-muted-foreground">
+            <p>
+              {monthTitle(monthBefore(month))}: {formatSen(lastMonth)}
+            </p>
+            {isCurrentMonth && unpaid.length ? (
+              <p>
+                {unpaid.length} bil belum dibayar
+                {withoutGuess < unpaid.length
+                  ? `, kira-kira ${formatSen(totalSen(unpaid))}`
+                  : ""}
+                {withoutGuess && withoutGuess < unpaid.length
+                  ? ` tanpa ${withoutGuess} bil yang belum ada anggaran`
+                  : ""}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {payments.length ? (
+          <dl className="grid gap-x-10 gap-y-2.5 text-sm sm:grid-cols-2">
+            {totalsByCategory(payments).map(([category, total]) => (
+              <div key={category} className="flex justify-between gap-3">
+                <dt className="min-w-0">{categoryLabel(category)}</dt>
+                <dd className="shrink-0 tabular-nums">{formatSen(total)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </div>
+      <DataTable
+        columns={columns}
+        data={payments}
+        getRowId={(payment) => payment.id}
+        onRowOpen={(payment) => setDialog({ kind: "open", payment })}
+        pageSize={10}
+        searchable
+        searchPlaceholder="Cari belanja..."
+        filter={FILTER}
+        onAdd={canAdd ? () => setDialog({ kind: "add" }) : undefined}
+        addLabel="Tambah resit"
+        showColumnToggle={false}
+        emptyIcon={<ReceiptTextIcon />}
+        emptyTitle="Tiada belanja direkod bulan ini"
+        emptyDescription="Resit yang ditambah dan bil yang sudah dibayar muncul di sini."
+      />
+      <DialogPresence>
+        {opened ? (
+          <PaymentDetails
+            payment={opened}
+            recordedBy={circle && whoRecorded(opened)}
+            onClose={close}
+            onEdit={
+              canEdit(opened)
+                ? () => setDialog({ kind: "edit", payment: opened })
+                : undefined
+            }
+            onRemove={
+              canRemove(opened)
+                ? () => setDialog({ kind: "remove", payment: opened })
+                : undefined
+            }
+          />
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {dialog?.kind === "add" || editing ? (
+          <PaymentForm
+            task={editing}
+            description={
+              circle
+                ? "Semua ahli circle boleh melihatnya."
+                : "Hanya anda boleh melihatnya."
+            }
+            onClose={close}
+            onSave={save}
+          />
+        ) : null}
+      </DialogPresence>
+      <ConfirmDialog
+        isOpen={Boolean(removing)}
+        onOpenChange={close}
+        title={removing?.isReceipt ? "Buang resit?" : "Buang rekod bayaran?"}
+        description={`${removing?.title}, ${formatSen(removing?.amountSen ?? 0)}, dibuang daripada jumlah bulan ini bersama gambarnya, dan tidak boleh dipulihkan.`}
+        confirmLabel="Buang"
+        variant="destructive"
+        onConfirm={() => {
+          const seen = seenOf(removing!)
+          const { id } = removing!
+          void run(
+            () =>
+              unwrap(
+                circle
+                  ? removePaymentAction(circle.id, id, seen)
+                  : removePersonalPaymentAction(id, seen)
+              ),
+            "Dibuang."
+          )
+        }}
+      />
+    </>
+  )
+}

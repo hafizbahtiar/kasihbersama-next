@@ -1,12 +1,11 @@
 import type { FileStore } from "../../../infrastructure/storage/file-store.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
+import { readJpeg } from "../../../shared/lib/read-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { AvatarRepository } from "../repositories/avatar-repository.ts"
 
 const DAY = 24 * 60 * 60_000
-/** Far above what the browser makes, and below what a server action accepts. */
-const MAX_BYTES = 800_000
 
 type Dependencies = {
   repository: AvatarRepository
@@ -26,15 +25,10 @@ export class AvatarService {
     this.deps = deps
   }
 
-  /** The browser made it a small JPEG already, but anyone can call this. */
   async save(user: AuthUser, picture: unknown) {
-    if (!(picture instanceof Blob) || picture.size > MAX_BYTES) {
-      throw invalid()
-    }
-    const content = await picture.arrayBuffer()
-    const start = new Uint8Array(content).subarray(0, 3)
-    if (start[0] !== 0xff || start[1] !== 0xd8 || start[2] !== 0xff) {
-      throw invalid()
+    const content = await readJpeg(picture)
+    if (!content) {
+      throw new AppError("avatar.invalid", "Gambar ini tidak boleh digunakan.")
     }
     if (!(await this.deps.limiter.allow(`avatar:${user.id}`, 20, DAY))) {
       throw new AppError(
@@ -80,8 +74,6 @@ export class AvatarService {
   }
 }
 
-const invalid = () =>
-  new AppError("avatar.invalid", "Gambar ini tidak boleh digunakan.")
 const changed = () =>
   new AppError(
     "avatar.changed",

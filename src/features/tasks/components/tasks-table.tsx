@@ -3,12 +3,14 @@
 import { useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import {
+  BanknoteIcon,
   CheckIcon,
   ListChecksIcon,
   PencilIcon,
   RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import {
   canDoTasks,
@@ -33,6 +35,7 @@ import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatTime } from "@/shared/lib/days"
 import { formatDay } from "@/shared/lib/format-date"
+import { formatSen } from "@/shared/lib/format-money"
 
 import {
   completePersonalTaskAction,
@@ -47,7 +50,8 @@ import {
 } from "../actions/task-actions"
 import { describeRepeat } from "../lib/repeat"
 import type { MyTask } from "../lib/my-tasks"
-import type { TaskPlace, TaskStatus } from "../types/task"
+import type { PaymentInput, TaskPlace, TaskStatus } from "../types/task"
+import { PaymentForm } from "./payment-form"
 import { TaskForm } from "./task-form"
 
 const STATUS: Record<TaskStatus, { label: string; tone: StatusTone }> = {
@@ -79,6 +83,7 @@ const whenOf = (task: MyTask) =>
     task.dueOn && formatDay(task.dueOn),
     task.dueAt && formatTime(task.dueAt),
     describeRepeat(task),
+    task.amountSen && formatSen(task.amountSen),
   ]
     .filter(Boolean)
     .join(", ")
@@ -86,11 +91,11 @@ const forWhom = (task: MyTask) =>
   task.circle ? (task.personName ?? "seluruh keluarga") : "saya sahaja"
 
 /** The same three things, wherever the task is kept. */
-const complete = ({ circle, id, dueOn }: MyTask) =>
+const complete = ({ circle, id, dueOn }: MyTask, payment?: PaymentInput) =>
   unwrap(
     circle
-      ? completeTaskAction(circle.id, id, dueOn)
-      : completePersonalTaskAction(id, dueOn)
+      ? completeTaskAction(circle.id, id, dueOn, payment)
+      : completePersonalTaskAction(id, dueOn, payment)
   )
 const reopen = ({ circle, id }: MyTask) =>
   unwrap(
@@ -123,7 +128,8 @@ const EMPTY = {
   },
 }
 
-type Dialog = { kind: "add" } | { kind: "edit" | "remove"; task: MyTask }
+type Dialog =
+  { kind: "add" } | { kind: "edit" | "remove" | "pay"; task: MyTask }
 
 export function TasksTable({
   view = "circle",
@@ -149,6 +155,7 @@ export function TasksTable({
   const empty = EMPTY[summary ? "summary" : view]
   const close = () => setDialog(undefined)
   const editing = dialog?.kind === "edit" ? dialog.task : undefined
+  const paying = dialog?.kind === "pay" ? dialog.task : undefined
   const removing = dialog?.kind === "remove" ? dialog.task : undefined
 
   // Few columns, so taking a task needs no scrolling on a phone.
@@ -253,19 +260,26 @@ export function TasksTable({
                               "Tugasan dibuka semula."
                             ),
                         }
-                      : {
-                          label: "Selesai",
-                          icon: CheckIcon,
-                          isDisabled: isBusy,
-                          onPress: () =>
-                            void run(
-                              () => complete(task),
-                              (next) =>
-                                next
-                                  ? `Selesai. Seterusnya: ${formatDay(next)}.`
-                                  : "Tugasan selesai."
-                            ),
-                        },
+                      : task.isBill
+                        ? {
+                            label: "Sudah bayar",
+                            icon: BanknoteIcon,
+                            isDisabled: isBusy,
+                            onPress: () => setDialog({ kind: "pay", task }),
+                          }
+                        : {
+                            label: "Selesai",
+                            icon: CheckIcon,
+                            isDisabled: isBusy,
+                            onPress: () =>
+                              void run(
+                                () => complete(task),
+                                (next) =>
+                                  next
+                                    ? `Selesai. Seterusnya: ${formatDay(next)}.`
+                                    : "Tugasan selesai."
+                              ),
+                          },
                     !task.completedAt && {
                       label: "Sunting",
                       icon: PencilIcon,
@@ -296,7 +310,7 @@ export function TasksTable({
         data={tasks}
         getRowId={(task) => task.id}
         detailTitle={(task) => task.title}
-        opensFromAddress={view === "mine"}
+        opensFromAddress={view !== "circle"}
         pageSize={10}
         toolbarStart={summary}
         paginate={!summary}
@@ -335,11 +349,30 @@ export function TasksTable({
           />
         ) : null}
       </DialogPresence>
+      <DialogPresence>
+        {paying ? (
+          <PaymentForm
+            task={paying}
+            description="Rekod sahaja. Bayar melalui bank anda seperti biasa."
+            onClose={close}
+            onSave={async (payment) => {
+              const next = await complete(paying, payment)
+              close()
+              toast.success(
+                next
+                  ? `Bayaran direkod. Seterusnya: ${formatDay(next)}.`
+                  : "Bayaran direkod."
+              )
+              router.refresh()
+            }}
+          />
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}
         title="Buang tugasan?"
-        description={`"${removing?.title}"${removing?.repeat ? " dan semua ulangannya" : ""} dibuang ${removing?.circle ? "untuk semua ahli " : ""}dan tidak boleh dipulihkan.`}
+        description={`"${removing?.title}"${removing?.repeat ? " dan semua ulangannya" : ""} dibuang ${removing?.circle ? "untuk semua ahli " : ""}dan tidak boleh dipulihkan.${removing?.paidOn ? " Rekod bayarannya juga hilang." : ""}`}
         confirmLabel="Buang"
         variant="destructive"
         onConfirm={() => {

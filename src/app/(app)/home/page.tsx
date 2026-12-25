@@ -15,8 +15,15 @@ import { ReceivedInvitations } from "@/features/circles/components/received-invi
 import { colorsOf } from "@/features/circles/lib/colors"
 import { getCircleService } from "@/features/circles/services"
 import { getPersonService } from "@/features/persons/services"
+import { PaymentsView } from "@/features/tasks/components/payments-view"
 import { TasksTable } from "@/features/tasks/components/tasks-table"
 import { sortMyTasks } from "@/features/tasks/lib/my-tasks"
+import {
+  monthBefore,
+  monthToShow,
+  totalSen,
+  unpaidBy,
+} from "@/features/tasks/lib/payments"
 import {
   getPersonalTaskService,
   getTaskService,
@@ -27,18 +34,22 @@ import { inMalaysia } from "@/shared/lib/format-date"
 
 export const metadata: Metadata = { title: "Laman utama" }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/home">) {
   const user = await requireUser("/home")
   const service = getCircleService()
   const today = inMalaysia(new Date()).day
+  const month = monthToShow((await searchParams).month, today)
   const days = upcomingDays(today)
   const period = [today, days[days.length - 1]] as const
-  const [circles, invitations, ownTasks, ownEvents] = await Promise.all([
-    service.listCircles(user),
-    service.listReceivedInvitations(user),
-    getPersonalTaskService().list(user),
-    getEventService().listOwn(user, ...period),
-  ])
+  const [circles, invitations, ownTasks, ownPayments, ownBefore, ownEvents] =
+    await Promise.all([
+      service.listCircles(user),
+      service.listReceivedInvitations(user),
+      getPersonalTaskService().list(user),
+      getPersonalTaskService().listPayments(user, month),
+      getPersonalTaskService().listPayments(user, monthBefore(month)),
+      getEventService().listOwn(user, ...period),
+    ])
   // shortcut: a few queries for each circle, which the plan keeps to a few.
   const places = await Promise.all(
     circles.map(async (circle) => {
@@ -116,6 +127,21 @@ export default async function HomePage() {
                     href={CALENDAR_PATH}
                   />
                 }
+              />
+            ),
+          },
+          {
+            id: "payments",
+            title: "Belanja",
+            content: (
+              <PaymentsView
+                userId={user.id}
+                payments={ownPayments}
+                lastMonth={totalSen(ownBefore)}
+                unpaid={unpaidBy(ownTasks, month)}
+                month={month}
+                isCurrentMonth={today.startsWith(month)}
+                href="/home?tab=payments&"
               />
             ),
           },

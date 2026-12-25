@@ -133,7 +133,7 @@ CREATE TABLE `circle_events` (
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null,
-	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed')),
+	CONSTRAINT "circle_events_action_valid" CHECK("circle_events"."action" in ('created', 'renamed', 'deleted', 'invited', 'invitation_revoked', 'invitation_declined', 'joined', 'role_changed', 'removed', 'left', 'ownership_transferred', 'person_added', 'person_updated', 'person_removed', 'task_added', 'task_updated', 'task_taken', 'task_completed', 'task_reopened', 'task_removed', 'event_added', 'event_updated', 'event_removed', 'receipt_added', 'receipt_updated', 'receipt_removed')),
 	CONSTRAINT "circle_events_from_role_valid" CHECK("circle_events"."from_role" in ('owner', 'admin', 'caregiver', 'viewer')),
 	CONSTRAINT "circle_events_to_role_valid" CHECK("circle_events"."to_role" in ('owner', 'admin', 'caregiver', 'viewer'))
 );
@@ -223,6 +223,12 @@ CREATE TABLE `personal_tasks` (
 	`repeat` text,
 	`weekdays` text,
 	`repeat_from` text,
+	`is_bill` integer DEFAULT false NOT NULL,
+	`amount_sen` integer,
+	`paid_on` text,
+	`category` text,
+	`is_receipt` integer DEFAULT false NOT NULL,
+	`photo_id` text,
 	`created_at` integer NOT NULL,
 	`completed_at` integer,
 	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
@@ -231,10 +237,16 @@ CREATE TABLE `personal_tasks` (
 	CONSTRAINT "personal_tasks_due_at_time" CHECK("personal_tasks"."due_at" is null or ("personal_tasks"."due_on" is not null and "personal_tasks"."due_at" is strftime('%H:%M', "personal_tasks"."due_at"))),
 	CONSTRAINT "personal_tasks_repeat_valid" CHECK("personal_tasks"."repeat" is null or ("personal_tasks"."repeat" in ('weekly', 'monthly', 'yearly') and "personal_tasks"."due_on" is not null)),
 	CONSTRAINT "personal_tasks_weekdays_valid" CHECK(("personal_tasks"."repeat" is 'weekly') = ("personal_tasks"."weekdays" is not null) and ("personal_tasks"."weekdays" is null or (length("personal_tasks"."weekdays") between 1 and 7 and "personal_tasks"."weekdays" not glob '*[^1-7]*'))),
-	CONSTRAINT "personal_tasks_repeat_from_date" CHECK(("personal_tasks"."repeat" is null) = ("personal_tasks"."repeat_from" is null) and ("personal_tasks"."repeat_from" is null or "personal_tasks"."repeat_from" is date("personal_tasks"."repeat_from")))
+	CONSTRAINT "personal_tasks_repeat_from_date" CHECK(("personal_tasks"."repeat" is null) = ("personal_tasks"."repeat_from" is null) and ("personal_tasks"."repeat_from" is null or "personal_tasks"."repeat_from" is date("personal_tasks"."repeat_from"))),
+	CONSTRAINT "personal_tasks_bill_valid" CHECK("personal_tasks"."is_bill" in (0, 1) and ("personal_tasks"."is_bill" = 0 or "personal_tasks"."due_on" is not null) and ("personal_tasks"."amount_sen" is null or ("personal_tasks"."is_bill" = 1 and "personal_tasks"."amount_sen" between 1 and 99999999))),
+	CONSTRAINT "personal_tasks_paid_valid" CHECK(("personal_tasks"."is_bill" = 1 and "personal_tasks"."completed_at" is not null) = ("personal_tasks"."paid_on" is not null) and ("personal_tasks"."paid_on" is null or ("personal_tasks"."amount_sen" is not null and "personal_tasks"."paid_on" is date("personal_tasks"."paid_on")))),
+	CONSTRAINT "personal_tasks_category_valid" CHECK(("personal_tasks"."is_bill" = 1) = ("personal_tasks"."category" is not null) and "personal_tasks"."category" in ('electricity', 'water', 'internet', 'housing', 'insurance', 'fees', 'other_bill', 'groceries', 'dining', 'transport', 'health', 'children', 'other')),
+	CONSTRAINT "personal_tasks_receipt_valid" CHECK("personal_tasks"."is_receipt" in (0, 1) and ("personal_tasks"."is_receipt" = 0 or ("personal_tasks"."paid_on" is not null and "personal_tasks"."repeat" is null))),
+	CONSTRAINT "personal_tasks_photo_paid" CHECK("personal_tasks"."photo_id" is null or "personal_tasks"."paid_on" is not null)
 );
 --> statement-breakpoint
 CREATE INDEX `personal_tasks_owner_idx` ON `personal_tasks` (`owner_id`,`completed_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `personal_tasks_photo_id_key` ON `personal_tasks` (`photo_id`);--> statement-breakpoint
 CREATE TABLE `tasks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,
@@ -245,6 +257,12 @@ CREATE TABLE `tasks` (
 	`repeat` text,
 	`weekdays` text,
 	`repeat_from` text,
+	`is_bill` integer DEFAULT false NOT NULL,
+	`amount_sen` integer,
+	`paid_on` text,
+	`category` text,
+	`is_receipt` integer DEFAULT false NOT NULL,
+	`photo_id` text,
 	`assignee_id` text,
 	`created_by` text,
 	`created_at` integer NOT NULL,
@@ -260,7 +278,12 @@ CREATE TABLE `tasks` (
 	CONSTRAINT "tasks_due_at_time" CHECK("tasks"."due_at" is null or ("tasks"."due_on" is not null and "tasks"."due_at" is strftime('%H:%M', "tasks"."due_at"))),
 	CONSTRAINT "tasks_repeat_valid" CHECK("tasks"."repeat" is null or ("tasks"."repeat" in ('weekly', 'monthly', 'yearly') and "tasks"."due_on" is not null)),
 	CONSTRAINT "tasks_weekdays_valid" CHECK(("tasks"."repeat" is 'weekly') = ("tasks"."weekdays" is not null) and ("tasks"."weekdays" is null or (length("tasks"."weekdays") between 1 and 7 and "tasks"."weekdays" not glob '*[^1-7]*'))),
-	CONSTRAINT "tasks_repeat_from_date" CHECK(("tasks"."repeat" is null) = ("tasks"."repeat_from" is null) and ("tasks"."repeat_from" is null or "tasks"."repeat_from" is date("tasks"."repeat_from")))
+	CONSTRAINT "tasks_repeat_from_date" CHECK(("tasks"."repeat" is null) = ("tasks"."repeat_from" is null) and ("tasks"."repeat_from" is null or "tasks"."repeat_from" is date("tasks"."repeat_from"))),
+	CONSTRAINT "tasks_bill_valid" CHECK("tasks"."is_bill" in (0, 1) and ("tasks"."is_bill" = 0 or "tasks"."due_on" is not null) and ("tasks"."amount_sen" is null or ("tasks"."is_bill" = 1 and "tasks"."amount_sen" between 1 and 99999999))),
+	CONSTRAINT "tasks_paid_valid" CHECK(("tasks"."is_bill" = 1 and "tasks"."completed_at" is not null) = ("tasks"."paid_on" is not null) and ("tasks"."paid_on" is null or ("tasks"."amount_sen" is not null and "tasks"."paid_on" is date("tasks"."paid_on")))),
+	CONSTRAINT "tasks_category_valid" CHECK(("tasks"."is_bill" = 1) = ("tasks"."category" is not null) and "tasks"."category" in ('electricity', 'water', 'internet', 'housing', 'insurance', 'fees', 'other_bill', 'groceries', 'dining', 'transport', 'health', 'children', 'other')),
+	CONSTRAINT "tasks_receipt_valid" CHECK("tasks"."is_receipt" in (0, 1) and ("tasks"."is_receipt" = 0 or ("tasks"."paid_on" is not null and "tasks"."repeat" is null))),
+	CONSTRAINT "tasks_photo_paid" CHECK("tasks"."photo_id" is null or "tasks"."paid_on" is not null)
 );
 --> statement-breakpoint
 CREATE INDEX `tasks_circle_idx` ON `tasks` (`circle_id`,`completed_at`);--> statement-breakpoint
@@ -268,6 +291,7 @@ CREATE INDEX `tasks_person_idx` ON `tasks` (`person_id`);--> statement-breakpoin
 CREATE INDEX `tasks_assignee_idx` ON `tasks` (`circle_id`,`assignee_id`);--> statement-breakpoint
 CREATE INDEX `tasks_created_by_idx` ON `tasks` (`created_by`);--> statement-breakpoint
 CREATE INDEX `tasks_completed_by_idx` ON `tasks` (`completed_by`);--> statement-breakpoint
+CREATE UNIQUE INDEX `tasks_photo_id_key` ON `tasks` (`photo_id`);--> statement-breakpoint
 CREATE TABLE `calendar_events` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,

@@ -6,7 +6,13 @@ import { toActionResult } from "@/shared/lib/action-result"
 
 import { getTaskService } from "../services"
 import type { TaskService } from "../services/task-service"
-import type { SeenTask, TaskInput } from "../types/task"
+import type {
+  PaymentInput,
+  ReceiptInput,
+  SeenPayment,
+  SeenTask,
+  TaskInput,
+} from "../types/task"
 
 async function run<T>(
   work: (tasks: TaskService, user: AuthUser) => Promise<T>
@@ -41,9 +47,39 @@ export async function takeTaskAction(circleId: string, taskId: string) {
 export async function completeTaskAction(
   circleId: string,
   taskId: string,
-  seenDueOn: string | null
+  seenDueOn: string | null,
+  payment?: PaymentInput
 ) {
-  return run((tasks, user) => tasks.complete(user, circleId, taskId, seenDueOn))
+  return run((tasks, user) =>
+    tasks.complete(user, circleId, taskId, seenDueOn, payment)
+  )
+}
+
+export async function addReceiptAction(
+  circleId: string,
+  receipt: ReceiptInput,
+  newId: string
+) {
+  return run((tasks, user) => tasks.addReceipt(user, circleId, receipt, newId))
+}
+
+export async function editPaymentAction(
+  circleId: string,
+  taskId: string,
+  seen: SeenPayment,
+  payment: ReceiptInput
+) {
+  return run((tasks, user) =>
+    tasks.editPayment(user, circleId, taskId, seen, payment)
+  )
+}
+
+export async function removePaymentAction(
+  circleId: string,
+  taskId: string,
+  seen: SeenPayment
+) {
+  return run((tasks, user) => tasks.removePayment(user, circleId, taskId, seen))
 }
 
 export async function reopenTaskAction(circleId: string, taskId: string) {

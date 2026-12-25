@@ -4,16 +4,34 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core"
 
 import { users } from "./auth.ts"
 import { circleMembers, circles, persons } from "./circle.ts"
-import { createdAt, id, timestamp } from "./columns.ts"
+import { createdAt, id, isOneOf, timestamp } from "./columns.ts"
 
-/** When it is due, the same for a circle's and a person's own. */
-const whenColumns = () => ({
+const CATEGORIES = [
+  "electricity",
+  "water",
+  "internet",
+  "housing",
+  "insurance",
+  "fees",
+  "other_bill",
+  "groceries",
+  "dining",
+  "transport",
+  "health",
+  "children",
+  "other",
+] as const
+
+/** When it is due and what it costs, for a circle's and a person's own. */
+const sharedColumns = () => ({
   /** A day in Malaysia as `YYYY-MM-DD`, not a moment. */
   dueOn: text(),
   /** `HH:MM` in Malaysia. */
@@ -24,12 +42,24 @@ const whenColumns = () => ({
   weekdays: text(),
   /** The date chosen. After 28 February, the 31st is still the 31st. */
   repeatFrom: text(),
+  /** Something to pay. Done, it is a payment, and is kept for good. */
+  isBill: integer({ mode: "boolean" }).notNull().default(false),
+  /** A guess until it is paid, then what was paid. */
+  amountSen: integer(),
+  /** The day it was paid. */
+  paidOn: text(),
+  /** What a bill is for. */
+  category: text({ enum: CATEGORIES }),
+  /** Money spent without a bill first. Not a task to anyone: paid from the start. */
+  isReceipt: integer({ mode: "boolean" }).notNull().default(false),
+  /** The picture of the receipt in the bucket, at `receipts/<id>`. */
+  photoId: text(),
 })
-type WhenColumns = Record<
-  "title" | keyof ReturnType<typeof whenColumns>,
+type SharedColumns = Record<
+  "title" | "completedAt" | keyof ReturnType<typeof sharedColumns>,
   AnySQLiteColumn
 >
-const taskChecks = (name: string, t: WhenColumns) => [
+const taskChecks = (name: string, t: SharedColumns) => [
   check(
     `${name}_title_length`,
     sql`length(trim(${t.title})) between 1 and 200`
@@ -54,6 +84,26 @@ const taskChecks = (name: string, t: WhenColumns) => [
     `${name}_repeat_from_date`,
     sql`(${t.repeat} is null) = (${t.repeatFrom} is null) and (${t.repeatFrom} is null or ${t.repeatFrom} is date(${t.repeatFrom}))`
   ),
+  check(
+    `${name}_bill_valid`,
+    sql`${t.isBill} in (0, 1) and (${t.isBill} = 0 or ${t.dueOn} is not null) and (${t.amountSen} is null or (${t.isBill} = 1 and ${t.amountSen} between 1 and 99999999))`
+  ),
+  check(
+    `${name}_paid_valid`,
+    sql`(${t.isBill} = 1 and ${t.completedAt} is not null) = (${t.paidOn} is not null) and (${t.paidOn} is null or (${t.amountSen} is not null and ${t.paidOn} is date(${t.paidOn})))`
+  ),
+  check(
+    `${name}_category_valid`,
+    sql`(${t.isBill} = 1) = (${t.category} is not null) and ${isOneOf(t.category, CATEGORIES)}`
+  ),
+  check(
+    `${name}_receipt_valid`,
+    sql`${t.isReceipt} in (0, 1) and (${t.isReceipt} = 0 or (${t.paidOn} is not null and ${t.repeat} is null))`
+  ),
+  check(
+    `${name}_photo_paid`,
+    sql`${t.photoId} is null or ${t.paidOn} is not null`
+  ),
 ]
 
 /** Something to do, for one person or for the whole family. */
@@ -67,7 +117,7 @@ export const tasks = sqliteTable(
     /** Null for the whole family. */
     personId: text(),
     title: text().notNull(),
-    ...whenColumns(),
+    ...sharedColumns(),
     /** Who will do it. Clear it before they leave the circle. */
     assigneeId: text(),
     createdBy: text().references(() => users.id, { onDelete: "set null" }),
@@ -81,6 +131,7 @@ export const tasks = sqliteTable(
     index("tasks_assignee_idx").on(t.circleId, t.assigneeId),
     index("tasks_created_by_idx").on(t.createdBy),
     index("tasks_completed_by_idx").on(t.completedBy),
+    uniqueIndex("tasks_photo_id_key").on(t.photoId),
     foreignKey({
       columns: [t.personId, t.circleId],
       foreignColumns: [persons.id, persons.circleId],
@@ -102,12 +153,13 @@ export const personalTasks = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: text().notNull(),
-    ...whenColumns(),
+    ...sharedColumns(),
     createdAt: createdAt(),
     completedAt: timestamp(),
   },
   (t) => [
     index("personal_tasks_owner_idx").on(t.ownerId, t.completedAt),
+    uniqueIndex("personal_tasks_photo_id_key").on(t.photoId),
     ...taskChecks("personal_tasks", t),
   ]
 )

@@ -138,6 +138,9 @@ const CIRCLE_ACTIONS = [
   "event_added",
   "event_updated",
   "event_removed",
+  "receipt_added",
+  "receipt_updated",
+  "receipt_removed",
 ] as const
 
 /** Who changed what in a circle. Only ever added to. */

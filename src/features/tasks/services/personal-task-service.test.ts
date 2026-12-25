@@ -15,11 +15,15 @@ import type { Circle } from "../../circles/types/circle.ts"
 import { sortMyTasks } from "../lib/my-tasks.ts"
 import { D1PersonalTaskRepository } from "../repositories/d1-personal-task-repository.ts"
 import type { ListedTask } from "../types/task.ts"
+import { memoryPhotos } from "./memory-photos.ts"
+import type { ReceiptPhotos } from "./receipt-photos.ts"
 import { PersonalTaskService } from "./personal-task-service.ts"
 
 let db: Database
 let dispose: () => Promise<void>
 let service: PersonalTaskService
+let photos: ReceiptPhotos
+const files = new Map<string, ArrayBuffer>()
 let owner: AuthUser
 let other: AuthUser
 
@@ -41,6 +45,7 @@ before(async () => {
   ;({ db, dispose } = await createTestDatabase())
   service = new PersonalTaskService({
     repository: new D1PersonalTaskRepository(db),
+    photos: (photos = memoryPhotos(db, files)),
     limiter: new RateLimiter(db),
   })
 })
@@ -188,4 +193,75 @@ test("sent again after a lost signal, it is still one task", async () => {
     ["Bayar cukai"]
   )
   assert.deepEqual(await service.list(other), [])
+})
+
+test("own payments are kept past 30 days, and only their owner's", async () => {
+  const today = dayFromNow(0)
+  await service.add(
+    owner,
+    input({
+      dueOn: today,
+      isBill: true,
+      amount: "50",
+      category: "water",
+    })
+  )
+  const [bill] = await service.list(owner)
+  await assert.rejects(service.complete(owner, bill.id, today))
+  await service.complete(owner, bill.id, today, {
+    amount: "48.90",
+    paidOn: today,
+  })
+  await db
+    .update(personalTasks)
+    .set({
+      completedAt: new Date(Date.now() - 400 * DAY),
+      paidOn: "2025-01-31",
+    })
+    .where(eq(personalTasks.id, bill.id))
+  await service.add(owner, input())
+  const [task] = await service.list(owner)
+  await service.complete(owner, task.id, null)
+
+  const [payment] = await service.listPayments(owner, "2025-01")
+  assert.equal(payment.amountSen, 4890)
+  assert.deepEqual(await service.listPayments(other, "2025-01"), [])
+  const seen = {
+    title: payment.title,
+    category: payment.category,
+    amountSen: 4890,
+    paidOn: "2025-01-31",
+    photoId: null,
+  }
+  const right = { amount: "49", paidOn: "2025-02-01", category: "water" }
+  await assert.rejects(
+    service.editPayment(other, bill.id, seen, right),
+    CHANGED
+  )
+  await service.editPayment(owner, bill.id, seen, right)
+  assert.deepEqual(await service.listPayments(owner, "2025-01"), [])
+  assert.equal((await service.listPayments(owner, "2025-02")).length, 1)
+})
+
+test("own receipts and their photos are only their owner's", async () => {
+  const today = dayFromNow(0)
+  const photo = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0])])
+  const id = crypto.randomUUID()
+  await service.addReceipt(
+    owner,
+    { amount: "12", category: "dining", paidOn: today, photo },
+    id
+  )
+  assert.deepEqual(await service.list(owner), [])
+  const month = today.slice(0, 7)
+  const [payment] = await service.listPayments(owner, month)
+  assert.equal(payment.title, "Makan luar")
+  const stranger = { ...other, isSuperAdmin: true }
+  assert.deepEqual(await service.listPayments(stranger, month), [])
+  assert.ok(await photos.read(owner, payment.photoId!))
+  assert.equal(await photos.read(stranger, payment.photoId!), undefined)
+  await assert.rejects(service.removePayment(stranger, id, payment), CHANGED)
+  assert.equal(files.size, 1)
+  await service.removePayment(owner, id, payment)
+  assert.equal(files.size, 0)
 })

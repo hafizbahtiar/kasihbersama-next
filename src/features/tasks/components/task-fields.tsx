@@ -25,7 +25,9 @@ import {
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 import { WEEKDAYS } from "@/shared/lib/days"
 
+import { BILL_CATEGORIES, isCategory } from "../lib/categories"
 import type { Repeat, Task, TaskInput, TaskPlace } from "../types/task"
+import { inRinggit } from "./payment-form"
 
 const ONCE = "once"
 const REPEATS = [
@@ -51,10 +53,13 @@ export function TaskFields({
   const id = useId()
   const isMobile = useIsMobile()
   const [repeat, setRepeat] = useState<string>(task?.repeat ?? ONCE)
+  const [isBill, setIsBill] = useState(task?.isBill ?? false)
   // One that repeats has a date already, which moves on by itself.
   const dateLabel = task?.repeat
     ? "Tarikh seterusnya"
-    : REPEATS.find(({ value }) => value === repeat)!.date
+    : isBill && repeat === ONCE
+      ? "Perlu dibayar pada"
+      : REPEATS.find(({ value }) => value === repeat)!.date
 
   return (
     <>
@@ -68,6 +73,36 @@ export function TaskFields({
         autoFocus={!isMobile}
         required
       />
+      <Field orientation="horizontal">
+        <Checkbox
+          id={`${id}-bill`}
+          name="isBill"
+          isSelected={isBill}
+          onChange={setIsBill}
+        />
+        <FieldLabel htmlFor={`${id}-bill`}>
+          Ini bil yang perlu dibayar
+        </FieldLabel>
+      </Field>
+      {isBill ? (
+        <ChoiceField
+          label="Jenis bil"
+          name="category"
+          defaultValue={task?.category ?? "other_bill"}
+          options={BILL_CATEGORIES}
+        />
+      ) : null}
+      {isBill ? (
+        <TextField
+          label="Anggaran jumlah, RM (pilihan)"
+          description="Diingatkan mulai tujuh hari sebelum tarikhnya, sehingga dibayar."
+          name="amount"
+          inputMode="decimal"
+          defaultValue={task && inRinggit(task)}
+          placeholder="180.50"
+          maxLength={12}
+        />
+      ) : null}
       {place ? (
         <ForWhomField
           key={place.circle.id}
@@ -110,7 +145,8 @@ export function TaskFields({
       </div>
       {repeat === ONCE ? null : (
         <FieldDescription>
-          Apabila ditanda selesai, tarikh seterusnya muncul sendiri.
+          {isBill ? "Selepas dibayar" : "Apabila ditanda selesai"}, tarikh
+          seterusnya muncul sendiri.
         </FieldDescription>
       )}
       {place ? (
@@ -128,6 +164,7 @@ export function TaskFields({
 
 export function readTaskFields(form: FormData): TaskInput {
   const repeat = String(form.get("repeat"))
+  const category = form.get("category")
   return {
     title: String(form.get("title")),
     personId: form.has("person") ? readForWhomField(form) : null,
@@ -136,5 +173,8 @@ export function readTaskFields(form: FormData): TaskInput {
     repeat: repeat === ONCE ? null : (repeat as Repeat),
     weekdays: form.getAll("weekday").join("") || null,
     assigneeId: form.has("assignee") ? readHelperField(form) : null,
+    isBill: form.has("isBill"),
+    amount: String(form.get("amount") ?? ""),
+    category: isCategory(category) ? category : null,
   }
 }

@@ -14,5 +14,7 @@ export type Reminder = {
   color?: CircleColor
   /** Short, such as "Esok". Empty when the group says it all. */
   when: string
+  /** About how much, for a bill. */
+  amount?: string
   href: string
 }

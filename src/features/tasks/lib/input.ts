@@ -1,6 +1,8 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
-import type { Repeat, Task } from "../types/task.ts"
+import { parseSen } from "../../../shared/lib/parse-number.ts"
+import type { Payment, Repeat, Task } from "../types/task.ts"
+import { categoryLabel, isCategory } from "./categories.ts"
 import { firstOn } from "./repeat.ts"
 
 export type WhenFields = Pick<
@@ -52,6 +54,63 @@ export function parseWhen(
     // Kept, or a bill of the 31st would become one of 28 February.
     repeatFrom: repeat && (isSameRule ? before.repeatFrom : dueOn),
   }
+}
+
+/** Without a date nobody would be reminded of it, so a bill needs one. */
+export function parseBill(
+  fields: Record<string, unknown>,
+  dueOn: string | null
+): Pick<Task, "isBill" | "amountSen" | "category"> {
+  if (fields.isBill !== true) {
+    return { isBill: false, amountSen: null, category: null }
+  }
+  if (!dueOn) {
+    throw new AppError(
+      "task.bill.date",
+      "Pilih tarikh bil ini perlu dibayar, supaya ia boleh diingatkan."
+    )
+  }
+  // Nothing typed, or "0": not known yet.
+  return {
+    isBill: true,
+    amountSen: parseSen(fields.amount, "task.amount.invalid") || null,
+    category: parseCategory(fields.category),
+  }
+}
+
+/** `title`: the shop, or what it was for. Without one, its type says enough. */
+export function parseReceipt(raw: unknown) {
+  const { title, category: value } = (raw ?? {}) as Record<string, unknown>
+  const category = parseCategory(value)
+  return {
+    ...parsePayment(raw),
+    category,
+    title: asText(title).trim() ? parseTitle(title) : categoryLabel(category),
+  }
+}
+
+function parseCategory(value: unknown) {
+  if (!isCategory(value)) {
+    throw new AppError("task.category.invalid", "Pilih jenis yang betul.")
+  }
+  return value
+}
+
+/** Its picture is stored apart: see `ReceiptPhotos`. */
+export function parsePayment(raw: unknown): Omit<Payment, "photoId"> {
+  const { amount, paidOn } = (raw ?? {}) as Record<string, unknown>
+  const amountSen = parseSen(amount, "task.amount.invalid")
+  if (!amountSen) {
+    throw new AppError("task.amount.invalid", "Isi jumlah yang dibayar.")
+  }
+  const day = parseDay(paidOn ?? null)
+  if (!day || day > inMalaysia(new Date()).day) {
+    throw new AppError(
+      "task.paid_on.invalid",
+      "Pilih tarikh bayar, tidak lewat daripada hari ini."
+    )
+  }
+  return { amountSen, paidOn: day }
 }
 
 function parseRepeat(value: unknown): Repeat | null {

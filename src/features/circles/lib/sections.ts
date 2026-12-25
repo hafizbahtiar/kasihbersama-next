@@ -14,6 +14,7 @@ type Section = {
 /** The pages of a circle besides its overview, in the order they are listed. */
 const SECTIONS = [
   { slug: "tasks", title: "Tugasan" },
+  { slug: "payments", title: "Belanja", tabOf: "tasks" },
   { slug: "vehicles", title: "Kenderaan" },
   { slug: "members", title: "Ahli" },
   { slug: "persons", title: "Profil keluarga", tabOf: "members" },

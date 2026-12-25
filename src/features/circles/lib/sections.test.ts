@@ -18,7 +18,7 @@ test("the sidebar lists four pages, the same for every role", () => {
 
 test("a tab belongs to its page, and only a manager gets every tab", () => {
   assert.equal(pageOf("persons").slug, "members")
-  assert.deepEqual(tabsFor("viewer", "tasks"), [])
+  assert.deepEqual(slugs(tabsFor("viewer", "tasks")), ["tasks", "payments"])
   assert.equal(pageOf("vehicles").slug, "vehicles")
   assert.deepEqual(slugs(tabsFor("owner", "persons")), [
     "members",

@@ -2,6 +2,7 @@ import { addDays, dayName, weekdayOf } from "../../../shared/lib/days.ts"
 import type { Task } from "../types/task.ts"
 
 type Rule = Pick<Task, "repeat" | "weekdays" | "repeatFrom">
+type Due = Rule & Pick<Task, "dueOn"> & Partial<Pick<Task, "isBill">>
 
 /** Whether the rule lands on this day, whenever the task began. */
 export function fallsOn({ repeat, weekdays, repeatFrom }: Rule, day: string) {
@@ -30,31 +31,26 @@ export function firstOn(rule: Rule, day: string) {
   return next
 }
 
+const isSkipped = ({ repeat, isBill }: Due) => repeat === "weekly" && !isBill
+
 /**
  * When it is next due, once done. A missed school run is over, so weekly ones
- * skip to today; a missed bill still has to be paid. Null if it does not repeat.
+ * skip to today; a bill still has to be paid. Null if it does not repeat.
  */
-export function nextDueOn(task: Rule & Pick<Task, "dueOn">, today: string) {
+export function nextDueOn(task: Due, today: string) {
   if (!task.repeat || !task.dueOn) {
     return null
   }
   const after = addDays(task.dueOn, 1)
-  return firstOn(
-    task,
-    task.repeat === "weekly" && after < today ? today : after
-  )
+  return firstOn(task, isSkipped(task) && after < today ? today : after)
 }
 
 /** Due that day, or due again. */
-export const isDueOn = (
-  task: Rule & Pick<Task, "dueOn">,
-  day: string,
-  today: string
-) =>
+export const isDueOn = (task: Due, day: string, today: string) =>
   task.dueOn !== null &&
   (day === task.dueOn ||
     (day > task.dueOn &&
-      (task.repeat !== "weekly" || day >= today) &&
+      (!isSkipped(task) || day >= today) &&
       fallsOn(task, day)))
 
 /** Null when it does not repeat. */

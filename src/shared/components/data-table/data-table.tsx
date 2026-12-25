@@ -293,6 +293,7 @@ function TableView<TData extends RowData>({
     if (row) {
       openRow(row)
     }
+    return Boolean(row)
   })
   const canOpen = Boolean(rowHref ?? onRowOpen ?? detailTitle)
 

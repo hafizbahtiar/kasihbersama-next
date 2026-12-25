@@ -80,7 +80,20 @@ export function PrivacyArticle() {
             yang dibuang kekal dalam sejarah circle. Tugasan untuk anda sahaja
             tidak dilihat ahli lain. Ia dipadam terus apabila dibuang, atau
             selepas anda menyelesaikan tugasan lain apabila ia sudah selesai
-            lebih 30 hari.
+            lebih 30 hari, kecuali bil.
+          </li>
+          <li>
+            <span className="text-foreground">Bil dan belanja:</span> tugasan
+            yang ditanda sebagai bil menyimpan jenis, anggaran, jumlah yang
+            dibayar, tarikh bayar dan siapa yang merekodkannya. Resit menyimpan
+            jumlah, jenis, tarikh, nama kedai jika diisi dan siapa yang
+            menambahnya. Semua ahli circle boleh melihatnya bersama gambar
+            resit, dan jumlah itu juga ada dalam sejarah circle. Bil dan resit
+            untuk anda sahaja tidak dilihat ahli lain. Gambar dikecilkan pada
+            peranti anda dahulu, tanpa lokasi yang mungkin tersimpan di
+            dalamnya. Rekod disimpan sehingga dibuang, dan gambarnya dipadam
+            bersamanya. Kami tidak meminta butiran bank atau kad anda, jadi
+            tutup butiran seperti itu sebelum mengambil gambar.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,

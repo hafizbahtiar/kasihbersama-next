@@ -117,7 +117,7 @@ function ReminderList({
         <CircleCheckIcon aria-hidden className="size-6 text-brand" />
         <p className="mt-2 font-medium">Tiada apa-apa yang perlu dibuat</p>
         <p className="mt-1 text-balance text-muted-foreground">
-          Tugasan, acara dan tarikh kenderaan muncul di sini apabila hampir
+          Tugasan, bil, acara dan tarikh kenderaan muncul di sini apabila hampir
           tiba.
         </p>
       </div>
@@ -143,7 +143,7 @@ function ReminderList({
 }
 
 function ReminderRow({
-  item: { kind, title, place, color, when, group, href },
+  item: { kind, title, place, color, when, amount, group, href },
   onOpen,
 }: {
   item: Reminder
@@ -177,13 +177,18 @@ function ReminderRow({
       </span>
       <span
         className={cn(
-          "shrink-0",
+          "shrink-0 text-right",
           group === "late"
             ? "font-medium text-destructive"
             : "text-muted-foreground"
         )}
       >
         {when}
+        {amount ? (
+          <span className="block font-normal text-muted-foreground tabular-nums">
+            {amount}
+          </span>
+        ) : null}
       </span>
     </LinkButton>
   )

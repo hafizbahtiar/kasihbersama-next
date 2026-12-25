@@ -249,6 +249,13 @@ kandungan utama.
 - `/home` ialah halaman harian: tugasan orang itu daripada semua circle, tugasan yang belum ada orang
   dan acara akan datang, sebagai tab. Ia tidak menyenaraikan circle: itu kerja menu sisi, yang juga ada
   butang "Cipta circle" (`+`). `TasksTable` yang sama dipakai di situ (`view`) dan dalam circle.
+- Bil ialah tugasan dengan `isBill`, bukan ciri berasingan: jangan bina tempat kedua untuk "bayar bil". Salinan
+  yang selesai ialah rekod bayarannya (`amountSen`, `paidOn`), jadi ia tidak dipadam selepas 30 hari. Bil tanpa
+  orang diingatkan kepada semua yang boleh mengambilnya. Wang sentiasa dalam sen (`parseSen`, `formatSen`).
+- Resit ialah bil yang terus dibayar (`isReceipt`), dalam jadual yang sama, dan tidak pernah muncul sebagai
+  tugasan. "Belanja" menjumlahkan kedua-duanya. Jenisnya senarai tetap dalam `tasks/lib/categories.ts` dan
+  dalam schema: ubah bersama. Gambarnya melalui `ReceiptPhotos.replace()`, yang membuang fail yang tidak
+  lagi dipakai oleh mana-mana bayaran.
 - `/calendar` ialah satu-satunya kalendar: semua circle orang itu, kenderaannya dan acaranya sendiri.
   Circle tiada halaman kalendar; `?circle=<id>` menapisnya. Ciri baharu yang ada tarikh ditambah dalam
   `buildCalendar`.
@@ -318,8 +325,8 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - Trigger `users_suspended` di hujung `0000_init.sql` ditulis tangan: ia memadam sesi dan pautan e-mel. Menjana semula fail itu
   membuangnya: tampal semula.
 - Fail (gambar) hidup dalam bucket R2 `FILES`, melalui `getFileStore()`; pangkalan data hanya menyimpan
-  id-nya. Bucket itu tidak pernah awam: route kita (`src/app/avatars`) menyemak siapa yang meminta.
-  Gambar dikecilkan dalam pelayar (`make-avatar.ts`), service menyemak jenis dan saiznya, setiap gambar
+  id-nya. Bucket itu tidak pernah awam: route kita (`src/app/avatars`, `src/app/receipts`) menyemak siapa yang meminta.
+  Gambar dikecilkan dalam pelayar (`make-jpeg.ts`), service menyemak jenis dan saiznya, setiap gambar
   baharu dapat id baharu, dan fail lama dipadam selepas pangkalan data berubah.
 - D1 tiada transaksi interaktif. Tulisan yang mesti berlaku serentak guna `db.batch([...])`.
 - Circle ialah tenant. Setiap jadual data keluarga ada `circle_id NOT NULL` dan merujuk

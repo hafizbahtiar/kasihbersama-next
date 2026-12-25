@@ -8,6 +8,7 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
 import { asNewId } from "../../../shared/lib/new-id.ts"
 import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
+import { asNumber, parseSen } from "../../../shared/lib/parse-number.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
 import { asId, requireMember } from "../../circles/services/access.ts"
@@ -345,7 +346,7 @@ function parseService(raw: unknown): VehicleServiceInput {
     servicedOn,
     mileageKm: parseKm(fields.mileage),
     workshop: parseText(fields.workshop, 120, "Bengkel"),
-    costSen: parseCost(fields.cost),
+    costSen: parseSen(fields.cost, "vehicle.cost.invalid"),
     note: parseText(fields.note, 500, "Nota"),
     nextOn,
     nextMileageKm: parseKm(fields.nextMileage),
@@ -362,14 +363,6 @@ function parseDate(value: unknown) {
   return value
 }
 
-/** As typed, without the commas in "85,000". "180,50" stays, and is refused. */
-const asNumber = (value: unknown) => {
-  const text = asId(value).trim()
-  return /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(text)
-    ? text.replaceAll(",", "")
-    : text
-}
-
 function parseKm(value: unknown) {
   const text = asNumber(value)
   if (!text) {
@@ -382,20 +375,6 @@ function parseKm(value: unknown) {
     )
   }
   return Number(text)
-}
-
-function parseCost(value: unknown) {
-  const text = asNumber(value)
-  if (!text) {
-    return null
-  }
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(text)) {
-    throw new AppError(
-      "vehicle.cost.invalid",
-      "Isi kos dalam ringgit, contohnya 180.50."
-    )
-  }
-  return Math.round(Number(text) * 100)
 }
 
 function parseText(value: unknown, max: number, label: string) {

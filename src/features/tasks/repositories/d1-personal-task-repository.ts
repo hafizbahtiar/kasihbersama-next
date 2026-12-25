@@ -1,9 +1,20 @@
-import { and, asc, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  gt,
+  isNull,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import { personalTasks } from "../../../infrastructure/database/schema/index.ts"
-import type { Task } from "../types/task.ts"
+import type { Payment, Task } from "../types/task.ts"
 import type {
   PersonalTaskChange,
   PersonalTaskFields,
@@ -24,6 +35,7 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
       .where(
         and(
           eq(personalTasks.ownerId, ownerId),
+          eq(personalTasks.isReceipt, false),
           or(
             isNull(personalTasks.completedAt),
             gt(personalTasks.completedAt, since)
@@ -38,18 +50,28 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
         asc(personalTasks.dueAt),
         asc(personalTasks.createdAt)
       )
-    return rows.map(({ ownerId, ...task }) => ({
-      ...task,
-      personId: null,
-      personName: null,
-      assigneeId: ownerId,
-      assigneeName: null,
-      createdBy: ownerId,
-      completedByName: null,
-    }))
+    return rows.map(toTask)
   }
 
-  async add(ownerId: string, fields: PersonalTaskFields, id: string) {
+  async listPayments(ownerId: string, month: string) {
+    const rows = await this.db
+      .select()
+      .from(personalTasks)
+      .where(
+        and(
+          eq(personalTasks.ownerId, ownerId),
+          between(personalTasks.paidOn, `${month}-01`, `${month}-31`)
+        )
+      )
+      .orderBy(desc(personalTasks.paidOn), desc(personalTasks.completedAt))
+    return rows.map(toTask)
+  }
+
+  async add(
+    ownerId: string,
+    fields: PersonalTaskFields & PersonalTaskChange,
+    id: string
+  ) {
     await saveOnce(async () => {
       await this.db.insert(personalTasks).values({ id, ownerId, ...fields })
     }, undefined)
@@ -64,12 +86,19 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
     return rows.length > 0
   }
 
-  async completeOnce(ownerId: string, task: Task, nextDueOn: string) {
+  async completeOnce(
+    ownerId: string,
+    task: Task,
+    nextDueOn: string,
+    payment: Payment | null
+  ) {
     // One transaction. The copy first, while the task still has its old date.
     const [, rows] = await this.db.batch([
       this.db.insert(personalTasks).select(sql`
         select ${crypto.randomUUID()}, owner_id, title, due_on, due_at, null,
-          null, null, created_at, ${Date.now()}
+          null, null, is_bill, ${payment?.amountSen ?? null},
+          ${payment?.paidOn ?? null}, category, 0,
+          ${payment?.photoId ?? null}, created_at, ${Date.now()}
         from personal_tasks where ${isUnchanged(ownerId, task)}`),
       this.db
         .update(personalTasks)
@@ -94,16 +123,37 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
       .where(
         and(
           eq(personalTasks.ownerId, ownerId),
+          eq(personalTasks.isBill, false),
           lte(personalTasks.completedAt, before)
         )
       )
   }
 }
 
-const isUnchanged = (ownerId: string, { id, dueOn, completedAt }: Task) =>
-  and(
+const toTask = ({
+  ownerId,
+  ...task
+}: typeof personalTasks.$inferSelect): Task => ({
+  ...task,
+  personId: null,
+  personName: null,
+  assigneeId: ownerId,
+  assigneeName: null,
+  createdBy: ownerId,
+  completedByName: null,
+})
+
+const isUnchanged = (ownerId: string, task: Task) => {
+  const { id, dueOn, completedAt, isBill, amountSen, paidOn } = task
+  return and(
     eq(personalTasks.ownerId, ownerId),
     eq(personalTasks.id, id),
     sql`${personalTasks.dueOn} is ${dueOn}`,
-    sql`${personalTasks.completedAt} is ${completedAt?.getTime() ?? null}`
+    sql`${personalTasks.completedAt} is ${completedAt?.getTime() ?? null}`,
+    eq(personalTasks.isBill, isBill),
+    sql`${personalTasks.amountSen} is ${amountSen}`,
+    sql`${personalTasks.paidOn} is ${paidOn}`,
+    sql`${personalTasks.category} is ${task.category}`,
+    sql`${personalTasks.photoId} is ${task.photoId}`
   )
+}

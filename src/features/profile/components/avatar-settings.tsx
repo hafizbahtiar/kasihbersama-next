@@ -10,9 +10,9 @@ import { Card, CardContent } from "@/shared/components/ui/card"
 import { Input } from "@/shared/components/ui/input"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
+import { makeJpeg } from "@/shared/lib/make-jpeg"
 
 import { removeAvatarAction, saveAvatarAction } from "../actions/avatar-actions"
-import { makeAvatar } from "../lib/make-avatar"
 
 export function AvatarSettings({
   name,
@@ -27,7 +27,10 @@ export function AvatarSettings({
 
   async function save(file: File) {
     const form = new FormData()
-    form.set("picture", await makeAvatar(file))
+    form.set(
+      "picture",
+      await makeJpeg(file, { size: 512, quality: 0.95, isSquare: true })
+    )
     await unwrap(saveAvatarAction(form))
   }
 

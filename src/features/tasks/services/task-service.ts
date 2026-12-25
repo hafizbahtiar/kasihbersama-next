@@ -1,10 +1,14 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { formatTime } from "../../../shared/lib/days.ts"
+import { formatSen } from "../../../shared/lib/format-money.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
 import { asNewId } from "../../../shared/lib/new-id.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
-import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
+import type {
+  CircleRepository,
+  MemberRef,
+} from "../../circles/repositories/circle-repository.ts"
 import {
   asId,
   changed,
@@ -15,22 +19,53 @@ import {
   requireHelper,
 } from "../../circles/services/access.ts"
 import type { PersonRepository } from "../../persons/repositories/person-repository.ts"
-import { parseTitle, parseWhen } from "../lib/input.ts"
+import { categoryLabel } from "../lib/categories.ts"
+import {
+  parseBill,
+  parsePayment,
+  parseReceipt,
+  parseTitle,
+  parseWhen,
+} from "../lib/input.ts"
+import {
+  asPaidTask,
+  hasPhoto,
+  isMonth,
+  isSeenPayment,
+} from "../lib/payments.ts"
 import { describeRepeat, nextDueOn } from "../lib/repeat.ts"
 import { statusOf } from "../lib/status.ts"
 import type { TaskRepository } from "../repositories/task-repository.ts"
-import type { ListedTask, SeenTask, Task } from "../types/task.ts"
+import type {
+  ListedTask,
+  Payment,
+  PaymentInput,
+  SeenPayment,
+  SeenTask,
+  Task,
+} from "../types/task.ts"
+import type { ReceiptPhotos } from "./receipt-photos.ts"
 
 const DAY = 24 * 60 * 60_000
 /** Finished tasks stay on the list this long. */
 const FINISHED_MS = 30 * DAY
-const DETAILS = ["title", "personId", "dueAt", "repeat", "weekdays"] as const
+const DETAILS = [
+  "title",
+  "personId",
+  "dueAt",
+  "repeat",
+  "weekdays",
+  "isBill",
+  "amountSen",
+  "category",
+] as const
 const EVERYONE = "seluruh keluarga"
 
 type Dependencies = {
   repository: TaskRepository
   circles: Pick<CircleRepository, "findForUser" | "listMembers">
   persons: Pick<PersonRepository, "list">
+  photos: Pick<ReceiptPhotos, "replace" | "discardUnused">
   limiter: {
     allow(key: string, limit: number, windowMs: number): Promise<boolean>
   }
@@ -57,6 +92,12 @@ export class TaskService {
     }))
   }
 
+  /** Bills paid and receipts of `month`, for every member, none for outsiders. */
+  async listPayments(user: AuthUser, circleId: unknown, month: string) {
+    const circle = await this.deps.circles.findForUser(asId(circleId), user.id)
+    return circle ? this.deps.repository.listPayments(circle.id, month) : []
+  }
+
   /** `newId`: see `asNewId`. */
   async add(
     user: AuthUser,
@@ -78,6 +119,7 @@ export class TaskService {
     const subject = [
       input.title,
       describeRepeat(input),
+      input.isBill && describeBill(input),
       `untuk ${person?.fullName ?? EVERYONE}`,
       assignee && `dibuat oleh ${assignee.displayName}`,
     ]
@@ -125,6 +167,10 @@ export class TaskService {
         (input.dueAt ? `pukul ${formatTime(input.dueAt)}` : "tanpa masa"),
       describeRepeat(input) !== describeRepeat(task) &&
         (describeRepeat(input) ?? "tidak berulang"),
+      (input.isBill !== task.isBill ||
+        input.amountSen !== task.amountSen ||
+        input.category !== task.category) &&
+        (input.isBill ? describeBill(input) : "bukan lagi bil"),
       input.assigneeId !== task.assigneeId &&
         (assignee ? `dibuat oleh ${assignee.displayName}` : "belum ada orang"),
     ].filter(Boolean)
@@ -162,41 +208,54 @@ export class TaskService {
   /**
    * Anyone who does tasks may, not only whoever has it: families help out.
    * `seenDueOn` keeps a second press from finishing the next date as well.
-   * Answers with that next date, or null when it does not repeat.
+   * Answers with that next date, or null when it does not repeat. A bill needs
+   * `rawPayment`, what was paid and when.
    */
   async complete(
     user: AuthUser,
     circleId: unknown,
     taskId: unknown,
-    seenDueOn: unknown
+    seenDueOn: unknown,
+    rawPayment?: unknown
   ) {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     if (task.dueOn !== seenDueOn) {
       throw changed()
     }
+    const paid = task.isBill ? parsePayment(rawPayment) : null
     const next = nextDueOn(task, inMalaysia(new Date()).day)
-    if (next) {
-      mustApply(
-        await this.deps.repository.completeOnce(
-          actor,
-          task,
-          next,
-          `${task.title}, ${task.dueOn}`
+    await this.deps.photos.replace(
+      user,
+      paid ? (rawPayment as PaymentInput).photo : undefined,
+      null,
+      async (photoId) => {
+        const payment = paid && { ...paid, photoId }
+        const ending = payment ? `, ${describePayment(payment)}` : ""
+        mustApply(
+          next
+            ? await this.deps.repository.completeOnce(
+                actor,
+                task,
+                next,
+                `${task.title}, ${task.dueOn}${ending}`,
+                payment
+              )
+            : await this.deps.repository.update(
+                actor,
+                task,
+                {
+                  completedAt: new Date(),
+                  completedBy: actor.userId,
+                  ...payment,
+                },
+                "task_completed",
+                `${task.title}${ending}`
+              )
         )
-      )
-      return next
-    }
-    mustApply(
-      await this.deps.repository.update(
-        actor,
-        task,
-        { completedAt: new Date(), completedBy: actor.userId },
-        "task_completed",
-        task.title
-      )
+      }
     )
-    return null
+    return next
   }
 
   async reopen(user: AuthUser, circleId: unknown, taskId: unknown) {
@@ -205,25 +264,142 @@ export class TaskService {
     if (!task.completedAt) {
       throw changed()
     }
+    if (task.photoId) {
+      throw hasPhoto()
+    }
     mustApply(
       await this.deps.repository.update(
         actor,
         task,
-        { completedAt: null, completedBy: null },
+        { completedAt: null, completedBy: null, paidOn: null },
         "task_reopened",
         task.title
       )
     )
   }
 
+  /** Money spent without a bill first. `newId`: see `asNewId`. */
+  async addReceipt(
+    user: AuthUser,
+    circleId: unknown,
+    raw: unknown,
+    newId?: unknown
+  ) {
+    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const receipt = parseReceipt(raw)
+    if (!(await this.deps.limiter.allow(`task:add:${user.id}`, 200, DAY))) {
+      throw new AppError(
+        "rate_limit.exceeded",
+        "Had hari ini sudah dicapai. Cuba lagi esok."
+      )
+    }
+    await this.deps.photos.replace(
+      user,
+      (raw as PaymentInput).photo,
+      null,
+      async (photoId) =>
+        mustApply(
+          await this.deps.repository.add(
+            actor,
+            {
+              ...asPaidTask(receipt),
+              personId: null,
+              assigneeId: null,
+              completedBy: actor.userId,
+              photoId,
+            },
+            describeReceipt(receipt),
+            asNewId(newId)
+          )
+        )
+    )
+  }
+
+  /**
+   * A receipt by whoever added it, the owner and admins; a paid bill by anyone
+   * who does tasks. `rawSeen` is the payment as the form showed it.
+   */
+  async editPayment(
+    user: AuthUser,
+    circleId: unknown,
+    taskId: unknown,
+    rawSeen: unknown,
+    raw: unknown
+  ) {
+    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const task = await this.findPayment(actor.circleId, taskId, rawSeen)
+    if (task.isReceipt) {
+      this.mustManage(actor, task)
+    }
+    const { title, ...payment } = parseReceipt(raw)
+    const after = { ...payment, title: task.isReceipt ? title : task.title }
+    await this.deps.photos.replace(
+      user,
+      (raw as PaymentInput).photo,
+      task.photoId,
+      async (photoId) =>
+        mustApply(
+          await this.deps.repository.update(
+            actor,
+            task,
+            {
+              ...after,
+              photoId,
+              ...(task.isReceipt ? { dueOn: after.paidOn } : {}),
+            },
+            task.isReceipt ? "receipt_updated" : "task_updated",
+            `${describeReceipt(after)}, sebelum ini ${describeReceipt(task as Receipt)}`
+          )
+        )
+    )
+  }
+
+  /** Bills too, which leave the list of tasks after a while. As `remove`. */
+  async removePayment(
+    user: AuthUser,
+    circleId: unknown,
+    taskId: unknown,
+    rawSeen: unknown
+  ) {
+    const actor = await requireHelper(this.deps.circles, user, circleId)
+    const task = await this.findPayment(actor.circleId, taskId, rawSeen)
+    await this.discard(actor, task)
+  }
+
   /** Whoever added it, or the owner and admins. */
   async remove(user: AuthUser, circleId: unknown, taskId: unknown) {
     const actor = await requireHelper(this.deps.circles, user, circleId)
-    const task = await this.find(actor.circleId, taskId)
-    if (task.createdBy !== user.id && !canManagePersons(actor.role)) {
+    await this.discard(actor, await this.find(actor.circleId, taskId))
+  }
+
+  private async discard(actor: MemberRef, task: Task) {
+    this.mustManage(actor, task)
+    mustApply(await this.deps.repository.remove(actor, task))
+    await this.deps.photos.discardUnused(task.photoId)
+  }
+
+  private mustManage(actor: MemberRef, task: Task) {
+    if (task.createdBy !== actor.userId && !canManagePersons(actor.role)) {
       throw forbidden()
     }
-    mustApply(await this.deps.repository.remove(actor, task))
+  }
+
+  private async findPayment(
+    circleId: string,
+    taskId: unknown,
+    rawSeen: unknown
+  ) {
+    const seen = (rawSeen ?? {}) as Partial<SeenPayment>
+    const month = seen.paidOn?.slice?.(0, 7)
+    const task =
+      isMonth(month) &&
+      (await this.deps.repository.listPayments(circleId, month)).find((each) =>
+        isSeenPayment(each, taskId, seen)
+      )
+    if (!task) {
+      throw changed()
+    }
+    return task
   }
 
   private read(circleId: string) {
@@ -263,9 +439,26 @@ export class TaskService {
     const input = {
       title,
       ...when,
+      ...parseBill(fields, when.dueOn),
       personId: person?.id ?? null,
       assigneeId: assignee?.userId ?? null,
     }
     return { input, person, assignee }
   }
 }
+
+const describeBill = ({
+  amountSen,
+  category,
+}: Pick<Task, "amountSen" | "category">) =>
+  [
+    `bil ${categoryLabel(category!)}`,
+    amountSen && `kira-kira ${formatSen(amountSen)}`,
+  ]
+    .filter(Boolean)
+    .join(" ")
+type Receipt = ReturnType<typeof parseReceipt>
+const describeReceipt = ({ title, category, amountSen, paidOn }: Receipt) =>
+  `${title}, ${categoryLabel(category)}, ${formatSen(amountSen)} pada ${paidOn}`
+const describePayment = ({ amountSen, paidOn }: Omit<Payment, "photoId">) =>
+  `${formatSen(amountSen)} dibayar pada ${paidOn}`

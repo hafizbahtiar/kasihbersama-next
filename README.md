@@ -128,6 +128,14 @@ Finishing a task that repeats leaves a finished copy, which can be reopened, and
 next date. Weekly ones skip days already missed; a missed month or year still has to be done
 (`src/features/tasks/lib/repeat.ts`).
 
+A bill is a task with `isBill`. It needs a date, the bell shows it seven days before (also to those
+who could take it when nobody has), and finishing it asks how much was paid. The finished copy is
+the payment. A receipt (`isReceipt`) is a bill paid the moment it is added, and is never listed as a
+task. "Belanja" (`/circles/<id>/payments`, and on `/home` for one's own) adds both up by month and type
+(`src/features/tasks/lib/categories.ts`). Pictures of receipts are in the bucket at `receipts/<id>`,
+served by `src/app/receipts` to those who may see the payment.
+Nothing is paid through the app.
+
 Pressing a row of a table opens that record: its page if it has one, such as a vehicle, or a dialog
 with every column. A vehicle's page has tabs for its details, services and sharing.
 

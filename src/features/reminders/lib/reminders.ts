@@ -10,12 +10,14 @@ import { sortMyTasks, type MyTask } from "../../tasks/lib/my-tasks.ts"
 import type { ListedTask } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 import { addDays, formatTime } from "../../../shared/lib/days.ts"
+import { formatSen } from "../../../shared/lib/format-money.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
 import type { Reminder, ReminderGroup } from "../types/reminder.ts"
 
-/** How many days before, for the papers and for a service. */
+/** How many days before, for the papers, a service and a bill. */
 const PAPERS = 30
 const SERVICE = 14
+const BILL = 7
 
 /** The days events are needed for. One from yesterday may end this morning. */
 export const reminderDays = (today: string) =>
@@ -56,8 +58,11 @@ export function buildReminders({
     }
   }
 
+  const { mine, free } = sortMyTasks(userId, sources, ownTasks)
   const taskItem = (task: MyTask): Dated[] =>
-    task.status !== "done" && task.dueOn && task.dueOn <= tomorrow
+    task.status !== "done" &&
+    task.dueOn &&
+    task.dueOn <= (task.isBill ? addDays(today, BILL) : tomorrow)
       ? [
           {
             id: task.id,
@@ -67,6 +72,7 @@ export function buildReminders({
             day: task.dueOn,
             time: task.dueAt,
             when: whenOf(task.dueOn, today, task.dueAt),
+            amount: task.amountSen ? formatSen(task.amountSen) : undefined,
             href: `/home?tab=tasks&open=${task.id}`,
           },
         ]
@@ -139,12 +145,22 @@ export function buildReminders({
     )
 
   return [
-    ...sortMyTasks(userId, sources, ownTasks).mine.flatMap(taskItem),
+    ...mine.flatMap(taskItem),
+    // Nobody has these, and unpaid they would be forgotten: everyone who could
+    // take one hears of it.
+    ...free
+      .filter(({ isBill }) => isBill)
+      .flatMap(taskItem)
+      .map((item) => ({
+        ...item,
+        place: `${item.place}, belum ada orang`,
+        href: `/home?tab=free&open=${item.id}`,
+      })),
     ...groupEvents(sources, ownEvents).flatMap(eventItems),
     ...ownVehicles.flatMap(vehicleItems),
   ]
     .sort((a, b) => compare(sortKey(a), sortKey(b)))
-    .map(({ id, day, kind, title, place, color, when, href }) => ({
+    .map(({ id, day, kind, title, place, color, when, amount, href }) => ({
       id,
       group: groupOf(day, today),
       kind,
@@ -152,6 +168,7 @@ export function buildReminders({
       place,
       color,
       when,
+      amount,
       href,
     }))
 }

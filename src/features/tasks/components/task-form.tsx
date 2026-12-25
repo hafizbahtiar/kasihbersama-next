@@ -66,6 +66,9 @@ export function TaskForm({
               repeat: editing.repeat,
               weekdays: editing.weekdays,
               assigneeId: editing.assigneeId,
+              isBill: editing.isBill,
+              amountSen: editing.amountSen,
+              category: editing.category,
             })
           )
         } else if (place) {

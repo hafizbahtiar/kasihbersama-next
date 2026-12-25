@@ -175,3 +175,26 @@ test("papers a month ahead, a service two weeks, and until renewed", () => {
   assert.equal(dates("2026-12-25")[0], "today: Cukai jalan Myvi tamat")
   assert.equal(dates("2026-11-25")[2], "late: Servis Myvi, 30 hari lewat")
 })
+
+test("a bill a week ahead, also to everyone who could take it", () => {
+  const free = { isBill: true, assigneeId: null, status: "unassigned" as const }
+  const tasks = [
+    task("mine", { isBill: true, dueOn: "2027-01-01", amountSen: 18_000 }),
+    task("later", { isBill: true, dueOn: "2027-01-02" }),
+    task("free", { ...free, dueOn: "2026-12-30" }),
+    task("theirs", { isBill: true, assigneeId: "along" }),
+  ]
+  const given = (role: CircleRole) => ({
+    sources: [{ circle: circle("a", role), tasks, events: [] }],
+  })
+  assert.deepEqual(show(given("caregiver")), [
+    "soon: free, 30 Dis",
+    "soon: mine, 1 Jan",
+  ])
+  const [first, second] = build(given("caregiver"))
+  assert.equal(first.place, "Keluarga a, belum ada orang")
+  assert.equal(first.href, "/home?tab=free&open=free")
+  assert.equal(second.amount, "RM 180.00")
+  // A viewer cannot pay it.
+  assert.deepEqual(show(given("viewer")), ["soon: mine, 1 Jan"])
+})

@@ -14,6 +14,8 @@ import {
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
+import { addDays } from "../../../shared/lib/days.ts"
+import { inMalaysia } from "../../../shared/lib/format-date.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import { D1CircleRepository } from "../../circles/repositories/d1-circle-repository.ts"
@@ -22,13 +24,17 @@ import { D1PersonRepository } from "../../persons/repositories/d1-person-reposit
 import { firstOn, isDueOn, nextDueOn } from "../lib/repeat.ts"
 import { needsAttention, statusOf } from "../lib/status.ts"
 import { D1TaskRepository } from "../repositories/d1-task-repository.ts"
-import type { Repeat } from "../types/task.ts"
+import type { Repeat, Task } from "../types/task.ts"
+import { memoryPhotos } from "./memory-photos.ts"
+import type { ReceiptPhotos } from "./receipt-photos.ts"
 import { TaskService } from "./task-service.ts"
 
 let db: Database
 let dispose: () => Promise<void>
 let circleRepository: D1CircleRepository
 let service: TaskService
+let photos: ReceiptPhotos
+const files = new Map<string, ArrayBuffer>()
 let owner: AuthUser
 let caregiver: AuthUser
 let helper: AuthUser
@@ -58,6 +64,9 @@ const input = (change: object = {}) => ({
   weekdays: null as string | null,
   repeatFrom: null as string | null,
   assigneeId: null as string | null,
+  isBill: false,
+  amountSen: null,
+  category: null,
   ...change,
 })
 const add = async (user: AuthUser, change: object = {}) => {
@@ -104,8 +113,11 @@ beforeEach(async () => {
   await db.delete(circles)
   await db.batch([db.delete(users), db.delete(rateLimits)])
   circleRepository = new D1CircleRepository(db)
+  files.clear()
+  photos = memoryPhotos(db, files)
   service = new TaskService({
     repository: new D1TaskRepository(db),
+    photos,
     circles: circleRepository,
     persons: new D1PersonRepository(db),
     limiter: new RateLimiter(db),
@@ -539,4 +551,273 @@ test("an old form does not undo what someone else changed", async () => {
     CHANGED
   )
   assert.equal((await only()).title, "Baharu")
+})
+
+const today = () => inMalaysia(new Date()).day
+const bill = (change: object = {}) =>
+  input({
+    title: "Bil elektrik",
+    isBill: true,
+    category: "other_bill",
+    amount: "1,180.50",
+    dueOn: today(),
+    repeat: "monthly",
+    ...change,
+  })
+const pay = (id: string, dueOn: string, amount = "176.40", paidOn = today()) =>
+  service.complete(owner, circleId, id, dueOn, { amount, paidOn })
+const month = () => today().slice(0, 7)
+
+test("a bill needs a date, and only sensible amounts", async () => {
+  for (const wrong of [
+    { dueOn: null, repeat: null },
+    { amount: "180,50" },
+    { amount: "-5" },
+    { amount: "1e3" },
+  ]) {
+    await assert.rejects(service.add(owner, circleId, bill(wrong)))
+  }
+  const id = await add(owner, bill())
+  assert.equal((await only()).amountSen, 118_050)
+  for (const [amount, paidOn] of [
+    ["", today()],
+    ["0", today()],
+    ["10", addDays(today(), 1)],
+    ["10", "2026-02-31"],
+    ["10", ""],
+  ]) {
+    await assert.rejects(pay(id, today(), amount, paidOn))
+  }
+  // An old page that does not know it is a bill.
+  await assert.rejects(service.complete(owner, circleId, id, today()))
+  assert.deepEqual(await service.listPayments(owner, circleId, month()), [])
+})
+
+test("paid by several at once, a bill is paid once and moves on", async () => {
+  const id = await add(owner, bill())
+  const results = await Promise.allSettled(
+    [1, 2, 3].map(() => pay(id, today()))
+  )
+  assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1)
+  const [payment, ...more] = await service.listPayments(
+    viewer,
+    circleId,
+    month()
+  )
+  assert.deepEqual(more, [])
+  assert.deepEqual(
+    [payment.amountSen, payment.paidOn, payment.completedByName],
+    [17_640, today(), "pemilik"]
+  )
+  // The next one keeps the guess.
+  const next = await only()
+  assert.ok(next.dueOn! > today())
+  assert.deepEqual([next.amountSen, next.paidOn], [118_050, null])
+  assert.match((await history()).at(-1)!, /RM 176\.40 dibayar pada/)
+
+  // Other circles, months and people see nothing of it.
+  assert.deepEqual(await service.listPayments(outsider, circleId, month()), [])
+  assert.deepEqual(await service.listPayments(owner, circleId, "2020-01"), [])
+})
+
+const seenOf = (task: Task) => ({
+  title: task.title,
+  category: task.category,
+  amountSen: task.amountSen,
+  paidOn: task.paidOn,
+  photoId: task.photoId,
+})
+const receipt = (change: object = {}) => ({
+  title: "Kedai Pak Mat",
+  category: "groceries",
+  amount: "86.40",
+  paidOn: today(),
+  photo: null as Blob | null,
+  ...change,
+})
+const jpeg = (size = 10) =>
+  new Blob([new Uint8Array([0xff, 0xd8, 0xff]), new Uint8Array(size)])
+const payments = () => service.listPayments(owner, circleId, month())
+
+test("a payment can be corrected, by those who do tasks", async () => {
+  const id = await add(owner, bill({ repeat: null }))
+  await pay(id, today())
+  const seen = seenOf((await payments())[0])
+  const right = receipt({ title: "Lain", category: "water", amount: "167.40" })
+  const edit = (user: AuthUser, form: unknown = seen) =>
+    service.editPayment(user, circleId, id, form, right)
+  await assert.rejects(edit(viewer), FORBIDDEN)
+  await assert.rejects(edit(outsider), code("circle.not_found"))
+  for (const bad of [null, { paidOn: 5 }, { ...seen, amountSen: 1 }]) {
+    await assert.rejects(edit(caregiver, bad), CHANGED)
+  }
+  await edit(caregiver)
+  // The form still shows the old amount.
+  await assert.rejects(edit(helper), CHANGED)
+  const [payment] = await payments()
+  assert.deepEqual(
+    [payment.title, payment.category, payment.amountSen],
+    ["Bil elektrik", "water", 16_740]
+  )
+  assert.equal(payment.completedByName, "pemilik")
+
+  await service.reopen(owner, circleId, id)
+  assert.deepEqual(await payments(), [])
+  assert.equal((await only()).paidOn, null)
+})
+
+test("a receipt counts as spent, and is never a task", async () => {
+  const id = crypto.randomUUID()
+  // Sent twice, as after a lost signal.
+  await service.addReceipt(caregiver, circleId, receipt(), id)
+  await service.addReceipt(caregiver, circleId, receipt(), id)
+  await service.addReceipt(helper, circleId, receipt({ title: " " }))
+  assert.deepEqual(await service.list(owner, circleId), [])
+  const titles = (await payments()).map(({ title }) => title).sort()
+  assert.deepEqual(titles, ["Barang dapur", "Kedai Pak Mat"])
+  assert.equal(
+    (await service.listPayments(viewer, circleId, month())).length,
+    2
+  )
+  assert.deepEqual(await service.listPayments(outsider, circleId, month()), [])
+
+  for (const wrong of [
+    { amount: "0" },
+    { amount: "" },
+    { category: "rent" },
+    { category: null },
+    { paidOn: addDays(today(), 1) },
+  ]) {
+    await assert.rejects(service.addReceipt(owner, circleId, receipt(wrong)))
+  }
+  await assert.rejects(
+    service.addReceipt(viewer, circleId, receipt()),
+    FORBIDDEN
+  )
+  await assert.rejects(
+    service.addReceipt(outsider, circleId, receipt()),
+    code("circle.not_found")
+  )
+})
+
+test("a receipt is changed only by who added it, or who manages", async () => {
+  await service.addReceipt(caregiver, circleId, receipt())
+  const [{ id, ...task }] = await payments()
+  const seen = seenOf({ id, ...task })
+  const right = receipt({ amount: "90" })
+  for (const user of [helper, viewer]) {
+    await assert.rejects(
+      service.editPayment(user, circleId, id, seen, right),
+      FORBIDDEN
+    )
+    await assert.rejects(
+      service.removePayment(user, circleId, id, seen),
+      FORBIDDEN
+    )
+  }
+  await service.editPayment(caregiver, circleId, id, seen, right)
+  await assert.rejects(
+    service.removePayment(owner, circleId, id, seen),
+    CHANGED
+  )
+  await service.removePayment(
+    owner,
+    circleId,
+    id,
+    seenOf((await payments())[0])
+  )
+  assert.deepEqual(await payments(), [])
+  const actions = (await db.select().from(circleEvents)).map(
+    ({ action }) => action
+  )
+  for (const each of ["added", "updated", "removed"]) {
+    assert.ok(actions.includes(`receipt_${each}` as (typeof actions)[number]))
+  }
+})
+
+test("photos are seen by the circle only, and never left behind", async () => {
+  for (const photo of [
+    "text",
+    new Blob(["<svg onload=alert(1)>"]),
+    jpeg(900_000),
+  ]) {
+    await assert.rejects(
+      service.addReceipt(owner, circleId, receipt({ photo })),
+      code("receipt.photo.invalid")
+    )
+  }
+  assert.equal(files.size, 0)
+
+  const id = crypto.randomUUID()
+  await service.addReceipt(owner, circleId, receipt({ photo: jpeg() }), id)
+  // Saved already: the second upload has no payment, so it must go.
+  await service.addReceipt(owner, circleId, receipt({ photo: jpeg() }), id)
+  assert.equal(files.size, 1)
+  const [first] = await payments()
+  assert.ok(await photos.read(viewer, first.photoId!))
+  assert.equal(await photos.read(outsider, first.photoId!), undefined)
+
+  // Undefined keeps it, a new one replaces it.
+  await service.editPayment(
+    owner,
+    circleId,
+    id,
+    seenOf(first),
+    receipt({ photo: undefined })
+  )
+  assert.equal((await payments())[0].photoId, first.photoId)
+  await service.editPayment(
+    owner,
+    circleId,
+    id,
+    seenOf(first),
+    receipt({ photo: jpeg() })
+  )
+  const [second] = await payments()
+  assert.deepEqual([...files.keys()], [`receipts/${second.photoId}`])
+  // An old form changes nothing, and leaves nothing.
+  await assert.rejects(
+    service.editPayment(
+      owner,
+      circleId,
+      id,
+      seenOf(first),
+      receipt({ photo: jpeg() })
+    ),
+    CHANGED
+  )
+  assert.equal(files.size, 1)
+
+  await service.removePayment(owner, circleId, id, seenOf(second))
+  assert.equal(files.size, 0)
+})
+
+test("a paid bill keeps its photo; the next one has its type only", async () => {
+  const id = await add(owner, bill({ category: "electricity" }))
+  const paid = { amount: "10", paidOn: today(), photo: jpeg() }
+  const results = await Promise.allSettled(
+    [1, 2, 3].map(() => service.complete(owner, circleId, id, today(), paid))
+  )
+  assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1)
+  assert.equal(files.size, 1)
+  const [payment] = await payments()
+  assert.equal(payment.category, "electricity")
+  assert.ok(files.has(`receipts/${payment.photoId}`))
+  const next = await only()
+  assert.deepEqual([next.category, next.photoId], ["electricity", null])
+  await assert.rejects(
+    service.reopen(owner, circleId, payment.id),
+    code("task.photo.kept")
+  )
+})
+
+test("a missed weekly bill is still owed; a missed school run is over", () => {
+  const rule = {
+    repeat: "weekly" as const,
+    weekdays: "1",
+    repeatFrom: "2026-12-07",
+    dueOn: "2026-12-07",
+  }
+  assert.equal(nextDueOn(rule, "2026-12-25"), "2026-12-28")
+  assert.equal(nextDueOn({ ...rule, isBill: true }, "2026-12-25"), "2026-12-14")
 })

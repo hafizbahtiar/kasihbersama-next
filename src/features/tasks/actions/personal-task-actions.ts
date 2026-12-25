@@ -6,7 +6,12 @@ import { toActionResult } from "@/shared/lib/action-result"
 
 import { getPersonalTaskService } from "../services"
 import type { PersonalTaskService } from "../services/personal-task-service"
-import type { TaskInput } from "../types/task"
+import type {
+  PaymentInput,
+  ReceiptInput,
+  SeenPayment,
+  TaskInput,
+} from "../types/task"
 
 async function run<T>(
   work: (tasks: PersonalTaskService, user: AuthUser) => Promise<T>
@@ -31,9 +36,32 @@ export async function editPersonalTaskAction(
 /** Answers with the next date of one that repeats. */
 export async function completePersonalTaskAction(
   taskId: string,
-  seenDueOn: string | null
+  seenDueOn: string | null,
+  payment?: PaymentInput
 ) {
-  return run((tasks, user) => tasks.complete(user, taskId, seenDueOn))
+  return run((tasks, user) => tasks.complete(user, taskId, seenDueOn, payment))
+}
+
+export async function addPersonalReceiptAction(
+  receipt: ReceiptInput,
+  newId: string
+) {
+  return run((tasks, user) => tasks.addReceipt(user, receipt, newId))
+}
+
+export async function editPersonalPaymentAction(
+  taskId: string,
+  seen: SeenPayment,
+  payment: ReceiptInput
+) {
+  return run((tasks, user) => tasks.editPayment(user, taskId, seen, payment))
+}
+
+export async function removePersonalPaymentAction(
+  taskId: string,
+  seen: SeenPayment
+) {
+  return run((tasks, user) => tasks.removePayment(user, taskId, seen))
 }
 
 export async function reopenPersonalTaskAction(taskId: string) {

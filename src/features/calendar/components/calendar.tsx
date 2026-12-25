@@ -82,6 +82,7 @@ export function Calendar(props: CalendarProps) {
     if (item) {
       setDialog({ kind: "item", item })
     }
+    return Boolean(item)
   })
 
   return (
