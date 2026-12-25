@@ -42,11 +42,11 @@ export function PrivacyArticle() {
             tarikh lahir dan alamat, jika anda mengisinya. Hanya anda
             melihatnya, kecuali telefon dan tarikh lahir bagi circle yang anda
             pilih. Alamat tidak pernah ditunjukkan kepada circle. Jika anda
-            menyimpan maklumat e-Invois, untuk diri sendiri atau perniagaan,
-            kami menyimpan nama, TIN, nombor pengenalan atau SSM, nombor SST,
-            telefon dan e-mel itu. TIN dan nombor pengenalan disulitkan. Hanya
-            anda melihatnya, dan ia dipadam terus apabila anda memadamnya. Jika
-            anda menekan &quot;Semak dengan LHDN&quot;, TIN, jenis dan nombor
+            menyimpan maklumat cukai, untuk diri sendiri atau perniagaan, kami
+            menyimpan nama, TIN, nombor pengenalan atau SSM, nombor SST, telefon
+            dan e-mel itu. TIN dan nombor pengenalan disulitkan. Hanya anda
+            melihatnya, dan ia dipadam terus apabila anda memadamnya. Jika anda
+            menekan &quot;Semak dengan LHDN&quot;, TIN, jenis dan nombor
             pengenalan itu sahaja dihantar kepada LHDN, dan kami menyimpan
             tarikh ia disahkan sepadan. Gambar profil anda dilihat oleh semua
             ahli circle anda. Ia dikecilkan pada peranti anda dahulu, tanpa
@@ -94,17 +94,20 @@ export function PrivacyArticle() {
             yang ditanda sebagai bil menyimpan jenis, anggaran, jumlah yang
             dibayar, tarikh bayar dan siapa yang merekodkannya. Resit menyimpan
             jumlah, jenis, tarikh, nama kedai dan senarai barang jika diisi,
-            butiran e-Invois jika diisi (nama syarikat, TIN, nombor pendaftaran
-            dan SST penjual, nombor resit, masa, cara bayar, cukai, pautan LHDN,
+            butiran lain jika diisi (nama syarikat, TIN, nombor pendaftaran dan
+            SST penjual, nombor resit, masa, cara bayar, cukai, pautan LHDN,
             status permintaan dan masa LHDN mengesahkannya), dan siapa yang
-            menambahnya. Resit dan bil tidak dihantar kepada LHDN. Semua ahli
-            circle boleh melihatnya bersama gambar resit, dan jumlah itu juga
-            ada dalam sejarah circle. Bil dan resit untuk anda sahaja tidak
-            dilihat ahli lain. Gambar dikecilkan pada peranti anda dahulu, tanpa
-            lokasi yang mungkin tersimpan di dalamnya. Rekod disimpan sehingga
-            dibuang, dan gambarnya dipadam bersamanya. Kami tidak meminta
-            butiran bank atau kad anda, jadi tutup butiran seperti itu sebelum
-            mengambil gambar.
+            menambahnya. Resit dan bil tidak dihantar kepada LHDN. Jika anda
+            mengimbas kod QR, kamera dan gambar itu dibaca pada peranti anda
+            sahaja, dan hanya pautan LHDN disimpan. Maklumat cukai anda disalin
+            pada peranti anda; anda sendiri yang memberikannya kepada kedai.
+            Semua ahli circle boleh melihatnya bersama gambar resit, dan jumlah
+            itu juga ada dalam sejarah circle. Bil dan resit untuk anda sahaja
+            tidak dilihat ahli lain. Gambar dikecilkan pada peranti anda dahulu,
+            tanpa lokasi yang mungkin tersimpan di dalamnya. Rekod disimpan
+            sehingga dibuang, dan gambarnya dipadam bersamanya. Kami tidak
+            meminta butiran bank atau kad anda, jadi tutup butiran seperti itu
+            sebelum mengambil gambar.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,

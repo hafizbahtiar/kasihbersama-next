@@ -109,9 +109,14 @@ function Outcome({ draft, milliseconds }: Result) {
   const details = parseDetails(draft.details)
   return (
     <div className="space-y-2 rounded-lg border p-3 text-sm">
-      <TestResult status={missing.length ? "partial" : "success"}>
+      <TestResult
+        status={missing.length || draft.warning ? "partial" : "success"}
+      >
         Dijawab dalam {(milliseconds / 1000).toFixed(1)} saat.
-        {missing.length ? ` Tidak dapat dibaca: ${missing.join(", ")}.` : null}
+        {missing.length
+          ? ` Tidak dapat dibaca: ${missing.join(", ")}.`
+          : null}{" "}
+        {draft.warning}
       </TestResult>
       <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground">
         {[...found, ...(details ? describeDetails(details) : [])].map(

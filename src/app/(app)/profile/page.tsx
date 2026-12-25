@@ -81,11 +81,11 @@ export default async function ProfilePage() {
           },
           {
             id: "einvoice",
-            title: "e-Invois",
+            title: "Maklumat cukai",
             content: (
               <SettingsSection
-                title="Maklumat e-Invois"
-                description="Untuk diberi kepada penjual apabila anda meminta e-Invois, atas nama sendiri atau perniagaan. Hanya anda melihatnya."
+                title="Maklumat cukai saya"
+                description="Maklumat anda sendiri, untuk diberi kepada penjual apabila anda meminta e-Invois, atas nama sendiri atau perniagaan. Hanya anda melihatnya."
               >
                 <TaxProfilesTable
                   profiles={taxProfiles}

@@ -17,6 +17,7 @@ import {
   canManagePersons,
 } from "@/features/circles/lib/permissions"
 import type { Circle } from "@/features/circles/types/circle"
+import { CopyTaxProfile } from "@/features/profile/components/copy-tax-profile"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -25,7 +26,8 @@ import {
 import { TableActions } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
-import { LinkButton } from "@/shared/components/ui/button"
+import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
+import { Button, LinkButton } from "@/shared/components/ui/button"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatDay, inMalaysia } from "@/shared/lib/format-date"
@@ -52,13 +54,16 @@ import {
 } from "../lib/payments"
 import type {
   EInvoiceStep,
+  ReceiptDetailsInput,
   ReceiptInput,
   SeenPayment,
   Task,
 } from "../types/task"
 import { EInvoiceChip } from "./e-invoice-chip"
+import { EInvoiceForm } from "./e-invoice-form"
 import { PaymentDetails } from "./payment-details"
 import { PaymentForm } from "./payment-form"
+import { QrDialog } from "./qr-dialog"
 import { asReceiptInput, ReceiptForm } from "./receipt-form"
 
 const helper = createDataTableColumnHelper<Task>()
@@ -70,7 +75,11 @@ const FILTER = {
 }
 
 type Dialog =
-  { kind: "add" } | { kind: "open" | "edit" | "remove"; payment: Task }
+  | { kind: "add" }
+  | {
+      kind: "open" | "edit" | "remove" | "scan" | "copy" | "received"
+      payment: Task
+    }
 
 const whoRecorded = ({ completedByName }: Task) =>
   completedByName ?? "Akaun yang sudah dipadam"
@@ -122,7 +131,17 @@ export function PaymentsView({
   const canEdit = (payment: Task) =>
     payment.isReceipt ? canRemove(payment) : canAdd
   const withoutGuess = unpaid.filter(({ amountSen }) => !amountSen).length
-  const opened = dialog?.kind === "open" ? dialog.payment : undefined
+  // As it is now: its e-invoice moves on while the dialog stays open.
+  const current =
+    dialog && dialog.kind !== "add"
+      ? payments.find(({ id }) => id === dialog.payment.id)
+      : undefined
+  const opened = dialog?.kind === "open" ? current : undefined
+  const scanning = dialog?.kind === "scan" ? current : undefined
+  const copying = dialog?.kind === "copy" ? current : undefined
+  const received = dialog?.kind === "received" ? current : undefined
+  const reopen = () =>
+    setDialog(current ? { kind: "open", payment: current } : undefined)
   const editing = dialog?.kind === "edit" ? dialog.payment : undefined
   const removing = dialog?.kind === "remove" ? dialog.payment : undefined
 
@@ -151,20 +170,26 @@ export function PaymentsView({
     router.refresh()
   }
 
-  async function markEInvoice(receipt: Task, eInvoiceStep: EInvoiceStep) {
+  function editDetails(receipt: Task, change: Partial<ReceiptDetailsInput>) {
     const input = asReceiptInput(receipt)
-    const changed = { ...input, details: { ...input.details, eInvoiceStep } }
+    const changed = { ...input, details: { ...input.details, ...change } }
     const seen = seenOf(receipt)
-    await run(
-      () =>
-        unwrap(
-          circle
-            ? editPaymentAction(circle.id, receipt.id, seen, changed)
-            : editPersonalPaymentAction(receipt.id, seen, changed)
-        ),
+    return unwrap(
+      circle
+        ? editPaymentAction(circle.id, receipt.id, seen, changed)
+        : editPersonalPaymentAction(receipt.id, seen, changed)
+    )
+  }
+
+  function markStep(receipt: Task, step: EInvoiceStep | null) {
+    void run(
+      () => editDetails(receipt, { eInvoiceStep: step ?? "" }),
       "Status e-Invois disimpan."
     )
-    close()
+  }
+  function markAsked(receipt: Task) {
+    reopen()
+    markStep(receipt, "asked")
   }
 
   const columns = helper.columns([
@@ -340,9 +365,15 @@ export function PaymentsView({
             payment={opened}
             recordedBy={circle && whoRecorded(opened)}
             isBusy={isBusy}
-            onEInvoice={
+            eInvoice={
               canEdit(opened)
-                ? (step) => void markEInvoice(opened, step)
+                ? {
+                    onStep: (step) => markStep(opened, step),
+                    onScan: () => setDialog({ kind: "scan", payment: opened }),
+                    onCopy: () => setDialog({ kind: "copy", payment: opened }),
+                    onType: () =>
+                      setDialog({ kind: "received", payment: opened }),
+                  }
                 : undefined
             }
             onClose={close}
@@ -356,6 +387,59 @@ export function PaymentsView({
                 ? () => setDialog({ kind: "remove", payment: opened })
                 : undefined
             }
+          />
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {scanning ? (
+          <QrDialog
+            photoId={scanning.photoId}
+            onClose={reopen}
+            onAsked={() => markAsked(scanning)}
+            onLhdn={(eInvoiceLink) => {
+              reopen()
+              void run(
+                () => editDetails(scanning, { eInvoiceLink }),
+                "e-Invois ini sudah dikeluarkan. Pautannya disimpan."
+              )
+            }}
+          />
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {copying ? (
+          <ResponsiveDialog
+            isOpen
+            onOpenChange={reopen}
+            title="Maklumat cukai saya"
+            description="Beri kepada kedai supaya e-Invois dikeluarkan atas nama anda."
+            className="sm:max-w-md"
+            footer={
+              <>
+                <Button variant="outline" onPress={reopen}>
+                  Kembali
+                </Button>
+                <Button variant="outline" onPress={() => markAsked(copying)}>
+                  Sudah minta
+                </Button>
+              </>
+            }
+          >
+            <CopyTaxProfile />
+          </ResponsiveDialog>
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {received ? (
+          <EInvoiceForm
+            values={asReceiptInput(received).details}
+            onClose={reopen}
+            onSave={async (change) => {
+              await editDetails(received, change)
+              reopen()
+              toast.success("Disimpan.")
+              router.refresh()
+            }}
           />
         ) : null}
       </DialogPresence>

@@ -1,2 +1,2 @@
-/** Text on a receipt has to stay readable, and it is kept for years. */
-export const RECEIPT_JPEG = { size: 1600, quality: 0.95 }
+/** Text has to stay readable, and it is kept for years. At 1600, AI misread prices on a long receipt. */
+export const RECEIPT_JPEG = { size: 2000, quality: 0.95 }

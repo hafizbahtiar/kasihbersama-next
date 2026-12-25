@@ -1,17 +1,11 @@
 "use client"
 
-import { useId } from "react"
-import { ChevronRightIcon } from "lucide-react"
-
 import { ChoiceField } from "@/shared/components/form/choice-field"
-import { DateField } from "@/shared/components/form/date-field"
+import { FormSection } from "@/shared/components/form/form-section"
 import { TextField } from "@/shared/components/form/text-field"
 import { TimeField } from "@/shared/components/form/time-field"
-import { Button } from "@/shared/components/ui/button"
-import { inMalaysia } from "@/shared/lib/format-date"
-import { cn } from "@/shared/lib/utils"
+import { Input } from "@/shared/components/ui/input"
 
-import { EINVOICE_STEPS } from "../lib/e-invoice"
 import { PAYMENT_MODES } from "../lib/lhdn-codes"
 import { DETAIL_NAMES, NO_DETAILS } from "../lib/receipt-details"
 import type { ReceiptDetailsInput } from "../types/task"
@@ -35,10 +29,15 @@ export function readDetailsField(form: FormData): ReceiptDetailsInput {
   return details
 }
 
-/**
- * What an e-invoice holds besides the total. Closed, it still sends what it
- * has, so closing it loses nothing.
- */
+/** Shown on the saved receipt instead, and only carried along here. */
+const E_INVOICE = [
+  "eInvoiceLink",
+  "eInvoiceStep",
+  "eInvoiceDay",
+  "eInvoiceTime",
+] as const
+
+/** What a receipt prints besides its total and items. */
 export function DetailsField({
   values,
   isOpen,
@@ -48,56 +47,27 @@ export function DetailsField({
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
 }) {
-  const id = useId()
   const field = (name: (typeof DETAIL_NAMES)[number]) => ({
     name: PREFIX + name,
     defaultValue: values[name],
   })
   const money = { inputMode: "decimal", maxLength: 12 } as const
+  const filled =
+    DETAIL_NAMES.filter(
+      (name) => values[name] && !E_INVOICE.some((each) => each === name)
+    ).length + values.taxes.length
 
   return (
-    <div className="flex flex-col gap-4">
-      <Button
-        variant="outline"
-        className="self-start"
-        aria-expanded={isOpen}
-        aria-controls={id}
-        onPress={() => onOpenChange(!isOpen)}
-      >
-        <ChevronRightIcon
-          data-icon="inline-start"
-          className={cn("transition-transform", isOpen && "rotate-90")}
-        />
-        Butiran e-Invois (pilihan)
-      </Button>
-      <div
-        id={id}
-        role="group"
-        aria-label="Butiran e-Invois"
-        className={cn(
-          !isOpen && "hidden",
-          isOpen && "grid",
-          "grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start gap-4"
-        )}
-      >
-        <TextField
-          label="Nama syarikat penjual"
-          maxLength={300}
-          {...field("sellerName")}
-        />
-        <TextField
-          label="TIN penjual"
-          placeholder="C2584563200"
-          maxLength={20}
-          {...field("sellerTin")}
-        />
-        <TextField
-          label="No. pendaftaran (SSM)"
-          placeholder="202001234567"
-          maxLength={30}
-          {...field("sellerRegNo")}
-        />
-        <TextField label="No. SST" maxLength={40} {...field("sellerSstNo")} />
+    <FormSection
+      label="Butiran lain (pilihan)"
+      summary={filled ? `${filled} diisi` : "Cukai, no. resit"}
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+    >
+      {E_INVOICE.map((name) => (
+        <Input key={name} type="hidden" className="hidden" {...field(name)} />
+      ))}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] items-start gap-4">
         <TextField label="No. resit" maxLength={50} {...field("number")} />
         <TimeField label="Masa" {...field("time")} />
         <ChoiceField
@@ -124,29 +94,26 @@ export function DetailsField({
         <div className="col-span-full">
           <TaxesField name={TAXES} defaultValue={values.taxes} />
         </div>
-        <div className="col-span-full">
-          <TextField
-            label="Pautan e-Invois"
-            description="Imbas kod QR LHDN pada resit dengan kamera, kemudian tampal pautannya di sini."
-            placeholder="https://myinvois.hasil.gov.my/..."
-            inputMode="url"
-            maxLength={300}
-            {...field("eInvoiceLink")}
-          />
-        </div>
-        <ChoiceField
-          label="Status e-Invois"
-          {...field("eInvoiceStep")}
-          defaultValue={values.eInvoiceStep || NONE}
-          options={[{ value: NONE, label: "Tidak perlu" }, ...EINVOICE_STEPS]}
+        <p className="col-span-full text-sm font-medium">Syarikat kedai</p>
+        <TextField
+          label="Nama syarikat"
+          maxLength={300}
+          {...field("sellerName")}
         />
-        <DateField
-          label="Tarikh disahkan LHDN"
-          max={inMalaysia(new Date()).day}
-          {...field("eInvoiceDay")}
+        <TextField
+          label="TIN kedai"
+          placeholder="C2584563200"
+          maxLength={20}
+          {...field("sellerTin")}
         />
-        <TimeField label="Masa disahkan LHDN" {...field("eInvoiceTime")} />
+        <TextField
+          label="No. pendaftaran (SSM)"
+          placeholder="202001234567"
+          maxLength={30}
+          {...field("sellerRegNo")}
+        />
+        <TextField label="No. SST" maxLength={40} {...field("sellerSstNo")} />
       </div>
-    </div>
+    </FormSection>
   )
 }

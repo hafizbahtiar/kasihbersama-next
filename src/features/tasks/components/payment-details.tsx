@@ -1,26 +1,28 @@
 "use client"
 
+import { useState } from "react"
 import Image from "next/image"
 import { PencilIcon, Trash2Icon } from "lucide-react"
 
 import { ResponsiveDialog } from "@/shared/components/dialog/responsive-dialog"
+import { FormSection } from "@/shared/components/form/form-section"
 import { Button } from "@/shared/components/ui/button"
 import { formatDay } from "@/shared/lib/format-date"
 import { formatSen } from "@/shared/lib/format-money"
 
 import { categoryLabel } from "../lib/categories"
 import { codeLabel, ITEM_CODES } from "../lib/lhdn-codes"
-import { describeDetails, eInvoiceLink } from "../lib/receipt-details"
+import { describeDetails } from "../lib/receipt-details"
 import { itemSen } from "../lib/receipt-items"
-import type { EInvoiceStep, Task } from "../types/task"
-import { EInvoiceSteps } from "./e-invoice-steps"
+import type { Task } from "../types/task"
+import { EInvoiceSteps, type EInvoiceActions } from "./e-invoice-steps"
 
 /** One payment with its picture, which a table has no room for. */
 export function PaymentDetails({
   payment,
   recordedBy,
   isBusy,
-  onEInvoice,
+  eInvoice,
   onClose,
   onEdit,
   onRemove,
@@ -29,7 +31,7 @@ export function PaymentDetails({
   recordedBy?: string
   isBusy: boolean
   /** Undefined when they may not. */
-  onEInvoice?: (step: EInvoiceStep) => void
+  eInvoice?: EInvoiceActions
   onClose: () => void
   /** Undefined when they may not. */
   onEdit?: () => void
@@ -38,6 +40,7 @@ export function PaymentDetails({
   const { title, amountSen, category, paidOn, photoId, items, details } =
     payment
   const rows = details ? describeDetails(details) : []
+  const [isListing, setIsListing] = useState(false)
   return (
     <ResponsiveDialog
       isOpen
@@ -76,72 +79,69 @@ export function PaymentDetails({
             Direkod oleh {recordedBy}
           </p>
         ) : null}
-        {items ? (
-          <ul aria-label="Barang" className="divide-y text-sm">
-            {items.map((item, index) => {
-              const total = itemSen(item)
-              return (
-                <li key={index} className="flex justify-between gap-3 py-2">
-                  <span className="min-w-0 wrap-anywhere">
-                    {item.name}
-                    {item.priceSen === null || item.quantity === 1 ? null : (
-                      <span className="block text-muted-foreground tabular-nums">
-                        {item.quantity} x {formatSen(item.priceSen)}
-                      </span>
-                    )}
-                    {item.priceSen === null && item.quantity !== 1 ? (
-                      <span className="block text-muted-foreground tabular-nums">
-                        Kuantiti {item.quantity}
-                      </span>
-                    ) : null}
-                    {item.code ? (
-                      <span className="block text-muted-foreground">
-                        {item.code} {codeLabel(ITEM_CODES, item.code)}
-                      </span>
-                    ) : null}
-                  </span>
-                  {total === null ? null : (
-                    <span className="shrink-0 tabular-nums">
-                      {formatSen(total)}
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        ) : null}
-        {details && (rows.length || details.eInvoice) ? (
-          <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t pt-3 text-sm [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground">
-            {rows.map(([label, value], index) => (
-              <div key={index} className="contents">
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-            {details.eInvoice ? (
-              <>
-                <dt>e-Invois</dt>
-                <dd>
-                  <a
-                    href={eInvoiceLink(details.eInvoice)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-4"
-                  >
-                    Buka di MyInvois
-                  </a>
-                </dd>
-              </>
-            ) : null}
-          </dl>
-        ) : null}
         {payment.isReceipt ? (
           <EInvoiceSteps
             payment={payment}
             isShared={recordedBy !== undefined}
             isBusy={isBusy}
-            onStep={onEInvoice}
+            actions={eInvoice}
           />
+        ) : null}
+        {items || rows.length ? (
+          <FormSection
+            label="Barang dan butiran"
+            summary={
+              items ? `${items.length} barang` : `${rows.length} butiran`
+            }
+            isOpen={isListing}
+            onOpenChange={setIsListing}
+          >
+            {items ? (
+              <ul aria-label="Barang" className="divide-y text-sm">
+                {items.map((item, index) => {
+                  const total = itemSen(item)
+                  return (
+                    <li key={index} className="flex justify-between gap-3 py-2">
+                      <span className="min-w-0 wrap-anywhere">
+                        {item.name}
+                        {item.priceSen === null ||
+                        item.quantity === 1 ? null : (
+                          <span className="block text-muted-foreground tabular-nums">
+                            {item.quantity} x {formatSen(item.priceSen)}
+                          </span>
+                        )}
+                        {item.priceSen === null && item.quantity !== 1 ? (
+                          <span className="block text-muted-foreground tabular-nums">
+                            Kuantiti {item.quantity}
+                          </span>
+                        ) : null}
+                        {item.code ? (
+                          <span className="block text-muted-foreground">
+                            {item.code} {codeLabel(ITEM_CODES, item.code)}
+                          </span>
+                        ) : null}
+                      </span>
+                      {total === null ? null : (
+                        <span className="shrink-0 tabular-nums">
+                          {formatSen(total)}
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : null}
+            {rows.length ? (
+              <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground">
+                {rows.map(([label, value], index) => (
+                  <div key={index} className="contents">
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </FormSection>
         ) : null}
         {photoId ? (
           // Opened on its own, a phone can zoom in on it.

@@ -8,6 +8,11 @@ import type { TaxProfileInput } from "../types/tax-profile"
 
 // `requireUser` stays outside `toActionResult`, which would swallow the redirect.
 
+export async function listTaxProfilesAction() {
+  const user = await requireUser("/profile")
+  return toActionResult(() => getTaxProfileService().list(user))
+}
+
 export async function addTaxProfileAction(
   input: TaxProfileInput,
   newId: string

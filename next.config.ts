@@ -23,7 +23,8 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=()",
+    // The camera for this site only, to scan the QR code on a receipt.
+    value: "camera=(self), microphone=(), geolocation=()",
   },
   // This domain only: subdomains may belong to other projects.
   ...(isDev

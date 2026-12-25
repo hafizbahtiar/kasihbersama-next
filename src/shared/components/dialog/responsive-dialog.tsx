@@ -71,6 +71,12 @@ export function ResponsiveDialog({
     return () => cancelAnimationFrame(frame)
   }, [])
 
+  // Closed before its content was built, it has nothing to fade out, and would
+  // wait for that for ever, covering the page.
+  if (!isOpen && !isReady) {
+    return null
+  }
+
   if (isMobile) {
     return (
       <Drawer

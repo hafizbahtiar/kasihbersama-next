@@ -9,7 +9,6 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react"
-import { toast } from "sonner"
 
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -31,23 +30,15 @@ import {
   editTaxProfileAction,
   removeTaxProfileAction,
 } from "../actions/tax-profile-actions"
-import { asMessage, kindOf } from "../lib/tax-profile"
+import { kindOf } from "../lib/tax-profile"
 import type { SavedAddress } from "../types/profile"
 import type { TaxProfile } from "../types/tax-profile"
+import { copyTaxProfile } from "./copy-tax-profile"
 import { readTaxProfileFields, TaxProfileFields } from "./tax-profile-fields"
 
 const helper = createDataTableColumnHelper<TaxProfile>()
 
 type Dialog = { kind: "add" } | { kind: "edit" | "remove"; profile: TaxProfile }
-
-async function copy(profile: TaxProfile) {
-  try {
-    await navigator.clipboard.writeText(asMessage(profile))
-    toast.success("Disalin. Tampal dalam mesej kepada penjual.")
-  } catch {
-    toast.error("Tidak dapat menyalin. Buka Sunting dan salin sendiri.")
-  }
-}
 
 export function TaxProfilesTable({
   profiles,
@@ -118,7 +109,7 @@ export function TaxProfilesTable({
             {
               label: "Salin untuk penjual",
               icon: CopyIcon,
-              onPress: () => void copy(profile),
+              onPress: () => void copyTaxProfile(profile),
             },
             canCheck &&
               !profile.checkedAt &&
@@ -162,7 +153,7 @@ export function TaxProfilesTable({
         addLabel="Tambah maklumat"
         showColumnToggle={false}
         emptyIcon={<FileTextIcon />}
-        emptyTitle="Belum ada maklumat e-Invois"
+        emptyTitle="Belum ada maklumat cukai"
         emptyDescription="Simpan sekali, kemudian salin setiap kali penjual memintanya."
       />
       <DialogPresence>
@@ -196,7 +187,7 @@ export function TaxProfilesTable({
         isOpen={removing !== undefined}
         onOpenChange={close}
         title={`Padam ${removing?.name}?`}
-        description="Maklumat e-Invois ini dipadam terus dan tidak boleh dipulihkan."
+        description="Maklumat cukai ini dipadam terus dan tidak boleh dipulihkan."
         confirmLabel="Padam"
         variant="destructive"
         onConfirm={() => {

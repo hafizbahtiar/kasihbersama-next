@@ -60,7 +60,7 @@ export class TaxProfileService {
     ) {
       throw new AppError(
         "tax_profile.limit",
-        `Anda boleh menyimpan hingga ${MAX_TAX_PROFILES} maklumat e-Invois. Padam satu dahulu.`
+        `Anda boleh menyimpan hingga ${MAX_TAX_PROFILES} maklumat cukai. Padam satu dahulu.`
       )
     }
   }
@@ -174,7 +174,7 @@ function mustExist(isFound: boolean) {
 }
 
 const notFound = () =>
-  new AppError("tax_profile.not_found", "Maklumat e-Invois ini tidak dijumpai.")
+  new AppError("tax_profile.not_found", "Maklumat cukai ini tidak dijumpai.")
 const unavailable = () =>
   new AppError(
     "tax_profile.check.unavailable",

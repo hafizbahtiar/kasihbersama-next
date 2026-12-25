@@ -134,7 +134,7 @@ who could take it when nobody has), and finishing it asks how much was paid. The
 the payment. A receipt (`isReceipt`) is a bill paid the moment it is added, and is never listed as a
 task. "Belanja" (`/circles/<id>/payments`, and `/spending` for one's own) adds both up by month and type
 (`src/features/tasks/lib/categories.ts`). Pictures of receipts are in the bucket at `receipts/circles/<circle>/<id>.jpg` or
-`receipts/users/<person>/<id>.jpg`, as JPEG of 95% quality and at most 1600 pixels,
+`receipts/users/<person>/<id>.jpg`, as JPEG of 95% quality and at most 2000 pixels,
 served by `src/app/receipts` to those who may see the payment.
 
 A receipt may list its items (`items`, saved as a whole with it), but its own total is what counts.
@@ -153,7 +153,10 @@ exempt (Guideline 1.6.1). E-invoices are not imported:
 that needs each taxpayer's own client secret, and LHDN says its list of recent documents is for troubleshooting only.
 
 The buyer's own details, personal or of a business, are in `tax_profiles`
-(Profil saya > e-Invois), with the TIN and identity number encrypted by `DATA_KEY`. They are copied by hand to a seller.
+(Profil saya > Maklumat cukai), with the TIN and identity number encrypted by `DATA_KEY`. They are copied by hand to a seller,
+from there or from a saved receipt. "Imbas QR" on a saved receipt looks in its picture first, then with the camera,
+all on the device (`src/shared/lib/read-qr.ts`). LHDN's own code marks the e-invoice as received and keeps its link;
+any other https address is shown before it is opened, as it may be the shop's form (`lib/e-invoice-qr.ts`).
 "Semak dengan LHDN" asks LHDN's [Validate Taxpayer's TIN](https://sdk.myinvois.hasil.gov.my/einvoicingapi/01-validate-taxpayer-tin/)
 whether the two numbers belong together (`src/infrastructure/lhdn`). It does not check the name. The answer is kept until a
 number changes, and one person can ask 10 times a day. It needs a client id and secret, made in the MyInvois portal

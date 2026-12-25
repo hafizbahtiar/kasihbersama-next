@@ -8,6 +8,7 @@ import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ErrorBanner } from "@/shared/components/feedback/error-banner"
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
+import { FormSection } from "@/shared/components/form/form-section"
 import { TextField } from "@/shared/components/form/text-field"
 import { Button } from "@/shared/components/ui/button"
 import { FieldDescription } from "@/shared/components/ui/field"
@@ -97,8 +98,13 @@ export function ReceiptForm({
     paidOn: receipt?.paidOn ?? today,
     details: asInput(receipt?.details ?? null),
   })
-  const [isDetailed, setIsDetailed] = useState(Boolean(receipt?.details))
-  const [report, setReport] = useState<{ found: string[]; missing: string[] }>()
+  const [isDetailed, setIsDetailed] = useState(false)
+  const [isListing, setIsListing] = useState(false)
+  const [report, setReport] = useState<{
+    found: string[]
+    missing: string[]
+    warning: string
+  }>()
   const [scan, setScan] = useState<Scan>()
   const { submit: read, isSubmitting: isReading, error } = useSubmit()
   const readButton = useRef<HTMLDivElement>(null)
@@ -135,9 +141,8 @@ export function ReceiptForm({
       for (const name of DETAIL_NAMES) {
         details[name] = draft.details[name] || typedDetails[name]
       }
-      if (details.taxes.length || DETAIL_NAMES.some((name) => details[name])) {
-        setIsDetailed(true)
-      }
+      // Closed, unless something in it needs a look.
+      setIsListing(Boolean(draft.warning && draft.items.length))
       setFilled(({ version }) => ({
         version: version + 1,
         title: draft.title || keep("title"),
@@ -155,11 +160,12 @@ export function ReceiptForm({
         ["tarikh", draft.paidOn],
       ]
       setReport({
+        warning: draft.warning,
         found: [
           ...basics.filter(([, value]) => value).map(([label]) => label),
           ...(items.length ? [`${items.length} barang`] : []),
           ...(taxes.length ? [`${taxes.length} cukai`] : []),
-          ...(others ? [`${others} butiran e-Invois`] : []),
+          ...(others ? [`${others} butiran lain`] : []),
         ],
         missing: [
           ...basics.filter(([, value]) => !value).map(([label]) => label),
@@ -223,7 +229,7 @@ export function ReceiptForm({
             {report.missing.length
               ? `Tidak dapat dibaca: ${report.missing.join(", ")}. `
               : ""}
-            Semak sebelum simpan.
+            {report.warning} Semak sebelum simpan.
           </p>
         ) : null}
       </div>
@@ -262,7 +268,6 @@ export function ReceiptForm({
         max={today}
         required
       />
-      <ItemsField rows={rows} onChange={setRows} hasCodes={isDetailed} />
       <Input
         type="hidden"
         name="items"
@@ -276,30 +281,44 @@ export function ReceiptForm({
           }))
         )}
       />
-      {itemsSen ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="text-muted-foreground">
-            Jumlah barang{" "}
-            <span className="text-foreground tabular-nums">
-              {formatSen(itemsSen)}
-            </span>
-            {amountSen && amountSen !== itemsSen
-              ? `. Beza ${formatSen(Math.abs(amountSen - itemsSen))} dengan jumlah resit, mungkin cukai, diskaun atau bundaran.`
-              : ""}
-          </p>
-          {amountSen ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                setAmount(inRinggit({ amountSen: itemsSen }) ?? "")
-              }
-            >
-              Guna sebagai jumlah resit
-            </Button>
-          )}
-        </div>
-      ) : null}
+      <FormSection
+        label="Barang (pilihan)"
+        summary={
+          rows.length
+            ? [`${rows.length} barang`, itemsSen && formatSen(itemsSen)]
+                .filter(Boolean)
+                .join(", ")
+            : "Tiada"
+        }
+        isOpen={isListing}
+        onOpenChange={setIsListing}
+      >
+        <ItemsField rows={rows} onChange={setRows} hasCodes={isDetailed} />
+        {itemsSen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p className="text-muted-foreground">
+              Jumlah barang{" "}
+              <span className="text-foreground tabular-nums">
+                {formatSen(itemsSen)}
+              </span>
+              {amountSen && amountSen !== itemsSen
+                ? `. Beza ${formatSen(Math.abs(amountSen - itemsSen))} dengan jumlah resit, mungkin cukai, diskaun atau bundaran.`
+                : ""}
+            </p>
+            {amountSen ? null : (
+              <Button
+                variant="outline"
+                size="sm"
+                onPress={() =>
+                  setAmount(inRinggit({ amountSen: itemsSen }) ?? "")
+                }
+              >
+                Guna sebagai jumlah resit
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </FormSection>
       <DetailsField
         key={`details-${filled.version}`}
         values={filled.details}

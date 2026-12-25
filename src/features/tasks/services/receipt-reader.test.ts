@@ -1,9 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
+import { encode } from "uqr"
+
 import type { AiRequest } from "../../../infrastructure/ai/ai-model.ts"
 import { OpenAiCompatibleModel } from "../../../infrastructure/ai/openai-compatible.ts"
+import { readQr } from "../../../shared/lib/read-qr.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
+import { understandQr } from "../lib/e-invoice-qr.ts"
 import { lastDayToAsk, rejectUntil, stepOf } from "../lib/e-invoice.ts"
 import { readReceiptAnswer } from "../lib/receipt-answer.ts"
 import {
@@ -42,6 +46,9 @@ const good = {
 test("an answer fills in the form, and lines keep their printed total", () => {
   const fenced = "```json\n" + JSON.stringify(good) + "\n```"
   assert.deepEqual(readReceiptAnswer(fenced), {
+    // The ones below come to 83.74.
+    warning:
+      "Harga barang tidak sepadan dengan jumlah resit. Ada yang mungkin salah dibaca.",
     title: "Kedai Pak Mat",
     category: "groceries",
     paidOn: "2026-12-24",
@@ -54,6 +61,81 @@ test("an answer fills in the form, and lines keep their printed total", () => {
     ],
     details: NO_DETAILS,
   })
+})
+
+test("a discount or void comes off the item it is for", () => {
+  const read = (total: number, items: [string, number][], more = {}) => {
+    const draft = readReceiptAnswer(
+      JSON.stringify({
+        is_receipt: true,
+        total,
+        items: items.map(([name, amount]) => ({ name, amount })),
+        ...more,
+      })
+    )!
+    return [
+      draft.items.map(({ name, price }) => `${name} ${price}`).join(", "),
+      Boolean(draft.warning),
+    ]
+  }
+  assert.deepEqual(
+    read(
+      70.2,
+      [
+        ["Vitamin", 45.9],
+        ["Diskaun ahli", -9.18],
+        ["Ubat", 38.5],
+      ],
+      { discount: 5, rounding: -0.02 }
+    ),
+    ["Vitamin 36.72, Ubat 38.50", false]
+  )
+  assert.deepEqual(
+    read(21.4, [
+      ["Kopi", 16.8],
+      ["Teh", 21.4],
+      ["VOID KOPI", -16.8],
+    ]),
+    ["Teh 21.40", false]
+  )
+  // Not the case, which costs less than what comes off.
+  assert.deepEqual(
+    read(2348, [
+      ["Telefon", 3499],
+      ["Sarung", 49],
+      ["Trade in", -1200],
+    ]),
+    ["Telefon 2299.00, Sarung 49.00", false]
+  )
+  // Taxes on top, and already inside.
+  const taxes = [{ type: "02", rate: 6, amount: 0.6 }]
+  assert.deepEqual(read(10.6, [["Teh", 10]], { taxes }), ["Teh 10.00", false])
+  assert.deepEqual(read(10, [["Teh", 10]], { taxes }), ["Teh 10.00", false])
+  assert.deepEqual(read(12, [["Teh", 10]], { taxes }), ["Teh 10.00", true])
+})
+
+test("other money is never filled in as ringgit", () => {
+  const read = readReceiptAnswer(
+    JSON.stringify({
+      ...good,
+      currency: "SGD",
+      discount: 1,
+      service_charge: 2,
+      rounding: 0.01,
+      taxes: [{ type: "02", rate: 9, amount: 3 }],
+    })
+  )!
+  assert.match(read.warning, /SGD/)
+  assert.equal(read.amount, "")
+  assert.equal(read.title, "Kedai Pak Mat")
+  assert.deepEqual(new Set(read.items.map(({ price }) => price)), new Set([""]))
+  assert.deepEqual(read.details, NO_DETAILS)
+  for (const currency of ["MYR", "RM", null]) {
+    assert.equal(
+      readReceiptAnswer(JSON.stringify({ ...good, currency }))!.amount,
+      "94.35"
+    )
+  }
 })
 
 test("whatever it answers, what does not fit stays empty", () => {
@@ -69,6 +151,7 @@ test("whatever it answers, what does not fit stays empty", () => {
     items: [null, 5, { name: 7 }, { name: "Roti", quantity: -1, amount: "x" }],
   }
   assert.deepEqual(readReceiptAnswer(JSON.stringify(odd)), {
+    warning: "",
     title: "",
     category: "",
     paidOn: "",
@@ -259,6 +342,49 @@ test("details go in and out of a form unchanged", () => {
   ]) {
     assert.throws(() => parseDetails(wrong), /./, JSON.stringify(wrong))
   }
+})
+
+test("a QR code is LHDN's, a page to open, or neither", () => {
+  const link = `https://myinvois.hasil.gov.my/${"F9D425P6DS7D8IU0".padEnd(26, "A")}/share/${"aB3".repeat(15)}`
+  assert.deepEqual(understandQr(` ${link} `), { kind: "lhdn", link })
+  assert.deepEqual(understandQr("https://kedai.example/e?id=1"), {
+    kind: "shop",
+    url: "https://kedai.example/e?id=1",
+    host: "kedai.example",
+  })
+  // LHDN's name in front does not make it LHDN's.
+  assert.equal(
+    understandQr(link.replace("gov.my", "gov.my.kedai.example"))!.kind,
+    "shop"
+  )
+  for (const other of [
+    "",
+    "00020101021126",
+    "http://kedai.example",
+    "javascript:alert(1)",
+    "https://myinvois.hasil.gov.my@kedai.example/",
+  ]) {
+    assert.equal(understandQr(other), undefined, other)
+  }
+})
+
+test("a QR code is read from a picture, and nothing from a blank one", () => {
+  const { data, size } = encode("https://kedai.example/e?id=1", { border: 4 })
+  const width = size * 6
+  const image = new Uint8ClampedArray(width * width * 4).fill(255)
+  for (let at = 0; at < width * width; at++) {
+    const isDark =
+      data[Math.floor(at / width / 6)][Math.floor((at % width) / 6)]
+    image.fill(isDark ? 0 : 255, at * 4, at * 4 + 3)
+  }
+  assert.equal(
+    readQr({ data: image, width, height: width }),
+    "https://kedai.example/e?id=1"
+  )
+  assert.equal(
+    readQr({ data: image.fill(255), width, height: width }),
+    undefined
+  )
 })
 
 test("an e-invoice is asked for within the month and rejected in 72 hours", () => {

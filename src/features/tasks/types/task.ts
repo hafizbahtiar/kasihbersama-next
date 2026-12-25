@@ -158,7 +158,10 @@ export type ReceiptDetailsInput = Record<
 > & { taxes: ReceiptTaxInput[] }
 
 /** What was read from a picture. Empty when it could not be. */
-export type ReceiptDraft = Required<Omit<ReceiptInput, "photo">>
+export type ReceiptDraft = Required<Omit<ReceiptInput, "photo">> & {
+  /** What to look at again, in words. */
+  warning: string
+}
 
 /** A payment as a form showed it. */
 export type SeenPayment = Pick<

@@ -53,6 +53,7 @@ export const MAX_TAXES = 10
 const SHARED =
   /^https:\/\/myinvois\.hasil\.gov\.my\/([A-Z0-9]{20,40})\/share\/([A-Za-z0-9]{20,100})\/?$/
 
+export const isEInvoiceLink = (text: string) => SHARED.test(text)
 export const eInvoiceLink = ({ id, key }: { id: string; key: string }) =>
   `https://myinvois.hasil.gov.my/${id}/share/${key}`
 

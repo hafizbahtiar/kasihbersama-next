@@ -258,7 +258,9 @@ kandungan utama.
   dalam schema: ubah bersama. Gambarnya melalui `ReceiptPhotos.replace()`, yang menyimpannya dalam folder circle atau orang itu dan membuang fail yang tidak
   lagi dipakai oleh mana-mana bayaran.
 - Senarai barang (`items`) pilihan, dan jumlah resit itu sendiri yang dikira, bukan jumlah barang.
-- Butiran e-Invois (`details`, `parseDetails`) mengikut medan dan kod rasmi LHDN (`tasks/lib/lhdn-codes.ts`, daripada
+- Tiga nama yang tidak boleh dicampur: "Maklumat cukai" ialah pengguna sendiri (profil), "Butiran lain" ialah kedai dan cukai pada
+  resit (borang), dan "e-Invois" ialah status meminta dan menerimanya (resit yang disimpan sahaja, bukan dalam borang).
+- Butiran lain (`details`, `parseDetails`) mengikut medan dan kod rasmi LHDN (`tasks/lib/lhdn-codes.ts`, daripada
   sdk.myinvois.hasil.gov.my): simpan kod itu sendiri, bukan labelnya. Aliran pembeli (`lib/e-invoice.ts`) mengikut garis panduan LHDN yang disebut
   di situ: semak versi terbaharunya sebelum mengubah had masa. Maklumat pembeli
   sendiri atau perniagaannya ada dalam `tax_profiles` (`/profile?tab=einvoice`), dengan TIN dan nombor pengenalan disulitkan
