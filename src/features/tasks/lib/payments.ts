@@ -47,7 +47,9 @@ export const isSeenPayment = (
   task.id === taskId &&
   (["title", "category", "amountSen", "paidOn", "photoId"] as const).every(
     (name) => task[name] === seen[name]
-  )
+  ) &&
+  JSON.stringify([task.items, task.details]) ===
+    JSON.stringify([seen.items ?? null, seen.details ?? null])
 
 /** What was spent on each type, the most first. */
 export function totalsByCategory(

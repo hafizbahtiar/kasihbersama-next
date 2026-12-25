@@ -9,24 +9,35 @@ import { formatDay } from "@/shared/lib/format-date"
 import { formatSen } from "@/shared/lib/format-money"
 
 import { categoryLabel } from "../lib/categories"
-import type { Task } from "../types/task"
+import { codeLabel, ITEM_CODES } from "../lib/lhdn-codes"
+import { describeDetails, eInvoiceLink } from "../lib/receipt-details"
+import { itemSen } from "../lib/receipt-items"
+import type { EInvoiceStep, Task } from "../types/task"
+import { EInvoiceSteps } from "./e-invoice-steps"
 
 /** One payment with its picture, which a table has no room for. */
 export function PaymentDetails({
   payment,
   recordedBy,
+  isBusy,
+  onEInvoice,
   onClose,
   onEdit,
   onRemove,
 }: {
   payment: Task
   recordedBy?: string
+  isBusy: boolean
+  /** Undefined when they may not. */
+  onEInvoice?: (step: EInvoiceStep) => void
   onClose: () => void
   /** Undefined when they may not. */
   onEdit?: () => void
   onRemove?: () => void
 }) {
-  const { title, amountSen, category, paidOn, photoId } = payment
+  const { title, amountSen, category, paidOn, photoId, items, details } =
+    payment
+  const rows = details ? describeDetails(details) : []
   return (
     <ResponsiveDialog
       isOpen
@@ -64,6 +75,73 @@ export function PaymentDetails({
           <p className="text-sm wrap-anywhere text-muted-foreground">
             Direkod oleh {recordedBy}
           </p>
+        ) : null}
+        {items ? (
+          <ul aria-label="Barang" className="divide-y text-sm">
+            {items.map((item, index) => {
+              const total = itemSen(item)
+              return (
+                <li key={index} className="flex justify-between gap-3 py-2">
+                  <span className="min-w-0 wrap-anywhere">
+                    {item.name}
+                    {item.priceSen === null || item.quantity === 1 ? null : (
+                      <span className="block text-muted-foreground tabular-nums">
+                        {item.quantity} x {formatSen(item.priceSen)}
+                      </span>
+                    )}
+                    {item.priceSen === null && item.quantity !== 1 ? (
+                      <span className="block text-muted-foreground tabular-nums">
+                        Kuantiti {item.quantity}
+                      </span>
+                    ) : null}
+                    {item.code ? (
+                      <span className="block text-muted-foreground">
+                        {item.code} {codeLabel(ITEM_CODES, item.code)}
+                      </span>
+                    ) : null}
+                  </span>
+                  {total === null ? null : (
+                    <span className="shrink-0 tabular-nums">
+                      {formatSen(total)}
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        ) : null}
+        {details && (rows.length || details.eInvoice) ? (
+          <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t pt-3 text-sm [&_dd]:wrap-anywhere [&_dt]:text-muted-foreground">
+            {rows.map(([label, value], index) => (
+              <div key={index} className="contents">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+            {details.eInvoice ? (
+              <>
+                <dt>e-Invois</dt>
+                <dd>
+                  <a
+                    href={eInvoiceLink(details.eInvoice)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    Buka di MyInvois
+                  </a>
+                </dd>
+              </>
+            ) : null}
+          </dl>
+        ) : null}
+        {payment.isReceipt ? (
+          <EInvoiceSteps
+            payment={payment}
+            isShared={recordedBy !== undefined}
+            isBusy={isBusy}
+            onStep={onEInvoice}
+          />
         ) : null}
         {photoId ? (
           // Opened on its own, a phone can zoom in on it.

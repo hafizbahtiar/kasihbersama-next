@@ -233,7 +233,7 @@ kandungan utama.
 - Setiap bahagian circle ada alamat sendiri (`/circles/<id>/<bahagian>`). Bahagian baharu: tambah
   dalam `src/features/circles/lib/sections.ts`, kemudian halaman yang memanggil `openSection()`,
   yang menyemak log masuk, keahlian dan peranan.
-- Menu sisi circle mesti kekal pendek (lima pautan). Bahagian baharu menjadi tab pada halaman sedia
+- Menu sisi circle mesti kekal pendek (enam pautan). Bahagian baharu menjadi tab pada halaman sedia
   ada dengan `tabOf`; `SectionHeading` melukis tab itu. Pautan baharu hanya jika ia tidak sepadan
   dengan mana-mana halaman.
 - Nama circle dalam menu sisi hanya buka/tutup, dan hanya satu circle terbuka pada satu masa.
@@ -253,9 +253,24 @@ kandungan utama.
   yang selesai ialah rekod bayarannya (`amountSen`, `paidOn`), jadi ia tidak dipadam selepas 30 hari. Bil tanpa
   orang diingatkan kepada semua yang boleh mengambilnya. Wang sentiasa dalam sen (`parseSen`, `formatSen`).
 - Resit ialah bil yang terus dibayar (`isReceipt`), dalam jadual yang sama, dan tidak pernah muncul sebagai
-  tugasan. "Belanja" menjumlahkan kedua-duanya. Jenisnya senarai tetap dalam `tasks/lib/categories.ts` dan
-  dalam schema: ubah bersama. Gambarnya melalui `ReceiptPhotos.replace()`, yang membuang fail yang tidak
+  tugasan. "Belanja" (halaman sendiri: Tugasan ialah yang belum dibuat, Belanja ialah
+  wang yang sudah keluar; `/spending` untuk diri sendiri) menjumlahkan kedua-duanya. Jenisnya senarai tetap dalam `tasks/lib/categories.ts` dan
+  dalam schema: ubah bersama. Gambarnya melalui `ReceiptPhotos.replace()`, yang menyimpannya dalam folder circle atau orang itu dan membuang fail yang tidak
   lagi dipakai oleh mana-mana bayaran.
+- Senarai barang (`items`) pilihan, dan jumlah resit itu sendiri yang dikira, bukan jumlah barang.
+- Butiran e-Invois (`details`, `parseDetails`) mengikut medan dan kod rasmi LHDN (`tasks/lib/lhdn-codes.ts`, daripada
+  sdk.myinvois.hasil.gov.my): simpan kod itu sendiri, bukan labelnya. Aliran pembeli (`lib/e-invoice.ts`) mengikut garis panduan LHDN yang disebut
+  di situ: semak versi terbaharunya sebelum mengubah had masa. Maklumat pembeli
+  sendiri atau perniagaannya ada dalam `tax_profiles` (`/profile?tab=einvoice`), dengan TIN dan nombor pengenalan disulitkan
+  dalam `sealed`; jangan log, kongsi dengan circle atau hantar kepada AI. Ia dihantar kepada LHDN hanya melalui
+  "Semak dengan LHDN" (`getMyInvois()`), dan jawapannya disimpan (`checkedAt`), bukan ditanya semula.
+
+- AI: ciri memanggil `getAiModel("<kegunaan>")` dan hanya mengenali `AiModel`. Pembekal, model
+  dan tahap berfikir dipilih oleh super admin di `/system/ai`; senarai yang ditawarkan ada dalam
+  `src/infrastructure/ai/models.ts`. Ciri AI baharu: satu entri dalam `AI_USES`, dan ujiannya dalam borang itu.
+  Pembekal mesti dilarang menyimpan atau melatih model dengan data (`x-cmd-zdr`). Jawapan AI ialah data yang tidak dipercayai:
+  semak setiap nilai, isi borang sahaja dan jangan simpan sendiri. Data orang dihantar hanya apabila mereka
+  menekan butang yang menyebut ke mana ia pergi. Setiap panggilan ada had, dan dasar privasi mesti menyebutnya.
 - `/calendar` ialah satu-satunya kalendar: semua circle orang itu, kenderaannya dan acaranya sendiri.
   Circle tiada halaman kalendar; `?circle=<id>` menapisnya. Ciri baharu yang ada tarikh ditambah dalam
   `buildCalendar`.
@@ -339,7 +354,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
 - Nombor plat dan casis unik bagi seorang pemilik, tetapi boleh berulang antara akaun: kami tidak tahu
   siapa yang betul. Percanggahan (`hasConflict`) diberitahu kepada orang yang merekodkannya dahulu
   sahaja, tanpa nama, supaya menaip nombor tidak mendedahkan sama ada ia sudah wujud.
-- Pengecualian kedua: data SISTEM (`schema/system.ts`: jenama, model, varian, poskod), senarai yang
+- Pengecualian kedua: data SISTEM (`schema/system.ts`: jenama, model, varian, poskod, tetapan AI), senarai yang
   dipilih oleh semua orang. Tiada `circle_id` dan tiada pemilik. Hanya super admin menambah atau
   mengubahnya (`requireSuperAdmin` dalam service, `openSystemPage` pada halaman). Ia TIDAK PERNAH
   dipadam, hanya dinyahaktifkan (`is_active`), supaya rekod yang merujuknya kekal betul. Data asal

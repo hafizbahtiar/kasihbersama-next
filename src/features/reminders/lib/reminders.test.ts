@@ -3,9 +3,9 @@ import test from "node:test"
 
 import type { FamilyEvent } from "../../calendar/types/calendar.ts"
 import type { CircleRole } from "../../circles/types/circle.ts"
-import type { ListedTask } from "../../tasks/types/task.ts"
+import type { ListedTask, Task } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
-import { buildReminders, urgentCount } from "./reminders.ts"
+import { buildReminders, monthToAsk, urgentCount } from "./reminders.ts"
 
 /** Friday 25 December 2026, 3 in the afternoon in Malaysia. */
 const NOW = new Date("2026-12-25T07:00:00Z")
@@ -56,6 +56,7 @@ const build = (
     ownTasks: [],
     ownEvents: [],
     ownVehicles: [],
+    receipts: [],
     ...given,
   })
 const show = (...args: Parameters<typeof build>) =>
@@ -197,4 +198,39 @@ test("a bill a week ahead, also to everyone who could take it", () => {
   assert.equal(second.amount, "RM 180.00")
   // A viewer cannot pay it.
   assert.deepEqual(show(given("viewer")), ["soon: mine, 1 Jan"])
+})
+
+test("an e-invoice still to ask for is reminded of until the month ends", () => {
+  assert.equal(monthToAsk("2026-12-23"), undefined)
+  assert.equal(monthToAsk("2026-12-24"), "2026-12")
+  const receipt = (id: string, eInvoiceStep: string, createdBy = "me") =>
+    ({
+      id,
+      title: id,
+      paidOn: "2026-12-03",
+      createdBy,
+      details: { eInvoiceStep },
+    }) as unknown as Task
+  const circle = (role: CircleRole) => ({ id: "a", name: "Keluarga", role })
+  const receipts = [
+    { receipt: receipt("own", "wanted") },
+    { receipt: receipt("asked", "asked") },
+    { receipt: receipt("shared", "wanted"), circle: circle("caregiver") },
+    { receipt: receipt("theirs", "wanted", "x"), circle: circle("owner") },
+    { receipt: receipt("only-looks", "wanted"), circle: circle("viewer") },
+  ]
+  const found = build({ receipts })
+  assert.deepEqual(
+    found.map(({ title, when, href }) => [title, when, href]),
+    [
+      ["Minta e-Invois: own", "31 Dis", "/spending?month=2026-12&open=own"],
+      [
+        "Minta e-Invois: shared",
+        "31 Dis",
+        "/circles/a/payments?month=2026-12&open=shared",
+      ],
+    ]
+  )
+  const lastDay = new Date("2026-12-31T07:00:00Z")
+  assert.equal(urgentCount(build({ receipts }, lastDay)), 2)
 })

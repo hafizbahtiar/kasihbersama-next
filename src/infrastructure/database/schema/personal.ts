@@ -86,6 +86,44 @@ export const addresses = sqliteTable(
   ]
 )
 
+/**
+ * What a seller needs to issue an e-invoice to this person or their business. No
+ * circle sees these.
+ */
+export const taxProfiles = sqliteTable(
+  "tax_profiles",
+  {
+    id: id(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** In LHDN's words. `BRN` is a business. */
+    idType: text({ enum: ["NRIC", "PASSPORT", "ARMY", "BRN"] }).notNull(),
+    name: text().notNull(),
+    /** The TIN and identity number, encrypted. See `TaxProfileService`. */
+    sealed: text().notNull(),
+    sstNo: text(),
+    email: text(),
+    phone: text(),
+    addressId: text().references(() => addresses.id, { onDelete: "set null" }),
+    /** When LHDN said its two numbers belong together. */
+    checkedAt: integer({ mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("tax_profiles_user_idx").on(t.userId),
+    index("tax_profiles_address_idx").on(t.addressId),
+    check(
+      "tax_profiles_id_type_valid",
+      isOneOf(t.idType, ["NRIC", "PASSPORT", "ARMY", "BRN"])
+    ),
+    check(
+      "tax_profiles_name_length",
+      sql`length(trim(${t.name})) between 1 and 300`
+    ),
+  ]
+)
+
 export const profileShares = sqliteTable(
   "profile_shares",
   {

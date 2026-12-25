@@ -1,18 +1,34 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { CameraIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/shared/components/ui/button"
-import { Field, FieldLabel } from "@/shared/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "@/shared/components/ui/field"
 import { Input } from "@/shared/components/ui/input"
 import { makeJpeg } from "@/shared/lib/make-jpeg"
+
+import { RECEIPT_JPEG } from "../lib/receipt-jpeg"
 
 const KEPT = "kept"
 const REMOVED = "removed"
 
 /** The picture of a receipt: from the camera or the phone's pictures. */
-export function PhotoField({ hasPhoto }: { hasPhoto: boolean }) {
+export function PhotoField({
+  hasPhoto,
+  hint,
+  children,
+}: {
+  hasPhoto: boolean
+  /** Where the form starts with it: a larger place to press, with this. */
+  hint?: string
+  /** Shown once there is a picture. */
+  children?: ReactNode
+}) {
   const input = useRef<HTMLInputElement>(null)
   // The name of a new one, or what happens to the one there is.
   const [state, setState] = useState(hasPhoto ? KEPT : REMOVED)
@@ -21,12 +37,25 @@ export function PhotoField({ hasPhoto }: { hasPhoto: boolean }) {
   return (
     <Field>
       <FieldLabel>Gambar resit (pilihan)</FieldLabel>
-      <div className="flex min-w-0 items-center gap-2">
-        <Button variant="outline" onPress={() => input.current?.click()}>
+      <div
+        className={
+          hint && isEmpty
+            ? "flex flex-col items-center gap-2 rounded-lg border border-dashed p-5"
+            : "flex min-w-0 items-center gap-2"
+        }
+      >
+        <Button
+          variant={hint && isEmpty ? "default" : "outline"}
+          onPress={() => input.current?.click()}
+        >
           <CameraIcon data-icon="inline-start" />
           {isEmpty ? "Tambah gambar" : "Tukar gambar"}
         </Button>
-        {isEmpty ? null : (
+        {isEmpty ? (
+          hint ? (
+            <FieldDescription>{hint}</FieldDescription>
+          ) : null
+        ) : (
           <>
             <span
               aria-live="polite"
@@ -48,6 +77,7 @@ export function PhotoField({ hasPhoto }: { hasPhoto: boolean }) {
           </>
         )}
       </div>
+      {isEmpty ? null : children}
       {/* The button opens it. */}
       <Input
         ref={input}
@@ -70,11 +100,11 @@ export function PhotoField({ hasPhoto }: { hasPhoto: boolean }) {
   )
 }
 
-/** As `PaymentInput.photo`. Text on a receipt has to stay readable. */
+/** As `PaymentInput.photo`. */
 export async function readPhotoField(form: FormData) {
   const file = form.get("photo")
   if (file instanceof File && file.size) {
-    return makeJpeg(file, { size: 1600, quality: 0.85 })
+    return makeJpeg(file, RECEIPT_JPEG)
   }
   return form.get("photoState") === REMOVED ? null : undefined
 }

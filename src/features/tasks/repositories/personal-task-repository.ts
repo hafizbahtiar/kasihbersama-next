@@ -4,7 +4,12 @@ import type { WhenFields } from "../lib/input.ts"
 export type PersonalTaskFields = WhenFields &
   Pick<Task, "title" | "isBill" | "amountSen" | "category">
 export type PersonalTaskChange = Partial<PersonalTaskFields> &
-  Partial<Pick<Task, "completedAt" | "paidOn" | "photoId" | "isReceipt">>
+  Partial<
+    Pick<
+      Task,
+      "completedAt" | "paidOn" | "photoId" | "isReceipt" | "items" | "details"
+    >
+  >
 
 /**
  * Tasks only their owner sees. A change answers false when it is not theirs, or

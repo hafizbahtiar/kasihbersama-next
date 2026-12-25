@@ -1,0 +1,124 @@
+"use client"
+
+import { useState } from "react"
+
+import { ChoiceField } from "@/shared/components/form/choice-field"
+import { TextField } from "@/shared/components/form/text-field"
+
+import { ID_LABELS } from "../lib/tax-profile"
+import type { SavedAddress } from "../types/profile"
+import type { TaxIdType, TaxProfileInput } from "../types/tax-profile"
+
+const NONE = "none"
+const TYPES: { value: TaxIdType; label: string }[] = [
+  { value: "NRIC", label: "Peribadi, dengan MyKad, MyPR atau MyKAS" },
+  { value: "PASSPORT", label: "Peribadi, dengan pasport" },
+  { value: "ARMY", label: "Peribadi, dengan kad tentera" },
+  { value: "BRN", label: "Perniagaan, dengan nombor SSM" },
+]
+
+export function TaxProfileFields({
+  profile,
+  addresses,
+}: {
+  profile: Partial<TaxProfileInput>
+  addresses: SavedAddress[]
+}) {
+  const [idType, setIdType] = useState<TaxIdType>(profile.idType ?? "NRIC")
+  const isBusiness = idType === "BRN"
+
+  return (
+    <>
+      <ChoiceField
+        label="Jenis"
+        name="idType"
+        defaultValue={idType}
+        options={TYPES}
+        onChange={(type) => setIdType(type as TaxIdType)}
+      />
+      <TextField
+        label={isBusiness ? "Nama perniagaan" : "Nama penuh"}
+        name="name"
+        description={
+          isBusiness
+            ? "Seperti yang didaftarkan dengan SSM."
+            : "Seperti pada kad pengenalan atau pasport."
+        }
+        defaultValue={profile.name}
+        maxLength={300}
+        required
+      />
+      <TextField
+        label={ID_LABELS[idType]}
+        name="idNumber"
+        defaultValue={profile.idNumber}
+        placeholder={isBusiness ? "202001234567" : undefined}
+        description={
+          isBusiness ? undefined : "Isi nombor ini, TIN, atau kedua-duanya."
+        }
+        maxLength={25}
+        required={isBusiness}
+      />
+      <TextField
+        label="TIN"
+        name="tin"
+        description="Nombor cukai. Lihat di MyTax atau pada surat LHDN."
+        defaultValue={profile.tin}
+        placeholder={isBusiness ? "C2584563200" : "IG115002000"}
+        maxLength={20}
+        required={isBusiness}
+      />
+      {isBusiness ? (
+        <TextField
+          label="No. SST (pilihan)"
+          name="sstNo"
+          defaultValue={profile.sstNo}
+          maxLength={40}
+        />
+      ) : null}
+      <ChoiceField
+        label="Alamat (penjual memerlukannya)"
+        name="addressId"
+        defaultValue={profile.addressId || NONE}
+        options={[
+          {
+            value: NONE,
+            label: addresses.length
+              ? "Tidak dinyatakan"
+              : "Tambah dahulu di tab Alamat",
+          },
+          ...addresses.map(({ id, label }) => ({ value: id, label })),
+        ]}
+      />
+      <TextField
+        label="Telefon (penjual memerlukannya)"
+        name="phone"
+        type="tel"
+        defaultValue={profile.phone}
+        maxLength={20}
+      />
+      <TextField
+        label="E-mel (pilihan)"
+        name="email"
+        type="email"
+        description="Penjual menghantar e-Invois ke sini."
+        defaultValue={profile.email}
+        maxLength={254}
+      />
+    </>
+  )
+}
+
+export function readTaxProfileFields(form: FormData): TaxProfileInput {
+  const text = (name: keyof TaxProfileInput) => String(form.get(name) ?? "")
+  return {
+    idType: text("idType") as TaxIdType,
+    name: text("name"),
+    idNumber: text("idNumber"),
+    tin: text("tin"),
+    sstNo: text("sstNo"),
+    email: text("email"),
+    phone: text("phone"),
+    addressId: text("addressId") === NONE ? "" : text("addressId"),
+  }
+}

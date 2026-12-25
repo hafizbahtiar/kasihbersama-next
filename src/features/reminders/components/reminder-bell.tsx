@@ -117,8 +117,8 @@ function ReminderList({
         <CircleCheckIcon aria-hidden className="size-6 text-brand" />
         <p className="mt-2 font-medium">Tiada apa-apa yang perlu dibuat</p>
         <p className="mt-1 text-balance text-muted-foreground">
-          Tugasan, bil, acara dan tarikh kenderaan muncul di sini apabila hampir
-          tiba.
+          Tugasan, bil, e-Invois, acara dan tarikh kenderaan muncul di sini
+          apabila hampir tiba.
         </p>
       </div>
     )

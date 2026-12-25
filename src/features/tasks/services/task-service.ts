@@ -227,6 +227,7 @@ export class TaskService {
     const next = nextDueOn(task, inMalaysia(new Date()).day)
     await this.deps.photos.replace(
       user,
+      actor,
       paid ? (rawPayment as PaymentInput).photo : undefined,
       null,
       async (photoId) => {
@@ -295,6 +296,7 @@ export class TaskService {
     }
     await this.deps.photos.replace(
       user,
+      actor,
       (raw as PaymentInput).photo,
       null,
       async (photoId) =>
@@ -332,9 +334,15 @@ export class TaskService {
       this.mustManage(actor, task)
     }
     const { title, ...payment } = parseReceipt(raw)
-    const after = { ...payment, title: task.isReceipt ? title : task.title }
+    const after = {
+      ...payment,
+      title: task.isReceipt ? title : task.title,
+      items: task.isReceipt ? payment.items : null,
+      details: task.isReceipt ? payment.details : null,
+    }
     await this.deps.photos.replace(
       user,
+      actor,
       (raw as PaymentInput).photo,
       task.photoId,
       async (photoId) =>
@@ -375,7 +383,7 @@ export class TaskService {
   private async discard(actor: MemberRef, task: Task) {
     this.mustManage(actor, task)
     mustApply(await this.deps.repository.remove(actor, task))
-    await this.deps.photos.discardUnused(task.photoId)
+    await this.deps.photos.discardUnused(actor, task.photoId)
   }
 
   private mustManage(actor: MemberRef, task: Task) {
@@ -458,7 +466,12 @@ const describeBill = ({
     .filter(Boolean)
     .join(" ")
 type Receipt = ReturnType<typeof parseReceipt>
-const describeReceipt = ({ title, category, amountSen, paidOn }: Receipt) =>
+const describeReceipt = ({
+  title,
+  category,
+  amountSen,
+  paidOn,
+}: Omit<Receipt, "items" | "details">) =>
   `${title}, ${categoryLabel(category)}, ${formatSen(amountSen)} pada ${paidOn}`
 const describePayment = ({ amountSen, paidOn }: Omit<Payment, "photoId">) =>
   `${formatSen(amountSen)} dibayar pada ${paidOn}`

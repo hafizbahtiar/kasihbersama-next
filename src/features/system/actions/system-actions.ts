@@ -3,7 +3,12 @@
 import { requireUser } from "@/features/auth/services/session"
 import { toActionResult } from "@/shared/lib/action-result"
 
-import { getCatalogService, getPostcodeService } from "../services"
+import {
+  checkAiHealth,
+  getAiSettingService,
+  getCatalogService,
+  getPostcodeService,
+} from "../services"
 import type { CatalogLevel, PostcodeInput } from "../types/system"
 
 // `requireUser` stays outside `toActionResult`, which would swallow the redirect.
@@ -64,4 +69,15 @@ export async function setPostcodeActiveAction(id: string, isActive: boolean) {
   return toActionResult(() =>
     getPostcodeService().setActive(user, id, isActive)
   )
+}
+
+export async function saveAiSettingAction(use: string, setting: unknown) {
+  const user = await requireUser("/system/ai")
+  return toActionResult(() => getAiSettingService().save(user, use, setting))
+}
+
+/** Every model offered for `use`, or only `choice`. */
+export async function checkAiHealthAction(use: string, choice?: unknown) {
+  const user = await requireUser("/system/ai")
+  return toActionResult(() => checkAiHealth(user, use, choice))
 }

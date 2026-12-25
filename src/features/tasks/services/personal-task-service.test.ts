@@ -259,6 +259,10 @@ test("own receipts and their photos are only their owner's", async () => {
   const stranger = { ...other, isSuperAdmin: true }
   assert.deepEqual(await service.listPayments(stranger, month), [])
   assert.ok(await photos.read(owner, payment.photoId!))
+  assert.deepEqual(
+    [...files.keys()],
+    [`receipts/users/${owner.id}/${payment.photoId}.jpg`]
+  )
   assert.equal(await photos.read(stranger, payment.photoId!), undefined)
   await assert.rejects(service.removePayment(stranger, id, payment), CHANGED)
   assert.equal(files.size, 1)

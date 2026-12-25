@@ -98,7 +98,7 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
         select ${crypto.randomUUID()}, owner_id, title, due_on, due_at, null,
           null, null, is_bill, ${payment?.amountSen ?? null},
           ${payment?.paidOn ?? null}, category, 0,
-          ${payment?.photoId ?? null}, created_at, ${Date.now()}
+          ${payment?.photoId ?? null}, null, null, created_at, ${Date.now()}
         from personal_tasks where ${isUnchanged(ownerId, task)}`),
       this.db
         .update(personalTasks)
@@ -154,6 +154,8 @@ const isUnchanged = (ownerId: string, task: Task) => {
     sql`${personalTasks.amountSen} is ${amountSen}`,
     sql`${personalTasks.paidOn} is ${paidOn}`,
     sql`${personalTasks.category} is ${task.category}`,
-    sql`${personalTasks.photoId} is ${task.photoId}`
+    sql`${personalTasks.photoId} is ${task.photoId}`,
+    sql`${personalTasks.items} is ${task.items && JSON.stringify(task.items)}`,
+    sql`${personalTasks.details} is ${task.details && JSON.stringify(task.details)}`
   )
 }

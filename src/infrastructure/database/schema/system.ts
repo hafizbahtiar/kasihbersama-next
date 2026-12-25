@@ -112,3 +112,15 @@ export const postcodes = sqliteTable(
     ),
   ]
 )
+
+/**
+ * Which model answers each use of AI. No row means the default. What is
+ * offered is a list in code (`infrastructure/ai/models.ts`), checked again when read.
+ */
+export const aiSettings = sqliteTable("ai_settings", {
+  use: text().primaryKey(),
+  isActive: isActive(),
+  provider: text().notNull(),
+  model: text().notNull(),
+  reasoning: text().notNull(),
+})

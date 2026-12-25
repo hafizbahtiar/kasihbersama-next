@@ -352,7 +352,7 @@ export function TasksTable({
       <DialogPresence>
         {paying ? (
           <PaymentForm
-            task={paying}
+            bill={paying}
             description="Rekod sahaja. Bayar melalui bank anda seperti biasa."
             onClose={close}
             onSave={async (payment) => {

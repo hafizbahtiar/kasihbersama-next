@@ -30,10 +30,10 @@ export class D1PhotoRepository implements PhotoRepository {
     return [...shared, ...own].map(({ id }) => id!)
   }
 
-  async canSee(viewerId: string, photoId: string) {
+  async ownerFor(viewerId: string, photoId: string) {
     const [shared, own] = await this.db.batch([
       this.db
-        .select({ id: tasks.id })
+        .select({ circleId: tasks.circleId })
         .from(tasks)
         .innerJoin(circles, eq(circles.id, tasks.circleId))
         .innerJoin(circleMembers, eq(circleMembers.circleId, tasks.circleId))
@@ -45,7 +45,7 @@ export class D1PhotoRepository implements PhotoRepository {
           )
         ),
       this.db
-        .select({ id: personalTasks.id })
+        .select({ userId: personalTasks.ownerId })
         .from(personalTasks)
         .where(
           and(
@@ -54,6 +54,6 @@ export class D1PhotoRepository implements PhotoRepository {
           )
         ),
     ])
-    return shared.length + own.length > 0
+    return shared.at(0) ?? own.at(0)
   }
 }

@@ -9,10 +9,13 @@ import { ProfileForm } from "@/features/profile/components/profile-form"
 import { AddressesTable } from "@/features/profile/components/addresses-table"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
 import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
+import { TaxProfilesTable } from "@/features/profile/components/tax-profiles-table"
 import { ProfileSharing } from "@/features/profile/components/profile-sharing"
 import {
   getAddressService,
   getProfileService,
+  getTaxProfileService,
+  canCheckWithLhdn,
 } from "@/features/profile/services"
 
 export const metadata: Metadata = { title: "Profil saya" }
@@ -20,9 +23,10 @@ export const metadata: Metadata = { title: "Profil saya" }
 export default async function ProfilePage() {
   const user = await requireUser("/profile")
   const service = getProfileService()
-  const [profile, addresses, shares, circles] = await Promise.all([
+  const [profile, addresses, taxProfiles, shares, circles] = await Promise.all([
     service.get(user),
     getAddressService().list(user),
+    getTaxProfileService().list(user),
     service.listShares(user),
     getCircleService().listCircles(user),
   ])
@@ -72,6 +76,23 @@ export default async function ProfilePage() {
                 description="Rumah, kampung, pejabat dan lain-lain. Hanya anda melihatnya."
               >
                 <AddressesTable addresses={addresses} />
+              </SettingsSection>
+            ),
+          },
+          {
+            id: "einvoice",
+            title: "e-Invois",
+            content: (
+              <SettingsSection
+                title="Maklumat e-Invois"
+                description="Untuk diberi kepada penjual apabila anda meminta e-Invois, atas nama sendiri atau perniagaan. Hanya anda melihatnya."
+              >
+                <TaxProfilesTable
+                  profiles={taxProfiles}
+                  addresses={addresses}
+                  canCheck={canCheckWithLhdn()}
+                  contact={{ email: user.email, phone: profile.phone ?? "" }}
+                />
               </SettingsSection>
             ),
           },

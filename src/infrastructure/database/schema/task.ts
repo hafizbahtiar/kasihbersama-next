@@ -52,8 +52,37 @@ const sharedColumns = () => ({
   category: text({ enum: CATEGORIES }),
   /** Money spent without a bill first. Not a task to anyone: paid from the start. */
   isReceipt: integer({ mode: "boolean" }).notNull().default(false),
-  /** The picture of the receipt in the bucket, at `receipts/<id>`. */
+  /** The picture of the receipt: see `ReceiptPhotos` for where it is. */
   photoId: text(),
+  /** Read and saved only as a whole, with the receipt it is on. */
+  items: text({ mode: "json" }).$type<
+    {
+      name: string
+      quantity: number
+      priceSen: number | null
+      /** LHDN's classification. */
+      code?: string
+    }[]
+  >(),
+  /** What an e-invoice of LHDN holds besides, in its codes. As `items`. */
+  details: text({ mode: "json" }).$type<{
+    sellerName: string | null
+    sellerTin: string | null
+    sellerRegNo: string | null
+    sellerSstNo: string | null
+    number: string | null
+    time: string | null
+    paidWith: string | null
+    discountSen: number | null
+    serviceChargeSen: number | null
+    taxes:
+      | { type: string | null; rate: number | null; amountSen: number | null }[]
+      | null
+    roundingSen: number | null
+    eInvoice: { id: string; key: string } | null
+    eInvoiceStep?: "wanted" | "asked" | "received" | null
+    eInvoiceAt?: string | null
+  }>(),
 })
 type SharedColumns = Record<
   "title" | "completedAt" | keyof ReturnType<typeof sharedColumns>,
@@ -103,6 +132,14 @@ const taskChecks = (name: string, t: SharedColumns) => [
   check(
     `${name}_photo_paid`,
     sql`${t.photoId} is null or ${t.paidOn} is not null`
+  ),
+  check(
+    `${name}_items_valid`,
+    sql`${t.items} is null or (${t.isReceipt} = 1 and json_valid(${t.items}))`
+  ),
+  check(
+    `${name}_details_valid`,
+    sql`${t.details} is null or (${t.isReceipt} = 1 and json_valid(${t.details}))`
   ),
 ]
 

@@ -37,6 +37,9 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
   if (pathname === "/calendar") {
     return [{ title: "Kalendar saya" }]
   }
+  if (pathname === "/spending") {
+    return [{ title: "Belanja saya" }]
+  }
   if (pathname === "/profile") {
     return [{ title: "Profil saya" }]
   }
@@ -44,6 +47,9 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
     // One vehicle may be someone else's, so it is not under "saya".
     const isList = pathname === "/vehicles"
     return [{ title: isList ? "Kenderaan saya" : "Kenderaan" }]
+  }
+  if (pathname === "/system/ai") {
+    return [{ title: "Model AI" }]
   }
   if (pathname === "/system/postcodes") {
     return [{ title: "Poskod" }]

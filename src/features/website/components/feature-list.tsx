@@ -15,7 +15,7 @@ const FEATURES: {
   {
     title: "Bil dan belanja",
     description:
-      "Diingatkan seminggu lebih awal, walaupun belum ada orang yang mengambilnya. Rekod bayaran dan resit, dengan gambar jika mahu, dan lihat jumlah setiap bulan mengikut jenis. Anda tetap membayar melalui bank sendiri.",
+      "Diingatkan seminggu lebih awal, walaupun belum ada orang yang mengambilnya. Rekod bayaran dan resit, dengan gambar jika mahu, dan lihat jumlah setiap bulan mengikut jenis. AI boleh mengisi borang daripada gambar resit, jika anda mahu. Anda tetap membayar melalui bank sendiri.",
   },
   {
     title: "Kenderaan",

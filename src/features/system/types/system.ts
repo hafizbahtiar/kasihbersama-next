@@ -43,3 +43,10 @@ export type PostcodeRow = Place & {
   isActive: boolean
 }
 export type PostcodeInput = Place & { postcode: string }
+
+/** Whether a model answered just now. `problem` is null when it did. */
+export type AiHealth = {
+  model: string
+  milliseconds: number
+  problem: string | null
+}

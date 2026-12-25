@@ -27,6 +27,7 @@ import { D1TaskRepository } from "../repositories/d1-task-repository.ts"
 import type { Repeat, Task } from "../types/task.ts"
 import { memoryPhotos } from "./memory-photos.ts"
 import type { ReceiptPhotos } from "./receipt-photos.ts"
+import { asInput, NO_DETAILS } from "../lib/receipt-details.ts"
 import { TaskService } from "./task-service.ts"
 
 let db: Database
@@ -626,6 +627,8 @@ const seenOf = (task: Task) => ({
   amountSen: task.amountSen,
   paidOn: task.paidOn,
   photoId: task.photoId,
+  items: task.items,
+  details: task.details,
 })
 const receipt = (change: object = {}) => ({
   title: "Kedai Pak Mat",
@@ -700,6 +703,69 @@ test("a receipt counts as spent, and is never a task", async () => {
   )
 })
 
+test("items are optional, checked, and never reach a bill", async () => {
+  const id = crypto.randomUUID()
+  const items = [
+    { name: "Telur", quantity: "2", price: "14.50" },
+    { name: "Ikan", quantity: "0.755", price: "" },
+    { name: " ", quantity: "", price: "" },
+  ]
+  await service.addReceipt(owner, circleId, receipt({ items }), id)
+  const [saved] = await payments()
+  assert.deepEqual(saved.items, [
+    { name: "Telur", quantity: 2, priceSen: 1450 },
+    { name: "Ikan", quantity: 0.755, priceSen: null },
+  ])
+  for (const wrong of [
+    { name: "", quantity: "2", price: "1" },
+    { name: "Beras", quantity: "0", price: "1" },
+    { name: "Beras", quantity: "dua", price: "1" },
+    { name: "Beras", quantity: "1", price: "1,5" },
+  ]) {
+    await assert.rejects(
+      service.addReceipt(owner, circleId, receipt({ items: [wrong] }))
+    )
+  }
+  // A form that still shows the items there were before.
+  const seen = seenOf(saved)
+  await service.editPayment(owner, circleId, id, seen, receipt({ items: [] }))
+  assert.equal((await payments())[0].items, null)
+  await assert.rejects(
+    service.editPayment(owner, circleId, id, seen, receipt({ items })),
+    CHANGED
+  )
+
+  const details = {
+    ...NO_DETAILS,
+    number: "INV-1",
+    taxes: [{ type: "02", rate: "8", amount: "5.28" }],
+  }
+  const plain = seenOf((await payments())[0])
+  await service.editPayment(owner, circleId, id, plain, receipt({ details }))
+  const [detailed] = await payments()
+  assert.deepEqual(asInput(detailed.details), details)
+  // A form that still shows none.
+  await assert.rejects(
+    service.editPayment(owner, circleId, id, plain, receipt()),
+    CHANGED
+  )
+
+  const billId = await db
+    .delete(tasks)
+    .then(() => add(owner, bill({ repeat: null })))
+  await pay(billId, today())
+  const paid = seenOf((await payments())[0])
+  await service.editPayment(
+    owner,
+    circleId,
+    billId,
+    paid,
+    receipt({ items, details })
+  )
+  const [stillBill] = await payments()
+  assert.deepEqual([stillBill.items, stillBill.details], [null, null])
+})
+
 test("a receipt is changed only by who added it, or who manages", async () => {
   await service.addReceipt(caregiver, circleId, receipt())
   const [{ id, ...task }] = await payments()
@@ -739,7 +805,7 @@ test("photos are seen by the circle only, and never left behind", async () => {
   for (const photo of [
     "text",
     new Blob(["<svg onload=alert(1)>"]),
-    jpeg(900_000),
+    jpeg(2_600_000),
   ]) {
     await assert.rejects(
       service.addReceipt(owner, circleId, receipt({ photo })),
@@ -774,7 +840,10 @@ test("photos are seen by the circle only, and never left behind", async () => {
     receipt({ photo: jpeg() })
   )
   const [second] = await payments()
-  assert.deepEqual([...files.keys()], [`receipts/${second.photoId}`])
+  assert.deepEqual(
+    [...files.keys()],
+    [`receipts/circles/${circleId}/${second.photoId}.jpg`]
+  )
   // An old form changes nothing, and leaves nothing.
   await assert.rejects(
     service.editPayment(
@@ -802,7 +871,7 @@ test("a paid bill keeps its photo; the next one has its type only", async () => 
   assert.equal(files.size, 1)
   const [payment] = await payments()
   assert.equal(payment.category, "electricity")
-  assert.ok(files.has(`receipts/${payment.photoId}`))
+  assert.ok(files.has(`receipts/circles/${circleId}/${payment.photoId}.jpg`))
   const next = await only()
   assert.deepEqual([next.category, next.photoId], ["electricity", null])
   await assert.rejects(

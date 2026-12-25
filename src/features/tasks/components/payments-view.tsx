@@ -28,7 +28,7 @@ import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { LinkButton } from "@/shared/components/ui/button"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
-import { formatDay } from "@/shared/lib/format-date"
+import { formatDay, inMalaysia } from "@/shared/lib/format-date"
 import { formatSen } from "@/shared/lib/format-money"
 
 import {
@@ -42,6 +42,7 @@ import {
   removePaymentAction,
 } from "../actions/task-actions"
 import { categoryLabel, RECEIPT_CATEGORIES } from "../lib/categories"
+import { stepOf } from "../lib/e-invoice"
 import {
   monthAfter,
   monthBefore,
@@ -49,9 +50,16 @@ import {
   totalsByCategory,
   totalSen,
 } from "../lib/payments"
-import type { ReceiptInput, SeenPayment, Task } from "../types/task"
+import type {
+  EInvoiceStep,
+  ReceiptInput,
+  SeenPayment,
+  Task,
+} from "../types/task"
+import { EInvoiceChip } from "./e-invoice-chip"
 import { PaymentDetails } from "./payment-details"
 import { PaymentForm } from "./payment-form"
+import { asReceiptInput, ReceiptForm } from "./receipt-form"
 
 const helper = createDataTableColumnHelper<Task>()
 
@@ -72,10 +80,13 @@ const seenOf = (payment: Task): SeenPayment => ({
   amountSen: payment.amountSen,
   paidOn: payment.paidOn,
   photoId: payment.photoId,
+  details: payment.details,
+  items: payment.items,
 })
 
 /** What was spent in one month: a circle's, or what only the reader sees. */
 export function PaymentsView({
+  canRead,
   circle,
   userId,
   payments,
@@ -85,6 +96,8 @@ export function PaymentsView({
   isCurrentMonth,
   href,
 }: {
+  /** Whether AI can read a receipt. */
+  canRead: boolean
   circle?: Circle
   userId: string
   payments: Task[]
@@ -113,6 +126,10 @@ export function PaymentsView({
   const editing = dialog?.kind === "edit" ? dialog.payment : undefined
   const removing = dialog?.kind === "remove" ? dialog.payment : undefined
 
+  const audience = circle
+    ? "Semua ahli circle boleh melihatnya."
+    : "Hanya anda boleh melihatnya."
+
   async function save(input: ReceiptInput) {
     if (editing) {
       const seen = seenOf(editing)
@@ -134,12 +151,35 @@ export function PaymentsView({
     router.refresh()
   }
 
+  async function markEInvoice(receipt: Task, eInvoiceStep: EInvoiceStep) {
+    const input = asReceiptInput(receipt)
+    const changed = { ...input, details: { ...input.details, eInvoiceStep } }
+    const seen = seenOf(receipt)
+    await run(
+      () =>
+        unwrap(
+          circle
+            ? editPaymentAction(circle.id, receipt.id, seen, changed)
+            : editPersonalPaymentAction(receipt.id, seen, changed)
+        ),
+      "Status e-Invois disimpan."
+    )
+    close()
+  }
+
   const columns = helper.columns([
     helper.accessor("title", {
       header: "Belanja",
       cell: ({ getValue, row: { original: payment } }) => (
         <span className="flex items-center gap-1.5">
-          <CellText>{getValue()}</CellText>
+          <span>
+            <CellText>{getValue()}</CellText>
+            {payment.items ? (
+              <span className="text-sm text-muted-foreground">
+                {payment.items.length} barang
+              </span>
+            ) : null}
+          </span>
           {payment.photoId ? (
             <ImageIcon
               aria-label="Ada gambar"
@@ -174,6 +214,21 @@ export function PaymentsView({
       header: "Tarikh",
       cell: ({ getValue }) => formatDay(getValue()!),
     }),
+    ...(payments.some(stepOf)
+      ? [
+          helper.accessor((payment) => stepOf(payment) ?? "", {
+            id: "eInvoice",
+            header: "e-Invois",
+            filterFn: "equalsString",
+            cell: ({ row: { original: payment } }) => (
+              <EInvoiceChip
+                payment={payment}
+                today={inMalaysia(new Date()).day}
+              />
+            ),
+          }),
+        ]
+      : []),
     ...(canAdd
       ? [
           helper.display({
@@ -267,6 +322,7 @@ export function PaymentsView({
         data={payments}
         getRowId={(payment) => payment.id}
         onRowOpen={(payment) => setDialog({ kind: "open", payment })}
+        opensFromAddress
         pageSize={10}
         searchable
         searchPlaceholder="Cari belanja..."
@@ -283,6 +339,12 @@ export function PaymentsView({
           <PaymentDetails
             payment={opened}
             recordedBy={circle && whoRecorded(opened)}
+            isBusy={isBusy}
+            onEInvoice={
+              canEdit(opened)
+                ? (step) => void markEInvoice(opened, step)
+                : undefined
+            }
             onClose={close}
             onEdit={
               canEdit(opened)
@@ -298,14 +360,21 @@ export function PaymentsView({
         ) : null}
       </DialogPresence>
       <DialogPresence>
-        {dialog?.kind === "add" || editing ? (
+        {editing && !editing.isReceipt ? (
           <PaymentForm
-            task={editing}
-            description={
-              circle
-                ? "Semua ahli circle boleh melihatnya."
-                : "Hanya anda boleh melihatnya."
-            }
+            bill={editing}
+            description={audience}
+            onClose={close}
+            onSave={save}
+          />
+        ) : null}
+      </DialogPresence>
+      <DialogPresence>
+        {dialog?.kind === "add" || editing?.isReceipt ? (
+          <ReceiptForm
+            receipt={editing}
+            canRead={canRead}
+            description={audience}
             onClose={close}
             onSave={save}
           />

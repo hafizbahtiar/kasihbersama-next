@@ -8,6 +8,11 @@ declare global {
     APP_URL?: string
     DATA_KEY?: string
     MAIL_FROM?: string
+    /** Reads receipts. Without it, only that is off. */
+    COMMANDCODE_API_KEY?: string
+    MYINVOIS_CLIENT_ID?: string
+    MYINVOIS_CLIENT_SECRET?: string
+    MYINVOIS_API_URL?: string
     RESEND_API_KEY?: string
   }
 }

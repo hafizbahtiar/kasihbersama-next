@@ -3,7 +3,10 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
 import { readJpeg } from "../../../shared/lib/read-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
-import type { PhotoRepository } from "../repositories/photo-repository.ts"
+import type {
+  PhotoOwner,
+  PhotoRepository,
+} from "../repositories/photo-repository.ts"
 
 const DAY = 24 * 60 * 60_000
 
@@ -15,7 +18,14 @@ type Dependencies = {
   }
 }
 
-const keyOf = (photoId: string) => `receipts/${photoId}`
+/**
+ * A folder for each circle or person, so all of one can be found or deleted at
+ * once. Not by month: a payment's date can be corrected, a file cannot move.
+ */
+const keyOf = (owner: PhotoOwner, photoId: string) =>
+  "circleId" in owner
+    ? `receipts/circles/${owner.circleId}/${photoId}.jpg`
+    : `receipts/users/${owner.userId}/${photoId}.jpg`
 
 /** The pictures of receipts. Each has its own id, so a browser may keep it. */
 export class ReceiptPhotos {
@@ -32,6 +42,7 @@ export class ReceiptPhotos {
    */
   async replace<T>(
     user: AuthUser,
+    owner: PhotoOwner,
     picture: unknown,
     before: string | null,
     work: (photoId: string | null) => Promise<T>
@@ -41,16 +52,16 @@ export class ReceiptPhotos {
         ? before
         : picture === null
           ? null
-          : await this.store(user, picture)
+          : await this.store(user, owner, picture)
     try {
       return await work(photoId)
     } finally {
-      await this.discardUnused(before, photoId)
+      await this.discardUnused(owner, before, photoId)
     }
   }
 
   /** Nobody can open them by now, so failing must not undo the change. */
-  async discardUnused(...photoIds: (string | null)[]) {
+  async discardUnused(owner: PhotoOwner, ...photoIds: (string | null)[]) {
     const ids = photoIds.filter((id) => id !== null)
     if (!ids.length) {
       return
@@ -59,7 +70,7 @@ export class ReceiptPhotos {
       const used = await this.deps.repository.used(ids)
       for (const id of new Set(ids)) {
         if (!used.includes(id)) {
-          await this.deps.files.delete(keyOf(id))
+          await this.deps.files.delete(keyOf(owner, id))
         }
       }
     } catch (cause) {
@@ -69,12 +80,11 @@ export class ReceiptPhotos {
 
   /** Undefined for a stranger, as for one that does not exist. */
   async read(viewer: AuthUser, photoId: string) {
-    return (await this.deps.repository.canSee(viewer.id, photoId))
-      ? this.deps.files.read(keyOf(photoId))
-      : undefined
+    const owner = await this.deps.repository.ownerFor(viewer.id, photoId)
+    return owner && this.deps.files.read(keyOf(owner, photoId))
   }
 
-  private async store(user: AuthUser, picture: unknown) {
+  private async store(user: AuthUser, owner: PhotoOwner, picture: unknown) {
     const content = await readJpeg(picture)
     if (!content) {
       throw new AppError(
@@ -91,7 +101,7 @@ export class ReceiptPhotos {
       )
     }
     const photoId = crypto.randomUUID()
-    await this.deps.files.put(keyOf(photoId), content)
+    await this.deps.files.put(keyOf(owner, photoId), content)
     return photoId
   }
 }

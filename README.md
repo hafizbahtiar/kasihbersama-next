@@ -41,6 +41,7 @@ each command says which database it is using:
 | `npm run db:up:remote`              | Applies migrations                                      |
 | `npm run db:status:remote`          | Lists migrations still to apply                         |
 | `npm run db:seed:system:remote`     | Fills vehicle brands, models, variants and postcodes    |
+| `npm run secrets:push:remote`       | Sends the keys in `.env` to the live site               |
 | `npm run db:seed:superadmin:remote` | Makes a super admin: `-- --email <email> --name <name>` |
 
 `db:down`, `db:reset` and `db:restore` ask first, save a backup, and never touch the live
@@ -69,20 +70,20 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM authenticators WHERE 
 
 ## What works today
 
-| Feature     | Does                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `website`   | Public home page, privacy policy and terms                                                 |
-| `auth`      | Register, log in, reset or change password, change email, two-step login, passkeys         |
-| `circles`   | Family circles, invitations, four roles, handing over ownership, history                   |
-| `persons`   | Profiles of the family, with or without an account                                         |
-| `tasks`     | What needs doing, once or every week, month or year, for whom, by when, by whom            |
-| `calendar`  | One calendar of all that has a date, in every circle and for oneself, with public holidays |
-| `profile`   | A person's own name, phone, birth date and addresses; circles see what they allow          |
-| `vehicles`  | A person's own vehicles, their papers and services, and which circle sees what             |
-| `reminders` | The bell in the header: what is late, due today or soon, worked out from stored dates      |
-| `system`    | Brands, models, variants and postcodes, which only super admins change                     |
-| `plans`     | What someone may have, such as three circles, ready for paid plans later                   |
-| `shell`     | The frame around signed-in pages: sidebar, header and content card                         |
+| Feature     | Does                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| `website`   | Public home page, privacy policy and terms                                                       |
+| `auth`      | Register, log in, reset or change password, change email, two-step login, passkeys               |
+| `circles`   | Family circles, invitations, four roles, handing over ownership, history                         |
+| `persons`   | Profiles of the family, with or without an account                                               |
+| `tasks`     | What needs doing, once or every week, month or year, for whom, by when, by whom                  |
+| `calendar`  | One calendar of all that has a date, in every circle and for oneself, with public holidays       |
+| `profile`   | A person's own name, phone, birth date and addresses; circles see what they allow                |
+| `vehicles`  | A person's own vehicles, their papers and services, and which circle sees what                   |
+| `reminders` | The bell in the header: what is late, due today or soon, worked out from stored dates            |
+| `system`    | Brands, models, variants, postcodes and which AI model does what, which only super admins change |
+| `plans`     | What someone may have, such as three circles, ready for paid plans later                         |
+| `shell`     | The frame around signed-in pages: sidebar, header and content card                               |
 
 Anyone can turn on a second login step under "Keselamatan" in the account menu: a code from
 an authenticator app on any of up to five devices. Super admins must use it. Every change
@@ -92,7 +93,7 @@ within 10 minutes of signing in, and asks for the password and code first after 
 on `.test` is no use on the live site. Resetting the password removes them all. Google login, a mobile
 API and circles' own API keys have tables but no code yet.
 
-Super admins change the system's lists under "Data sistem" in the sidebar. Nothing there is
+Super admins change the system's lists under "Sistem" in the sidebar. Nothing there is
 deleted, only switched off, so vehicles that already use a brand keep it. `npm run
 db:seed:system` (`db:seed:system:remote` for the live database) fills them from `scripts/data`, and
 running it again only adds what is missing. Brands and models are counted from JPJ
@@ -131,9 +132,43 @@ next date. Weekly ones skip days already missed; a missed month or year still ha
 A bill is a task with `isBill`. It needs a date, the bell shows it seven days before (also to those
 who could take it when nobody has), and finishing it asks how much was paid. The finished copy is
 the payment. A receipt (`isReceipt`) is a bill paid the moment it is added, and is never listed as a
-task. "Belanja" (`/circles/<id>/payments`, and on `/home` for one's own) adds both up by month and type
-(`src/features/tasks/lib/categories.ts`). Pictures of receipts are in the bucket at `receipts/<id>`,
+task. "Belanja" (`/circles/<id>/payments`, and `/spending` for one's own) adds both up by month and type
+(`src/features/tasks/lib/categories.ts`). Pictures of receipts are in the bucket at `receipts/circles/<circle>/<id>.jpg` or
+`receipts/users/<person>/<id>.jpg`, as JPEG of 95% quality and at most 1600 pixels,
 served by `src/app/receipts` to those who may see the payment.
+
+A receipt may list its items (`items`, saved as a whole with it), but its own total is what counts.
+Its `details` follow LHDN's e-invoice: the seller's TIN, SSM and SST numbers, the receipt's number, payment mode,
+discount, service charge, every tax with its type, rate and amount, rounding and the link in LHDN's QR code. Codes are LHDN's own
+(`lib/lhdn-codes.ts`, from [sdk.myinvois.hasil.gov.my](https://sdk.myinvois.hasil.gov.my/codes/)). Totals before
+tax are worked out, not stored. No receipt is sent to or fetched from LHDN.
+
+The app follows the buyer's side of an e-invoice (`lib/e-invoice.ts`), from LHDN's
+[e-Invoice Guideline 4.8](https://www.hasil.gov.my/wp-content/uploads/IRBM-e-Invoice-Guideline.pdf) and
+[Specific Guideline 4.10](https://www.hasil.gov.my/wp-content/uploads/IRBM-e-Invoice-Specific-Guideline.pdf):
+ask the seller within the month of the purchase, check what arrives, and ask for its rejection in the MyInvois
+portal within 72 hours of its validation. `details.eInvoiceStep` holds the step, and the bell speaks of a
+"wanted" one in the last seven days of the month. Issuing is not included: a person who runs no business is
+exempt (Guideline 1.6.1). E-invoices are not imported:
+that needs each taxpayer's own client secret, and LHDN says its list of recent documents is for troubleshooting only.
+
+The buyer's own details, personal or of a business, are in `tax_profiles`
+(Profil saya > e-Invois), with the TIN and identity number encrypted by `DATA_KEY`. They are copied by hand to a seller.
+"Semak dengan LHDN" asks LHDN's [Validate Taxpayer's TIN](https://sdk.myinvois.hasil.gov.my/einvoicingapi/01-validate-taxpayer-tin/)
+whether the two numbers belong together (`src/infrastructure/lhdn`). It does not check the name. The answer is kept until a
+number changes, and one person can ask 10 times a day. It needs a client id and secret, made in the MyInvois portal
+under "View and Register ERP": set `MYINVOIS_CLIENT_ID` and `MYINVOIS_CLIENT_SECRET` in `.env`, and send them to the live site with `npm run secrets:push:remote`. Without them the button is hidden. For LHDN's sandbox, which has its own
+keys, also set `MYINVOIS_API_URL=https://preprod-api.myinvois.hasil.gov.my`. Ask LHDN whether an app that issues no
+invoices may use it before other people join.
+
+"Baca resit" sends the picture to AI, which only fills in the form. Features ask `getAiModel("<use>")` (`src/infrastructure/ai/index.ts`) and never name a provider. Super admins
+choose the provider, model and reasoning of each use, or switch it off, under "Model AI" (`/system/ai`,
+table `ai_settings`), and can test a model there first. Opening the model list asks every model for one word, and "Semak model" only the chosen
+one, together at most 100 times a day. What is on offer, with its prices, is a list in
+`src/infrastructure/ai/models.ts`, copied from commandcode.ai: update it there when it changes. The default is
+CommandCode with `deepseek/deepseek-v4.1-flash`, not thinking. Every request carries `x-cmd-zdr: 1`, so the
+provider may not keep or train on it. Set `COMMANDCODE_API_KEY` in `.env`, and send it to the live site with `npm run secrets:push:remote`. Without it, only reading is off. One person can read 20
+receipts a day, and everyone together 300 (`receipt-reader.ts`).
 Nothing is paid through the app.
 
 Pressing a row of a table opens that record: its page if it has one, such as a vehicle, or a dialog
@@ -168,8 +203,9 @@ because Node runs them without a bundler.
 
 1. `npx wrangler d1 create kasihbersama`, then add the `database_id` to `wrangler.jsonc`.
    Then `npx wrangler r2 bucket create kasihbersama` for pictures. Leave it private.
-2. Put `APP_URL` and `MAIL_FROM` under `vars` in `wrangler.jsonc`, and run
-   `npx wrangler secret put RESEND_API_KEY`.
+2. Put `APP_URL` and `MAIL_FROM` under `vars` in `wrangler.jsonc`. Fill in `RESEND_API_KEY` in `.env`,
+   with the other keys the site should have, and run `npm run secrets:push:remote`. Run it again after
+   changing a key. It skips empty ones, and never sends `DATA_KEY`.
    Then `openssl rand -base64 32 | npx wrangler secret put DATA_KEY`: it encrypts
    authenticator secrets, and without it nobody using one can log in. Changing it later
    means each of them must connect their app again, with the command above.

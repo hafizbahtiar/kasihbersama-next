@@ -4,6 +4,7 @@ import { parseDisplayName } from "../../auth/lib/validation.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
 import { asId, requireMember } from "../../circles/services/access.ts"
+import { parsePhone } from "../lib/phone.ts"
 import type { ProfileRepository } from "../repositories/profile-repository.ts"
 import type {
   Profile,
@@ -92,20 +93,6 @@ export class ProfileService {
 
 const isShareable = (field: unknown): field is ShareableField =>
   field === "phone" || field === "birthDate"
-
-function parsePhone(value: unknown) {
-  const phone = asId(value).replace(/[\s()-]/g, "")
-  if (!phone) {
-    return null
-  }
-  if (!/^\+?\d{8,15}$/.test(phone)) {
-    throw new AppError(
-      "profile.phone.invalid",
-      "Isi nombor telefon yang betul, contohnya 012-345 6789."
-    )
-  }
-  return phone
-}
 
 function parseBirthDate(value: unknown) {
   if (!value) {

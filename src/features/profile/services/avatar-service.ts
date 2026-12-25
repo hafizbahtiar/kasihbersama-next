@@ -15,6 +15,8 @@ type Dependencies = {
   }
 }
 
+/** Far above a square of 512 pixels, which is all a browser sends. */
+const MAX_BYTES = 800_000
 const keyOf = (avatarId: string) => `avatars/${avatarId}`
 
 /** Each picture has its own id, so a browser may keep it for good. */
@@ -26,7 +28,7 @@ export class AvatarService {
   }
 
   async save(user: AuthUser, picture: unknown) {
-    const content = await readJpeg(picture)
+    const content = await readJpeg(picture, MAX_BYTES)
     if (!content) {
       throw new AppError("avatar.invalid", "Gambar ini tidak boleh digunakan.")
     }

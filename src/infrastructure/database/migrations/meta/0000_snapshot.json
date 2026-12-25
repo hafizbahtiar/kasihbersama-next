@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7c260907-dc2b-4c32-9a11-837d11e297b1",
+  "id": "29194968-4239-4cae-8a99-91aaf18ff30f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1523,6 +1523,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "items": {
+          "name": "items",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "details": {
+          "name": "details",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1616,6 +1630,14 @@
         "personal_tasks_photo_paid": {
           "name": "personal_tasks_photo_paid",
           "value": "\"personal_tasks\".\"photo_id\" is null or \"personal_tasks\".\"paid_on\" is not null"
+        },
+        "personal_tasks_items_valid": {
+          "name": "personal_tasks_items_valid",
+          "value": "\"personal_tasks\".\"items\" is null or (\"personal_tasks\".\"is_receipt\" = 1 and json_valid(\"personal_tasks\".\"items\"))"
+        },
+        "personal_tasks_details_valid": {
+          "name": "personal_tasks_details_valid",
+          "value": "\"personal_tasks\".\"details\" is null or (\"personal_tasks\".\"is_receipt\" = 1 and json_valid(\"personal_tasks\".\"details\"))"
         }
       }
     },
@@ -1724,6 +1746,20 @@
         },
         "photo_id": {
           "name": "photo_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "items": {
+          "name": "items",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "details": {
+          "name": "details",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -1928,6 +1964,14 @@
         "tasks_photo_paid": {
           "name": "tasks_photo_paid",
           "value": "\"tasks\".\"photo_id\" is null or \"tasks\".\"paid_on\" is not null"
+        },
+        "tasks_items_valid": {
+          "name": "tasks_items_valid",
+          "value": "\"tasks\".\"items\" is null or (\"tasks\".\"is_receipt\" = 1 and json_valid(\"tasks\".\"items\"))"
+        },
+        "tasks_details_valid": {
+          "name": "tasks_details_valid",
+          "value": "\"tasks\".\"details\" is null or (\"tasks\".\"is_receipt\" = 1 and json_valid(\"tasks\".\"details\"))"
         }
       }
     },
@@ -2493,6 +2537,144 @@
         }
       }
     },
+    "tax_profiles": {
+      "name": "tax_profiles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_type": {
+          "name": "id_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sealed": {
+          "name": "sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sst_no": {
+          "name": "sst_no",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "address_id": {
+          "name": "address_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "tax_profiles_user_idx": {
+          "name": "tax_profiles_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "tax_profiles_address_idx": {
+          "name": "tax_profiles_address_idx",
+          "columns": [
+            "address_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "tax_profiles_user_id_users_id_fk": {
+          "name": "tax_profiles_user_id_users_id_fk",
+          "tableFrom": "tax_profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tax_profiles_address_id_addresses_id_fk": {
+          "name": "tax_profiles_address_id_addresses_id_fk",
+          "tableFrom": "tax_profiles",
+          "tableTo": "addresses",
+          "columnsFrom": [
+            "address_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "tax_profiles_id_type_valid": {
+          "name": "tax_profiles_id_type_valid",
+          "value": "\"tax_profiles\".\"id_type\" in ('NRIC', 'PASSPORT', 'ARMY', 'BRN')"
+        },
+        "tax_profiles_name_length": {
+          "name": "tax_profiles_name_length",
+          "value": "length(trim(\"tax_profiles\".\"name\")) between 1 and 300"
+        }
+      }
+    },
     "vehicle_services": {
       "name": "vehicle_services",
       "columns": {
@@ -3006,6 +3188,52 @@
           "value": "(\"vehicles\".\"road_tax_on\" is null or \"vehicles\".\"road_tax_on\" is date(\"vehicles\".\"road_tax_on\"))\n        and (\"vehicles\".\"insurance_on\" is null or \"vehicles\".\"insurance_on\" is date(\"vehicles\".\"insurance_on\"))"
         }
       }
+    },
+    "ai_settings": {
+      "name": "ai_settings",
+      "columns": {
+        "use": {
+          "name": "use",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reasoning": {
+          "name": "reasoning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "postcodes": {
       "name": "postcodes",

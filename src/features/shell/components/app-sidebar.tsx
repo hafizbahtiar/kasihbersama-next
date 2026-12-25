@@ -6,9 +6,8 @@ import {
   CarIcon,
   ChevronsUpDownIcon,
   HouseIcon,
-  ListTreeIcon,
-  MapPinIcon,
   PlusIcon,
+  ReceiptTextIcon,
 } from "lucide-react"
 
 import { CreateCircleDialog } from "@/features/circles/components/create-circle"
@@ -33,6 +32,7 @@ import { AccountMenu } from "./account-menu"
 import { CircleNav } from "./circle-nav"
 import { NavLink } from "./nav-link"
 import { SidebarLogo } from "./sidebar-logo"
+import { SystemNav } from "./system-nav"
 
 type AppSidebarProps = {
   user: ShellUser
@@ -82,6 +82,11 @@ export function AppSidebar({
                   title="Kalendar saya"
                 />
                 <NavLink
+                  href="/spending"
+                  icon={ReceiptTextIcon}
+                  title="Belanja saya"
+                />
+                <NavLink
                   href="/vehicles"
                   icon={CarIcon}
                   title="Kenderaan saya"
@@ -108,19 +113,8 @@ export function AppSidebar({
             ) : null}
             {user.isSuperAdmin ? (
               <SidebarGroup>
-                <SidebarGroupLabel>Data sistem</SidebarGroupLabel>
-                <SidebarMenu>
-                  <NavLink
-                    href="/system/vehicles"
-                    icon={ListTreeIcon}
-                    title="Katalog kenderaan"
-                  />
-                  <NavLink
-                    href="/system/postcodes"
-                    icon={MapPinIcon}
-                    title="Poskod"
-                  />
-                </SidebarMenu>
+                <SidebarGroupLabel>Sistem</SidebarGroupLabel>
+                <SystemNav />
               </SidebarGroup>
             ) : null}
           </nav>

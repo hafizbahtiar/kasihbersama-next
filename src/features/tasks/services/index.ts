@@ -1,7 +1,10 @@
 import "server-only"
 
+import type { AuthUser } from "@/features/auth/types/auth"
 import { D1CircleRepository } from "@/features/circles/repositories/d1-circle-repository"
 import { D1PersonRepository } from "@/features/persons/repositories/d1-person-repository"
+import { parseChoice } from "@/features/system/services/ai-setting-service"
+import { createAiModel, getAiModel } from "@/infrastructure/ai"
 import { getDatabase } from "@/infrastructure/database"
 import { RateLimiter } from "@/infrastructure/database/rate-limiter"
 import { getFileStore } from "@/infrastructure/storage"
@@ -11,6 +14,8 @@ import { D1PersonalTaskRepository } from "../repositories/d1-personal-task-repos
 import { D1TaskRepository } from "../repositories/d1-task-repository"
 import { PersonalTaskService } from "./personal-task-service"
 import { ReceiptPhotos } from "./receipt-photos"
+import { ReceiptReader } from "./receipt-reader"
+import { testReceiptReading } from "./receipt-trial"
 import { TaskService } from "./task-service"
 
 /** The only file in this feature that names concrete classes. */
@@ -42,3 +47,23 @@ export function getReceiptPhotos() {
     limiter: new RateLimiter(db),
   })
 }
+
+export const getReceiptReader = async () =>
+  new ReceiptReader({
+    model: await getAiModel("receipt"),
+    limiter: new RateLimiter(getDatabase()),
+  })
+
+export const canReadReceipts = async () => Boolean(await getAiModel("receipt"))
+
+export const testReceiptModel = (
+  user: AuthUser,
+  choice: unknown,
+  picture: Blob
+) =>
+  testReceiptReading(
+    user,
+    createAiModel(parseChoice("receipt", choice)),
+    picture,
+    new RateLimiter(getDatabase())
+  )

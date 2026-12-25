@@ -9,7 +9,7 @@ export function PrivacyArticle() {
         <h1 className="font-heading text-3xl font-semibold tracking-tight text-foreground">
           Dasar privasi
         </h1>
-        <p>Kemas kini terakhir: 24 Disember 2026</p>
+        <p>Kemas kini terakhir: 25 Disember 2026</p>
       </header>
 
       <p>
@@ -41,10 +41,17 @@ export function PrivacyArticle() {
             <span className="text-foreground">Profil:</span> nombor telefon,
             tarikh lahir dan alamat, jika anda mengisinya. Hanya anda
             melihatnya, kecuali telefon dan tarikh lahir bagi circle yang anda
-            pilih. Alamat tidak pernah ditunjukkan kepada circle. Gambar profil
-            anda dilihat oleh semua ahli circle anda. Ia dikecilkan pada peranti
-            anda dahulu, tanpa lokasi yang mungkin tersimpan di dalamnya, dan
-            gambar lama dipadam apabila anda menukar atau membuangnya.
+            pilih. Alamat tidak pernah ditunjukkan kepada circle. Jika anda
+            menyimpan maklumat e-Invois, untuk diri sendiri atau perniagaan,
+            kami menyimpan nama, TIN, nombor pengenalan atau SSM, nombor SST,
+            telefon dan e-mel itu. TIN dan nombor pengenalan disulitkan. Hanya
+            anda melihatnya, dan ia dipadam terus apabila anda memadamnya. Jika
+            anda menekan &quot;Semak dengan LHDN&quot;, TIN, jenis dan nombor
+            pengenalan itu sahaja dihantar kepada LHDN, dan kami menyimpan
+            tarikh ia disahkan sepadan. Gambar profil anda dilihat oleh semua
+            ahli circle anda. Ia dikecilkan pada peranti anda dahulu, tanpa
+            lokasi yang mungkin tersimpan di dalamnya, dan gambar lama dipadam
+            apabila anda menukar atau membuangnya.
           </li>
           <li>
             <span className="text-foreground">Kenderaan:</span> nama, nombor
@@ -86,14 +93,18 @@ export function PrivacyArticle() {
             <span className="text-foreground">Bil dan belanja:</span> tugasan
             yang ditanda sebagai bil menyimpan jenis, anggaran, jumlah yang
             dibayar, tarikh bayar dan siapa yang merekodkannya. Resit menyimpan
-            jumlah, jenis, tarikh, nama kedai jika diisi dan siapa yang
-            menambahnya. Semua ahli circle boleh melihatnya bersama gambar
-            resit, dan jumlah itu juga ada dalam sejarah circle. Bil dan resit
-            untuk anda sahaja tidak dilihat ahli lain. Gambar dikecilkan pada
-            peranti anda dahulu, tanpa lokasi yang mungkin tersimpan di
-            dalamnya. Rekod disimpan sehingga dibuang, dan gambarnya dipadam
-            bersamanya. Kami tidak meminta butiran bank atau kad anda, jadi
-            tutup butiran seperti itu sebelum mengambil gambar.
+            jumlah, jenis, tarikh, nama kedai dan senarai barang jika diisi,
+            butiran e-Invois jika diisi (nama syarikat, TIN, nombor pendaftaran
+            dan SST penjual, nombor resit, masa, cara bayar, cukai, pautan LHDN,
+            status permintaan dan masa LHDN mengesahkannya), dan siapa yang
+            menambahnya. Resit dan bil tidak dihantar kepada LHDN. Semua ahli
+            circle boleh melihatnya bersama gambar resit, dan jumlah itu juga
+            ada dalam sejarah circle. Bil dan resit untuk anda sahaja tidak
+            dilihat ahli lain. Gambar dikecilkan pada peranti anda dahulu, tanpa
+            lokasi yang mungkin tersimpan di dalamnya. Rekod disimpan sehingga
+            dibuang, dan gambarnya dipadam bersamanya. Kami tidak meminta
+            butiran bank atau kad anda, jadi tutup butiran seperti itu sebelum
+            mengambil gambar.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
@@ -144,10 +155,17 @@ export function PrivacyArticle() {
         </h2>
         <p>
           Kami menggunakan Cloudflare (hosting, pangkalan data dan storan
-          gambar) dan Resend (penghantaran e-mel). Apabila anda memilih kata
-          laluan, kami menyemak dengan Have I Been Pwned sama ada ia pernah
-          bocor. Hanya lima aksara pertama hashnya dihantar, tanpa e-mel atau
-          nama anda. Kami tidak menjual data peribadi.
+          gambar) dan Resend (penghantaran e-mel). Jika anda menekan &quot;Baca
+          resit&quot;, gambar resit itu sahaja dihantar kepada CommandCode, yang
+          menggunakan model AI yang dipilih oleh pentadbir platform untuk
+          membacanya. Setiap permintaan melarang gambar itu disimpan di sana
+          atau digunakan untuk melatih model. Kami tidak menghantar nama atau
+          e-mel anda bersamanya, tetapi apa yang tercetak pada resit itu dapat
+          dibaca di sana. Tanpa menekannya, gambar resit tidak dihantar kepada
+          AI. Apabila anda memilih kata laluan, kami menyemak dengan Have I Been
+          Pwned sama ada ia pernah bocor. Hanya lima aksara pertama hashnya
+          dihantar, tanpa e-mel atau nama anda. Kami tidak menjual data
+          peribadi.
         </p>
       </section>
 

@@ -23,6 +23,7 @@
     "db:seed:superadmin:remote": "node scripts/seed-superadmin.mjs --remote",
     "db:seed:system": "node scripts/seed-system.mjs",
     "db:seed:system:remote": "node scripts/seed-system.mjs --remote",
+    "secrets:push:remote": "node scripts/push-secrets.mjs",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "node scripts/check-deploy.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },

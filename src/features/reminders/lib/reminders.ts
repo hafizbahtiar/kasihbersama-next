@@ -5,9 +5,16 @@ import {
 } from "../../calendar/lib/calendar.ts"
 import { datesOf, isSpread } from "../../calendar/lib/event-time.ts"
 import type { EventRef, FamilyEvent } from "../../calendar/types/calendar.ts"
+import { canDoTasks } from "../../circles/lib/permissions.ts"
+import { circlePath } from "../../circles/lib/sections.ts"
 import type { Circle, CircleColor } from "../../circles/types/circle.ts"
+import {
+  ASK_REMINDER,
+  lastDayToAsk,
+  stepOf,
+} from "../../tasks/lib/e-invoice.ts"
 import { sortMyTasks, type MyTask } from "../../tasks/lib/my-tasks.ts"
-import type { ListedTask } from "../../tasks/types/task.ts"
+import type { ListedTask, Task } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
 import { addDays, formatTime } from "../../../shared/lib/days.ts"
 import { formatSen } from "../../../shared/lib/format-money.ts"
@@ -23,6 +30,12 @@ const BILL = 7
 export const reminderDays = (today: string) =>
   [-1, 0, 1].map((count) => addDays(today, count))
 
+/** The month whose receipts are needed, when it is almost over. */
+export const monthToAsk = (today: string) =>
+  today >= addDays(lastDayToAsk(today), -ASK_REMINDER)
+    ? today.slice(0, 7)
+    : undefined
+
 type Dated = Omit<Reminder, "group"> & { day: string; time?: string | null }
 
 /**
@@ -37,6 +50,7 @@ export function buildReminders({
   ownTasks,
   ownEvents,
   ownVehicles,
+  receipts,
 }: {
   now: Date
   userId: string
@@ -45,6 +59,8 @@ export function buildReminders({
   ownTasks: ListedTask[]
   ownEvents: FamilyEvent[]
   ownVehicles: Vehicle[]
+  /** Those of `monthToAsk`, one's own without a circle. */
+  receipts: { circle?: Circle; receipt: Task }[]
 }): Reminder[] {
   const { day: today, time } = inMalaysia(now)
   const tomorrow = addDays(today, 1)
@@ -144,7 +160,29 @@ export function buildReminders({
         : []
     )
 
+  /** Asked for later, the seller may refuse. */
+  const receiptItems = receipts
+    .filter(
+      ({ circle, receipt }) =>
+        stepOf(receipt) === "wanted" &&
+        (!circle || (receipt.createdBy === userId && canDoTasks(circle.role)))
+    )
+    .map(({ circle, receipt }): Dated => {
+      const day = lastDayToAsk(receipt.paidOn!)
+      const page = circle ? circlePath(circle.id, "payments") : "/spending"
+      return {
+        id: `${receipt.id} e-invoice`,
+        kind: "task",
+        title: `Minta e-Invois: ${receipt.title}`,
+        ...placeOf([circle]),
+        day,
+        when: whenOf(day, today),
+        href: `${page}?month=${day.slice(0, 7)}&open=${receipt.id}`,
+      }
+    })
+
   return [
+    ...receiptItems,
     ...mine.flatMap(taskItem),
     // Nobody has these, and unpaid they would be forgotten: everyone who could
     // take one hears of it.

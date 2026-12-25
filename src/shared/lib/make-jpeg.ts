@@ -45,7 +45,7 @@ export async function makeJpeg(
   )
   picture.close()
   // A busy picture may still be too big to send.
-  for (const each of [quality, 0.7, 0.5, 0.3]) {
+  for (const each of [quality, 0.85, 0.7, 0.5, 0.3]) {
     const small = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/jpeg", Math.min(each, quality))
     )

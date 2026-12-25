@@ -69,6 +69,8 @@ test("a month gathers everything with a date", () => {
     category: null,
     isReceipt: false,
     photoId: null,
+    items: null,
+    details: null,
     assigneeId: null,
     assigneeName: null,
     createdBy: null,

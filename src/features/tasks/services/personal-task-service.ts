@@ -97,6 +97,7 @@ export class PersonalTaskService {
     const next = nextDueOn(task, inMalaysia(now).day)
     await this.deps.photos.replace(
       user,
+      { userId: user.id },
       paid ? (rawPayment as PaymentInput).photo : undefined,
       null,
       async (photoId) => {
@@ -140,6 +141,7 @@ export class PersonalTaskService {
     await this.mustBeAllowed(user)
     await this.deps.photos.replace(
       user,
+      { userId: user.id },
       (raw as PaymentInput).photo,
       null,
       (photoId) =>
@@ -162,6 +164,7 @@ export class PersonalTaskService {
     const { title, ...payment } = parseReceipt(raw)
     await this.deps.photos.replace(
       user,
+      { userId: user.id },
       (raw as PaymentInput).photo,
       task.photoId,
       async (photoId) =>
@@ -169,7 +172,9 @@ export class PersonalTaskService {
           await this.deps.repository.update(user.id, task, {
             ...payment,
             photoId,
-            ...(task.isReceipt ? { title, dueOn: payment.paidOn } : {}),
+            ...(task.isReceipt
+              ? { title, dueOn: payment.paidOn }
+              : { items: null, details: null }),
           })
         )
     )
@@ -185,7 +190,7 @@ export class PersonalTaskService {
 
   private async discard(user: AuthUser, task: Task) {
     mustApply(await this.deps.repository.remove(user.id, task.id))
-    await this.deps.photos.discardUnused(task.photoId)
+    await this.deps.photos.discardUnused({ userId: user.id }, task.photoId)
   }
 
   private async findPayment(user: AuthUser, taskId: unknown, rawSeen: unknown) {

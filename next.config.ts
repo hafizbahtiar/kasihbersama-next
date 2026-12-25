@@ -37,7 +37,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Without it, losing the connection replaces the page with the browser's own
   // error page. With it, what was pressed waits and is sent once back online.
-  experimental: { useOffline: true },
+  experimental: {
+    useOffline: true,
+    // A receipt's picture at 95% quality is over the usual 1 MB.
+    serverActions: { bodySizeLimit: "3mb" },
+  },
   headers: async () => [{ source: "/(.*)", headers: securityHeaders }],
   allowedDevOrigins: ["kasihbersama-next.test"],
   // `next dev` would otherwise print every action's arguments, passwords included.

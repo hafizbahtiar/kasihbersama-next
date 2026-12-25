@@ -35,6 +35,10 @@ import type {
   TaskRepository,
 } from "./task-repository.ts"
 
+/** As the column keeps it. */
+const asJson = (value: Task["items"] | Task["details"] | undefined) =>
+  value ? JSON.stringify(value) : null
+
 export class D1TaskRepository implements TaskRepository {
   private readonly db: Database
 
@@ -95,6 +99,8 @@ export class D1TaskRepository implements TaskRepository {
         category: tasks.category,
         isReceipt: tasks.isReceipt,
         photoId: tasks.photoId,
+        items: tasks.items,
+        details: tasks.details,
         assigneeId: tasks.assigneeId,
         assigneeName: assignees.displayName,
         createdBy: tasks.createdBy,
@@ -117,7 +123,7 @@ export class D1TaskRepository implements TaskRepository {
     const { title, personId, dueOn, dueAt, assigneeId } = input
     const { repeat, weekdays, repeatFrom, isBill, amountSen } = input
     const { category, paidOn = null, photoId = null, isReceipt } = input
-    const { completedAt, completedBy = null } = input
+    const { completedAt, completedBy = null, items, details } = input
     return saveOnce(
       () =>
         recordChange(
@@ -135,7 +141,8 @@ export class D1TaskRepository implements TaskRepository {
           select ${id}, ${circleId}, ${personId}, ${title},
             ${dueOn}, ${dueAt}, ${repeat}, ${weekdays}, ${repeatFrom},
             ${Number(isBill)}, ${amountSen}, ${paidOn}, ${category},
-            ${Number(isReceipt ?? false)}, ${photoId}, ${assigneeId}, ${actorId},
+            ${Number(isReceipt ?? false)}, ${photoId}, ${asJson(items)}, ${asJson(details)},
+            ${assigneeId}, ${actorId},
             ${Date.now()}, ${completedAt?.getTime() ?? null}, ${completedBy}
           where ${recorded}`),
           ]
@@ -187,7 +194,7 @@ export class D1TaskRepository implements TaskRepository {
           select ${crypto.randomUUID()}, circle_id, person_id, title, due_on,
             due_at, null, null, null, is_bill, ${payment?.amountSen ?? null},
             ${payment?.paidOn ?? null}, category, 0, ${payment?.photoId ?? null},
-            assignee_id, created_by, created_at,
+            null, null, assignee_id, created_by, created_at,
             ${Date.now()}, ${actorId}
           from tasks where ${this.isRow(circleId, task.id, recorded)}`),
         this.db
@@ -230,7 +237,8 @@ export class D1TaskRepository implements TaskRepository {
         and t.completed_at is ${completedAt?.getTime() ?? null}
         and t.is_bill = ${Number(isBill)} and t.amount_sen is ${amountSen}
         and t.paid_on is ${paidOn} and t.category is ${category}
-        and t.photo_id is ${photoId}
+        and t.photo_id is ${photoId} and t.items is ${asJson(task.items)}
+        and t.details is ${asJson(task.details)}
     )`
   }
 }

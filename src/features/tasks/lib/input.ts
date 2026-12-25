@@ -3,6 +3,8 @@ import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
 import { parseSen } from "../../../shared/lib/parse-number.ts"
 import type { Payment, Repeat, Task } from "../types/task.ts"
 import { categoryLabel, isCategory } from "./categories.ts"
+import { parseDetails } from "./receipt-details.ts"
+import { parseItems } from "./receipt-items.ts"
 import { firstOn } from "./repeat.ts"
 
 export type WhenFields = Pick<
@@ -80,11 +82,18 @@ export function parseBill(
 
 /** `title`: the shop, or what it was for. Without one, its type says enough. */
 export function parseReceipt(raw: unknown) {
-  const { title, category: value } = (raw ?? {}) as Record<string, unknown>
+  const {
+    title,
+    category: value,
+    items,
+    details,
+  } = (raw ?? {}) as Record<string, unknown>
   const category = parseCategory(value)
   return {
     ...parsePayment(raw),
     category,
+    items: parseItems(items),
+    details: parseDetails(details),
     title: asText(title).trim() ? parseTitle(title) : categoryLabel(category),
   }
 }

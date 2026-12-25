@@ -10,6 +10,8 @@ export type TaskChange = Partial<TaskFields> &
     paidOn: string | null
     photoId: string | null
     isReceipt: boolean
+    items: Task["items"]
+    details: Task["details"]
   }>
 
 /**
