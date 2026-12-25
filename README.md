@@ -37,13 +37,15 @@ running (EnvKit has it), the whole email is also in its inbox at <http://localho
 A plain `db:` command is always for the local database. The live one has its own names, and
 each command says which database it is using:
 
-| Live database                       | Does                                                    |
-| ----------------------------------- | ------------------------------------------------------- |
-| `npm run db:up:remote`              | Applies migrations                                      |
-| `npm run db:status:remote`          | Lists migrations still to apply                         |
-| `npm run db:seed:system:remote`     | Fills vehicle brands, models, variants and postcodes    |
-| `npm run secrets:push:remote`       | Sends the keys in `.env` to the live site               |
-| `npm run db:seed:superadmin:remote` | Makes a super admin: `-- --email <email> --name <name>` |
+| Live database                        | Does                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `npm run db:up:remote`               | Applies migrations                                                     |
+| `npm run db:status:remote`           | Lists migrations still to apply                                        |
+| `npm run db:backup:remote`           | Saves the live database and pictures in `backups/`                     |
+| `npm run db:restore:pictures:remote` | Puts back pictures the live site lost: `-- backups/live-<date>.sqlite` |
+| `npm run db:seed:system:remote`      | Fills vehicle brands, models, variants and postcodes                   |
+| `npm run secrets:push:remote`        | Sends the keys in `.env` to the live site                              |
+| `npm run db:seed:superadmin:remote`  | Makes a super admin: `-- --email <email> --name <name>`                |
 
 `db:down`, `db:reset` and `db:restore` ask first, save a backup, and never touch the live
 database. Undoing any migration but the first needs its SQL in
@@ -51,7 +53,16 @@ database. Undoing any migration but the first needs its SQL in
 hold real data.
 
 Each backup is one file with the database and the profile pictures, and restoring replaces both.
-Copy it somewhere else too: a backup on the same Mac is lost with the Mac. Keep it private.
+
+`db:backup:remote` makes the same kind of file, named `live-<date>.sqlite`. It only reads, but the
+live site waits for a moment while Cloudflare copies the database. Cloudflare can take the live
+database back to any minute of the last 30 days (`npx wrangler d1 time-travel --help`), but not the
+pictures. `db:restore:pictures:remote` puts those back, only the ones that are missing and that
+someone's account or receipt still has. `db:restore` opens a live copy on this Mac, but secrets
+encrypted with the live `DATA_KEY` cannot be read here. Delete live copies older than 30 days:
+people may have erased their data since. The command lists them.
+
+Copy each backup somewhere else too: a backup on the same Mac is lost with the Mac. Keep it private.
 `npm run dev` encrypts authenticator secrets with a fixed key in the code, so there is no key to
 save, but anyone with the file and the code can read them.
 
@@ -94,7 +105,17 @@ within 10 minutes of signing in, and asks for the password and code first after 
 on `.test` is no use on the live site. Resetting the password removes them all. Google login, a mobile
 API and circles' own API keys have tables but no code yet.
 
-Super admins change the system's lists under "Sistem" in the sidebar. Nothing there is
+Super admins see "Sistem" in the sidebar. "Pengguna" suspends an account: every login of theirs
+ends at once, they are told by email, and nothing is deleted. Super admins cannot be suspended.
+"Circle dipadam" lists circles their owners deleted and erases one for good, with its pictures.
+Neither page shows what people keep in the app.
+
+Anyone else can end their own account in "Keselamatan", under "Akaun", and download everything of
+theirs first, as one HTML file with the pictures inside (`/my-data`). Deleting asks for the password,
+and the code when two-step login is on. It is refused while they own a circle with other members.
+Super admins cannot be deleted. `src/features/account` holds both.
+
+Super admins also change the system's lists under "Sistem". Nothing in those lists is
 deleted, only switched off, so vehicles that already use a brand keep it. `npm run
 db:seed:system` (`db:seed:system:remote` for the live database) fills them from `scripts/data`, and
 running it again only adds what is missing. Brands and models are counted from JPJ

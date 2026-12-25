@@ -131,7 +131,10 @@ export function PrivacyArticle() {
         <p>
           Hanya ahli yang dijemput ke circle keluarga anda, mengikut peranan
           mereka. Pentadbir platform tidak mendapat akses kepada isi circle
-          melalui peranan itu.
+          melalui peranan itu. Mereka melihat nama, e-mel, status dan tarikh
+          daftar setiap akaun, serta nama dan pemilik circle yang sudah dipadam,
+          supaya boleh menggantung akaun yang disalahgunakan dan memadam circle
+          terus apabila diminta.
         </p>
         <p>
           Profil dan kenderaan ialah milik anda, bukan milik circle. Anda boleh
@@ -146,9 +149,22 @@ export function PrivacyArticle() {
         </h2>
         <p>
           Anda boleh menukar nama, e-mel dan kata laluan anda sendiri di dalam
-          aplikasi. Untuk meminta salinan data akaun anda, atau memadam akaun,
-          buat masa ini hantar permintaan melalui e-mel di bawah dari alamat
-          e-mel akaun anda.
+          aplikasi. Di Keselamatan, bahagian Akaun, anda juga boleh memuat turun
+          salinan data anda atau memadam akaun anda.
+        </p>
+        <p>
+          Memadam akaun memadam terus profil, alamat, maklumat cukai, kenderaan,
+          tugasan, acara, belanja dan gambar yang milik anda sahaja, serta
+          circle anda yang tiada ahli lain. Jika circle anda masih ada ahli,
+          serahkan atau padamkannya dahulu. Rekod yang anda tambah dalam circle
+          lain kekal untuk keluarga itu, tanpa dikaitkan dengan akaun anda. Nama
+          atau e-mel anda yang sudah tertulis dalam sejarah atau rekod circle
+          itu, seperti &quot;Menjemput&quot;, kekal sebagai teks.
+        </p>
+        <p>
+          Kami menyimpan salinan sandaran untuk memulihkan data jika berlaku
+          kerosakan. Data yang sudah dipadam boleh kekal dalam salinan itu untuk
+          sementara waktu, sehingga salinan itu sendiri dipadam.
         </p>
       </section>
 

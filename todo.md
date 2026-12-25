@@ -7,6 +7,48 @@ Static check selepas setiap perubahan: `npm run typecheck`, `npm run lint`, `npm
 
 Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **212/212**. Residu kecil dicatat di bawah item berkaitan; ciri baharu (lists, avatar, personal tasks, repeat) turut disemak — tiada CRITICAL/HIGH.
 
+Semakan penuh kedua: **25 Dis 2026** — ciri baru (resit/e-Invois/QR, AI, tax profile, reminders, system accounts, `clean-build`, `push-secrets`); `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **265/265**. 0 CRITICAL/HIGH; **6 MEDIUM (M15–M20)** + **24 LOW (L26–L49)** baharu, semua belum dibetulkan. Tiada regresi fix lama.
+
+---
+
+## Semakan penuh kedua (25 Dis 2026) — ciri baharu
+
+### P1 — MEDIUM (perlu dibetulkan)
+
+- [ ] **M15** — Cache imej resit/avatar `private, max-age=31536000, immutable` → revoke akses tak berkesan (keluar circle/logout/padam masih dilayan cache). Fail: `src/app/receipts/[photoId]/route.ts:18`, `src/app/avatars/[avatarId]/route.ts:18`
+- [ ] **M16** — Mutasi task tiada rate limit (edit/complete/reopen/editPayment/removePayment, circle + personal); `complete` berulang boleh flood history/rekod bayaran. Fail: `src/features/tasks/services/task-service.ts:138-381`, `personal-task-service.ts:49-95`
+- [ ] **M17** — `listEvents` `isWork` tiada glob `receipt_*` (dan `list_*` dah tiada) → history resit masuk `otherEvents` (cap 200) boleh timbus history peranan. Fail: `src/features/circles/repositories/d1-circle-repository.ts:123-147`
+- [ ] **M18** — `spendAppCode` `box.open` tanpa try/catch per authenticator → satu row rosak/DATA_KEY lama buat login TOTP 500. Fail: `src/features/auth/services/second-step-service.ts:294-300`
+- [ ] **M19** — AI `max_tokens` hanya dihantar bila reasoning `off` (model thinking tiada cap); health check batch 5 panggilan berbayar bagi 1 kredit `ai:check`. Fail: `src/infrastructure/ai/openai-compatible.ts:50`, `src/features/tasks/services/receipt-reader.ts:55`, `src/features/system/services/ai-health.ts:44-78`
+- [ ] **M20** — Erase circle padam folder R2 sebelum guarded SQL delete (`runsPlatform`); tiada audit/typed confirm/rate limit. Fail: `src/features/system/services/deleted-circle-service.ts:24-36`, `src/features/tasks/services/receipt-photos.ts:83-86`
+
+### P2 — LOW
+
+- [ ] **L26** — Tax profile `list()` decrypt semua TIN/idNumber ke payload RSC `/profile` untuk semua tab. Fail: `src/app/(app)/profile/page.tsx:29`, `src/features/profile/services/tax-profile-service.ts:40-50`
+- [ ] **L27** — Decrypt tax profile gagal tapi `checkedAt` kekal; `check()` early-return; log cause. Fail: `src/features/profile/services/tax-profile-service.ts:85-95,156-164`
+- [ ] **L28** — `saveOnce` anggap sebarang `UNIQUE *.id` conflict sebagai berjaya (tax/task/person/event/circle add) → lapor ok tanpa tulis. Fail: `src/infrastructure/database/save-once.ts:5-14`, `src/features/profile/services/tax-profile-service.ts:53-66`
+- [ ] **L29** — Tax profile join `addresses` tanpa owner predicate (defense-in-depth). Fail: `src/features/profile/repositories/d1-tax-profile-repository.ts:36`
+- [ ] **L30** — Rename authenticator/passkey tanpa password/2FA & tanpa owner notice (luar senarai pengecualian AGENTS). Fail: `src/features/auth/actions/second-step-actions.ts:40-44`, `passkey-actions.ts:54-57`
+- [ ] **L31** — Restore akaun unverified hantar e-mel ke alamat belum disahkan. Fail: `src/features/system/services/account-service.ts:53-56`, `d1-account-repository.ts:77-80`
+- [ ] **L32** — Suspend/erase super admin tiada rate limit/audit/pengesahan taip. Fail: `src/features/system/actions/account-actions.ts:9-24`
+- [ ] **L33** — `reopen`/`editPayment` bill boleh dilakukan mana-mana helper (tak simetri dengan `removePayment` `mustManage`); sahkan niat. Fail: `src/features/tasks/services/task-service.ts:262-280,324-336`
+- [ ] **L34** — Guard optimistik tak lengkap: task `isUnchanged` omit title/dueAt/repeat/personId/dll; event personal abaikan `seen`, family JS-only. Fail: `d1-task-repository.ts:231-243`, `d1-personal-task-repository.ts:146-155`, `event-service.ts:95-135`
+- [ ] **L35** — Tiada index `paid_on` untuk `listPayments`/reminders. Fail: `src/infrastructure/database/schema/task.ts:166-171,198`
+- [ ] **L36** — Upload JPEG hanya semak 3 bait magic + saiz; tiada had dimensi SOF/polyglot. Fail: `src/shared/lib/read-jpeg.ts:8-17`, `receipt-photos.ts:94-112`
+- [ ] **L37** — `discardUnused` telan kegagalan delete R2 → orphan fail. Fail: `src/features/tasks/services/receipt-photos.ts:66-81`
+- [ ] **L38** — Rate limit selepas `readJpeg` (2.5 MB dibaca dulu). Fail: `receipt-reader.ts:33-51`, `receipt-photos.ts:94-106`
+- [ ] **L39** — `parseItems` type coercion (objek → `"[object Object]"`, numeric → `1`) + map sebelum had saiz. Fail: `src/features/tasks/lib/receipt-items.ts:21-47`
+- [ ] **L40** — `recordChanges([])` throw `rows[0].id`. Fail: `src/features/circles/repositories/record-change.ts:73-74`
+- [ ] **L41** — `postcode.update` race check-then-update → unique error mentah (residu M13). Fail: `src/features/system/repositories/d1-postcode-repository.ts:47-68`
+- [ ] **L42** — Reminders dalam root layout: 3N+5 query/penuh setiap page render, history tak terhad. Fail: `src/app/(app)/layout.tsx:18-26,53-55`, `src/features/reminders/services/index.ts:25-42`
+- [ ] **L43** — Bell reminders basi hingga `visibilitychange`; banding jam client dengan `asOf` server. Fail: `src/features/reminders/components/reminder-bell.tsx:34,50-56`
+- [ ] **L44** — Privacy tak sebut had panggilan AI & LHDN dalam "Pihak ketiga" (AGENTS wajib). Fail: `src/features/website/components/privacy-article.tsx:165-183`
+- [ ] **L45** — `clean-build.mjs` buta symlink & hanya scan nilai `.env*` tempatan. Fail: `scripts/clean-build.mjs:29-39`
+- [ ] **L46** — `seed-superadmin` hantar SQL (termasuk hash Argon2) via `--command` argv. Fail: `scripts/seed-superadmin.mjs:33-45,73-77`
+- [ ] **L47** — `MYINVOIS_API_URL` tiada dalam push-secrets/wrangler vars → prod sentiasa endpoint default. Fail: `src/infrastructure/lhdn/index.ts:19-34`, `scripts/push-secrets.mjs:9-14`
+- [ ] **L48** — ZDR AI tak dikuatkuasa struktur; consent/privacy hard-code "CommandCode" walaupun provider configurable. Fail: `src/infrastructure/ai/index.ts:13-31`, `models.ts:20-23`
+- [ ] **L49** — `ai_settings` tiada CHECK/audit. Fail: `src/infrastructure/database/schema/system.ts:120-126`
+
 ---
 
 ## P1 — Integriti Calendar
@@ -146,10 +188,11 @@ Verifikasi bebas: **25 Dis 2026** — semua `[x]` disemak semula dalam kod; `npm
 
 ## Definisi siap
 
-- [x] Semua item P1 siap + test cover untuk setiap fix (terutama calendar multi-circle & auth batch).
+- [x] Semua item P1 audit asal siap + test cover untuk setiap fix (terutama calendar multi-circle & auth batch).
 - [x] `npm run typecheck` lulus.
 - [x] `npm run lint` lulus.
-- [x] `npm test` lulus (semua test, 214/214).
+- [x] `npm test` lulus (semua test, 265/265).
 - [x] `vulnerable.md` dikemas kini — tanda item yang siap/berubah.
 - [x] Verifikasi bebas (25 Dis 2026) selesai — 31 `[x]` disahkan, 12 `[-]` diterima, 2 ditangguh; residu kecil dicatat.
 - [x] Semakan akhir (25 Dis 2026): L14 dan residu L13, L17, M13 dibetulkan; residu M5, L19, L25 tidak perlu diubah. Tinggal **I1**, yang memerlukan keputusan.
+- [ ] Semakan penuh kedua (25 Dis 2026): semua **M15–M20** dan **L26–L49** diselesaikan atau diterima dengan justifikasi.

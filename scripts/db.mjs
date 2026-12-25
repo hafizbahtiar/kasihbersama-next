@@ -1,6 +1,6 @@
 // npm run db:up | db:status | db:down | db:reset | db:backup | db:restore
-// All are for the local database. The live one has db:up:remote and
-// db:status:remote.
+// All are for the local database. The live one has db:up:remote,
+// db:status:remote, db:backup:remote and db:restore:pictures:remote.
 // Wrangler applies migrations. It cannot undo one, so the rest is done here, on
 // the local database only: the live one is never rolled back or emptied.
 import { spawnSync } from "node:child_process"
@@ -11,17 +11,20 @@ import {
   readFileSync,
   chmodSync,
   mkdtempSync,
+  readdirSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { backup, DatabaseSync } from "node:sqlite"
 import { createInterface } from "node:readline/promises"
 import { parseArgs } from "node:util"
-import { getPlatformProxy } from "wrangler"
+import { getPlatformProxy, unstable_readConfig } from "wrangler"
 
 const ROLLBACKS = "src/infrastructure/database/rollbacks"
+const LIVE_DAYS = 30
 
 const {
   values,
@@ -72,17 +75,62 @@ function openLocal() {
   return db
 }
 
-/** The local bucket that holds the pictures. */
-async function withFiles(work) {
+/** A folder only its owner can open, gone afterwards. */
+async function withFolder(work) {
+  const folder = mkdtempSync(join(tmpdir(), "kasihbersama-"))
+  try {
+    return await work(folder)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+/** The bucket that holds the pictures, and the database beside it. */
+const withFiles = (work) =>
+  values.remote
+    ? withFolder((folder) => {
+        const { name, compatibility_date, d1_databases, r2_buckets } =
+          unstable_readConfig({ config: "wrangler.jsonc" })
+        const live = (bindings) =>
+          bindings.map((binding) => ({ ...binding, remote: true }))
+        const configPath = join(folder, "wrangler.json")
+        writeFileSync(
+          configPath,
+          JSON.stringify({
+            name,
+            compatibility_date,
+            d1_databases: live(
+              d1_databases.map(({ binding, database_name, database_id }) => ({
+                binding,
+                database_name,
+                database_id,
+              }))
+            ),
+            r2_buckets: live(
+              r2_buckets.map(({ binding, bucket_name }) => ({
+                binding,
+                bucket_name,
+              }))
+            ),
+          })
+        )
+        return withBindings({ configPath, persist: false }, work)
+      })
+    : withBindings(
+        {
+          persist: { path: join(values["persist-to"], "v3") },
+          remoteBindings: false,
+        },
+        work
+      )
+
+async function withBindings(options, work) {
   // Quiet: it warns about secrets that only the live site needs.
   const level = process.env.WRANGLER_LOG
   process.env.WRANGLER_LOG = "error"
-  const { env, dispose } = await getPlatformProxy({
-    persist: { path: join(values["persist-to"], "v3") },
-    remoteBindings: false,
-  })
+  const { env, dispose } = await getPlatformProxy(options)
   try {
-    return await work(env.FILES)
+    return await work(env.FILES, env.DB)
   } finally {
     await dispose()
     if (level === undefined) {
@@ -107,13 +155,13 @@ async function keysIn(bucket) {
  * One file: the database, and the pictures in a table of their own, `_files`.
  * It holds password hashes and private data, so only its owner reads it.
  */
-async function save(db) {
+async function save(copyTo) {
   mkdirSync(values.backups, { recursive: true, mode: 0o700 })
   const stamp = new Date().toISOString().replace(/[:.]/g, "-")
-  const path = join(values.backups, `${stamp}.sqlite`)
+  const path = join(values.backups, `${PREFIX}${stamp}.sqlite`)
   // It gets its real name only when everything is in it.
   const partial = `${path}.partial`
-  await backup(db, partial)
+  await copyTo(partial)
   chmodSync(partial, 0o600)
   const copy = new DatabaseSync(partial)
   // Otherwise opening it later leaves -wal and -shm files beside it.
@@ -131,10 +179,63 @@ async function save(db) {
     }
     return keys.length
   })
+  if (copy.prepare("PRAGMA foreign_key_check").all().length) {
+    console.warn("Warning: some rows point at rows that are missing.")
+  }
   copy.close()
   renameSync(partial, path)
   console.log(`Backup: ${path} (database, pictures: ${count})`)
 }
+
+const PREFIX = values.remote ? "live-" : ""
+const saveLocal = (db) => save((path) => backup(db, path))
+
+/** Cloudflare answers with SQL. The live site waits while it is made. */
+const saveLive = () =>
+  save(async (path) => {
+    const isGiven = await withFolder((folder) => {
+      const file = join(folder, "live.sql")
+      const { status } = spawnSync(
+        "npx",
+        ["wrangler", "d1", "export", "DB", "--remote", "--output", file],
+        { stdio: ["ignore", "ignore", "inherit"] }
+      )
+      if (status !== 0 || !existsSync(file)) {
+        return false
+      }
+      const copy = new DatabaseSync(path)
+      copy.exec("PRAGMA foreign_keys = OFF")
+      copy.exec(readFileSync(file, "utf8"))
+      copy.close()
+      return true
+    })
+    // Not inside: stopping there would leave the file behind.
+    if (!isGiven) {
+      stop("Not saved: Cloudflare did not give the database.")
+    }
+  })
+
+/** What people have since erased is still in these. */
+function nameOldLive() {
+  const limit = new Date(Date.now() - LIVE_DAYS * 24 * 60 * 60_000)
+  const oldest = `live-${limit.toISOString().replace(/[:.]/g, "-")}`
+  const old = readdirSync(values.backups).filter(
+    (name) => /^live-\d{4}-.*\.sqlite$/.test(name) && name < oldest
+  )
+  if (old.length) {
+    console.log(
+      `Older than ${LIVE_DAYS} days, with data people may have erased since. Delete them yourself:\n  ${old.join("\n  ")}`
+    )
+  }
+}
+
+/** The file of every picture that someone's account or receipt still has. */
+const PICTURES = `
+  SELECT 'avatars/' || avatar_id AS key FROM users WHERE avatar_id IS NOT NULL
+  UNION ALL SELECT 'receipts/circles/' || circle_id || '/' || photo_id || '.jpg'
+    FROM tasks WHERE photo_id IS NOT NULL
+  UNION ALL SELECT 'receipts/users/' || owner_id || '/' || photo_id || '.jpg'
+    FROM personal_tasks WHERE photo_id IS NOT NULL`
 
 /** Nothing is removed until the new database, which no longer needs it, is in place. */
 async function putBack(source, target) {
@@ -146,8 +247,7 @@ async function putBack(source, target) {
     console.log("This backup is from before pictures were saved. Yours stay.")
     return
   }
-  const folder = mkdtempSync(join(tmpdir(), "kasihbersama-restore-"))
-  try {
+  await withFolder(async (folder) => {
     const path = join(folder, "database.sqlite")
     await backup(source, path)
     const plain = new DatabaseSync(path)
@@ -167,9 +267,7 @@ async function putBack(source, target) {
       console.log(`Pictures: ${kept.size}`)
     })
     plain.close()
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
+  })
 }
 
 async function confirm(question) {
@@ -224,7 +322,46 @@ const commands = {
   up: () => wrangler("apply"),
   status: () => wrangler("list"),
   async backup() {
-    await save(openLocal())
+    if (values.remote) {
+      await saveLive()
+      nameOldLive()
+    } else {
+      await saveLocal(openLocal())
+    }
+  },
+  /** Puts back only what is missing and still wanted, so it can undo no one's work. */
+  async pictures() {
+    if (!file || !existsSync(file)) {
+      stop(
+        "Usage: npm run db:restore:pictures:remote -- backups/live-<date>.sqlite"
+      )
+    }
+    const source = new DatabaseSync(resolve(file), { readOnly: true })
+    let find
+    try {
+      find = source.prepare("SELECT content FROM _files WHERE key = ?")
+    } catch {
+      stop(`${file} has no pictures in it.`)
+    }
+    await withFiles(async (bucket, database) => {
+      const there = new Set(await keysIn(bucket))
+      const { results } = await database.prepare(PICTURES).all()
+      const missing = results
+        .map(({ key }) => key)
+        .filter((key) => !there.has(key))
+      const found = missing.filter((key) => find.get(key))
+      console.log(
+        `Pictures missing: ${missing.length}, in this backup: ${found.length}`
+      )
+      if (!found.length) {
+        return
+      }
+      await confirm(`Put back ${found.length}?`)
+      for (const key of found) {
+        await bucket.put(key, find.get(key).content)
+      }
+      console.log(`Put back: ${found.length}`)
+    })
   },
   async down() {
     const db = openLocal()
@@ -245,7 +382,7 @@ const commands = {
         ? `Undo ${last}? It is the first, so every table and all local data goes.`
         : `Undo ${last}?`
     )
-    await save(db)
+    await saveLocal(db)
     change(db, () => {
       if (isFirst) {
         empty(db)
@@ -259,7 +396,7 @@ const commands = {
   async reset() {
     const db = openLocal()
     await confirm("Delete all local data and build the tables again?")
-    await save(db)
+    await saveLocal(db)
     change(db, () => empty(db))
     db.close()
     wrangler("apply")
@@ -277,7 +414,7 @@ const commands = {
     }
     const db = openLocal()
     await confirm(`Replace all local data with ${file}?`)
-    await save(db)
+    await saveLocal(db)
     const target = db.location()
     db.close()
     await putBack(source, target)
@@ -289,7 +426,10 @@ const run = commands[command]
 if (!run) {
   stop(`Usage: node scripts/db.mjs ${Object.keys(commands).join(" | ")}`)
 }
-if (values.remote && command !== "up" && command !== "status") {
+if (
+  values.remote &&
+  !["up", "status", "backup", "pictures"].includes(command)
+) {
   stop(
     `"${command}" is for the local database only. Correct the live one with a new migration, or go back in time: npx wrangler d1 time-travel --help`
   )

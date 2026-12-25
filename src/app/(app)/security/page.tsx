@@ -1,5 +1,8 @@
 import type { Metadata } from "next"
 
+import { EraseAccount } from "@/features/account/components/erase-account"
+import { OwnData } from "@/features/account/components/own-data"
+import { getAccountService } from "@/features/account/services"
 import { EmailSettings } from "@/features/auth/components/email-settings"
 import { OtherSessions } from "@/features/auth/components/other-sessions"
 import { PasskeySettings } from "@/features/auth/components/passkey-settings"
@@ -20,10 +23,11 @@ export const metadata: Metadata = { title: "Keselamatan" }
 export default async function SecurityPage() {
   const user = await requireUser("/security")
   const token = (await readSessionToken()) ?? ""
-  const [status, otherSessions, passkeys] = await Promise.all([
+  const [status, otherSessions, passkeys, ownedCircles] = await Promise.all([
     getSecondStepService().status(user),
     getAuthService().countOtherSessions(user.id, token),
     getPasskeyService().list(user),
+    getAccountService().listOwnedCircles(user),
   ])
   const hasSecondStep = status.apps.length > 0
 
@@ -34,7 +38,7 @@ export default async function SecurityPage() {
           Keselamatan
         </h1>
         <p className="text-muted-foreground">
-          Cara anda log masuk, dan siapa lagi yang sedang log masuk.
+          Cara anda log masuk, siapa lagi yang sedang log masuk, dan data anda.
         </p>
       </div>
       <SettingsTabs
@@ -97,6 +101,30 @@ export default async function SecurityPage() {
               >
                 <OtherSessions count={otherSessions} />
               </SettingsSection>
+            ),
+          },
+          {
+            id: "account",
+            title: "Akaun",
+            content: (
+              <>
+                <SettingsSection
+                  title="Data saya"
+                  description="Salinan profil, kenderaan, tugasan, acara, belanja dan gambar resit anda, serta yang anda tambah dalam circle."
+                >
+                  <OwnData />
+                </SettingsSection>
+                <SettingsSection
+                  title="Padam akaun"
+                  description="Tamatkan akaun ini dan padam semua yang milik anda."
+                >
+                  <EraseAccount
+                    {...ownedCircles}
+                    hasSecondStep={hasSecondStep}
+                    isSuperAdmin={user.isSuperAdmin}
+                  />
+                </SettingsSection>
+              </>
             ),
           },
         ]}

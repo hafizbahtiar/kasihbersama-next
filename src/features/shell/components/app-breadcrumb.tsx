@@ -48,6 +48,12 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
     const isList = pathname === "/vehicles"
     return [{ title: isList ? "Kenderaan saya" : "Kenderaan" }]
   }
+  if (pathname === "/system/users") {
+    return [{ title: "Pengguna" }]
+  }
+  if (pathname === "/system/circles") {
+    return [{ title: "Circle dipadam" }]
+  }
   if (pathname === "/system/ai") {
     return [{ title: "Model AI" }]
   }

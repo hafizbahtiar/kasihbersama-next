@@ -2,7 +2,12 @@
 
 import { useState } from "react"
 import { usePathname } from "next/navigation"
-import { DatabaseIcon, SparklesIcon } from "lucide-react"
+import {
+  ArchiveXIcon,
+  DatabaseIcon,
+  SparklesIcon,
+  UserCogIcon,
+} from "lucide-react"
 
 import { SidebarMenu } from "@/shared/components/ui/sidebar"
 
@@ -26,6 +31,12 @@ export function SystemNav() {
 
   return (
     <SidebarMenu>
+      <NavLink href="/system/users" icon={UserCogIcon} title="Pengguna" />
+      <NavLink
+        href="/system/circles"
+        icon={ArchiveXIcon}
+        title="Circle dipadam"
+      />
       <NavGroup
         icon={DatabaseIcon}
         title="Data"

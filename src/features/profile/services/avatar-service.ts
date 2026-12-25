@@ -56,6 +56,13 @@ export class AvatarService {
     await this.discard(user.avatarId)
   }
 
+  /** Unlike `remove`, a failure is told. Only for an account that is going too. */
+  async erase({ avatarId }: AuthUser) {
+    if (avatarId) {
+      await this.deps.files.delete(keyOf(avatarId))
+    }
+  }
+
   /** Undefined for a stranger, as for one that does not exist. */
   async read(viewer: AuthUser, avatarId: string) {
     return (await this.deps.repository.canSee(viewer.id, avatarId))

@@ -19,4 +19,15 @@ export class FileStore {
   async delete(key: string) {
     await this.bucket.delete(key)
   }
+
+  /** Everything in a folder. `folder` ends with a slash. */
+  async deleteAll(folder: string) {
+    let objects
+    do {
+      ;({ objects } = await this.bucket.list({ prefix: folder }))
+      if (objects.length) {
+        await this.bucket.delete(objects.map(({ key }) => key))
+      }
+    } while (objects.length)
+  }
 }

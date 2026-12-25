@@ -30,9 +30,9 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     question: "Bagaimana saya memadam akaun atau bertanya sesuatu?",
     answer: (
       <>
-        Tulis kepada{" "}
-        <TextLink href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</TextLink>{" "}
-        dari e-mel akaun anda.
+        Selepas log masuk, buka Keselamatan, bahagian Akaun, untuk memuat turun
+        data anda atau memadam akaun. Untuk soalan lain, tulis kepada{" "}
+        <TextLink href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</TextLink>.
       </>
     ),
   },

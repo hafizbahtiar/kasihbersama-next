@@ -142,6 +142,19 @@ test("a backup brings the pictures back too, even into an empty copy", async () 
   )
   assert.equal(extra.length, 0)
 
+  // Puts back one that is missing, but not one whose owner took it away.
+  await inBucket("new", (bucket) => bucket.delete("avatars/one"))
+  read("UPDATE users SET avatar_id = NULL", "new")
+  assert.match(
+    dbIn("new", "pictures", path, "--yes").output,
+    /missing: 0, in this backup: 0/
+  )
+  assert.deepEqual(await picturesIn("new"), [])
+  read("UPDATE users SET avatar_id = 'one'", "new")
+  assert.equal(dbIn("new", "pictures", path).status, 1)
+  assert.equal(dbIn("new", "pictures", path, "--yes").status, 0)
+  assert.deepEqual(await picturesIn("new"), [["avatars/one", "00ff07"]])
+
   // A backup made before pictures were saved says nothing about them.
   const before = new DatabaseSync(path)
   before.exec("DROP TABLE _files")

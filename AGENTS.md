@@ -361,6 +361,14 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   mengubahnya (`requireSuperAdmin` dalam service, `openSystemPage` pada halaman). Ia TIDAK PERNAH
   dipadam, hanya dinyahaktifkan (`is_active`), supaya rekod yang merujuknya kekal betul. Data asal
   datang daripada `npm run db:seed:system`, bukan migrasi.
+- Pengguna dan circle yang dipadam (`/system/users`, `/system/circles`) bukan senarai sistem. Super admin melihat
+  nama, e-mel dan status sahaja, tidak pernah isinya. Peranan pelaku disemak semula dalam SQL (`runsPlatform`).
+  Memadam circle terus bergantung pada `ON DELETE CASCADE`: jadual circle yang baharu mesti ada FK itu dan satu
+  row dalam `fillCircle` (`accounts.test.ts`), dan fail circle mesti berada dalam folder yang dipadam oleh `eraseCircle`.
+- Padam akaun dan "Data saya" ada dalam `src/features/account`. Jadual peribadi baharu mesti `ON DELETE CASCADE` daripada
+  `users` dan ditambah dalam `dataSections`; rujukan lain kepada orang (pencipta, pemegang tugasan) dikosongkan dalam
+  `erase`. Isi satu row dalam `fill` (`account.test.ts`): ujian itu mencari sisa orang itu dalam setiap jadual.
+  Gambar dipadam dahulu, kemudian akaun, supaya kegagalan boleh dicuba semula.
 - Satu log masuk = satu row `sessions`; token (cookie web, access dan refresh telefon) hidup
   dalam `session_tokens` sebagai hash. Refresh token yang datang semula selepas `used_at`
   bermakna dicuri: padam seluruh sesi.

@@ -89,6 +89,323 @@ baharu yang masuk selepas audit dicatat selepas jadual.
 
 ---
 
+## Semakan penuh kedua (25 Dis 2026 — selepas ciri baharu)
+
+**Skop:** semua `src/`, `scripts/`, config, schema/migration. Ciri baharu yang masuk selepas audit
+asal: bil/resit, e-Invois/LHDN, tax profile, bacaan resit AI, QR, reminders, avatar/R2, personal
+tasks, `/system/users`, `/system/circles`, `push-secrets`, `clean-build`. Ciri `lists` sudah
+dibuang.
+
+- **Branch:** `development` (HEAD `3f043ad` + edit aktif: `/system/users`, `/system/circles`, `clean-build`, `push-secrets`)
+- **Static check:** `npm run typecheck` ✅ · `npm run lint` ✅ · `npm test` ✅ **265/265**
+- **Keputusan:** 0 CRITICAL · 0 HIGH · **6 MEDIUM baharu (M15–M20)** · **24 LOW baharu (L26–L49)** — semua belum dibetulkan.
+- **Regresi:** tiada. Semua 31 fix audit asal masih utuh.
+
+| Severity | Baharu | ID |
+| --- | --- | --- |
+| MEDIUM | 6 | M15–M20 |
+| LOW | 24 | L26–L49 |
+
+### M15
+
+**Cache imej resit & avatar `immutable` setahun — revoke akses tak berkesan**
+
+- **Kategori:** potential loophole · **Severity:** MEDIUM · **Status:** belum dibetulkan
+- **Fail:** `src/app/receipts/[photoId]/route.ts:18`, `src/app/avatars/[avatarId]/route.ts:18`
+- **Isu:** `Cache-Control: private, max-age=31536000, immutable`; semakan `read`/`canSee` di pelayan hanya berlaku pada fetch pertama.
+- **Kesan:** ahli yang dikeluarkan dari circle, pengguna logout pada browser kongsi, atau gambar yang sudah dipadam masih dilayan dari cache browser hingga setahun tanpa hubungi server.
+- **Fix:** `private, no-store` untuk resit (atau `max-age=0, must-revalidate` + ETag); kurangkan/elak `immutable` untuk sumber yang aksesnya boleh ditarik balik.
+
+### M16
+
+**Mutasi task tiada rate limit**
+
+- **Kategori:** potential loophole · **Severity:** MEDIUM · **Status:** belum dibetulkan
+- **Fail:** `src/features/tasks/services/task-service.ts:138-381` (limiter hanya `add`/`addReceipt` `:113,:291`), `src/features/tasks/services/personal-task-service.ts:49-95`
+- **Isu:** `edit`, `complete`, `reopen`, `editPayment`, `removePayment` (dan personal equivalents) tiada limiter. `complete` juga tiada semakan `dueOn <= today`; task berulang boleh di-`complete` berulang kali dengan `seenDueOn` baharu.
+- **Kesan:** helper boleh flood `circle_events` (tetingkap 200) dan menolak history lain; `complete` berulang mencipta salinan selesai/rekod bayaran tanpa had, memintas had add 200/hari dan memesongkan jumlah perbelanjaan.
+- **Fix:** tambah `task:change:${user.id}` (contoh 500/hari) sebelum parse untuk semua mutasi dalam kedua-dua service; pertimbang tolak `complete` untuk bill bertarikh masa depan.
+
+### M17
+
+**`listEvents` salah klasifikasi history resit**
+
+- **Kategori:** potential loophole · **Severity:** MEDIUM · **Status:** belum dibetulkan
+- **Fail:** `src/features/circles/repositories/d1-circle-repository.ts:123-147`, `src/infrastructure/database/schema/circle.ts:141-143`
+- **Isu:** `isWork` glob `task_*`, `event_*`, `list_*` (ciri lists sudah dibuang) tetapi tiada `receipt_*`; aksi `receipt_*` masuk `otherEvents` yang dihadkan 200 bersama `role_changed`/`ownership_transferred`/`removed`.
+- **Kesan:** aktiviti resit yang banyak boleh menimbus history peranan daripada paparan.
+- **Fix:** tambah `receipt_*` dalam `isWork`, buang glob `list_*`.
+
+### M18
+
+**Satu authenticator rosak boleh pecahkan login TOTP**
+
+- **Kategori:** error · **Severity:** MEDIUM · **Status:** belum dibetulkan
+- **Fail:** `src/features/auth/services/second-step-service.ts:294-300`
+- **Isu:** `box.open(app.sealedSecret, secretContext(userId))` dalam loop tanpa try/catch.
+- **Kesan:** satu row rosak atau `DATA_KEY` lama throw sekali lalu batalkan keseluruhan semakan — 500 walaupun authenticator lain sah.
+- **Fix:** try/catch per authenticator, log dan teruskan loop; pulangkan ralat jelas hanya jika tiada satu pun boleh dibuka/disahkan.
+
+### M19
+
+**`max_tokens` AI hanya dihantar bila reasoning `off` + kiraan health batch**
+
+- **Kategori:** potential loophole · **Severity:** MEDIUM · **Status:** belum dibetulkan
+- **Fail:** `src/infrastructure/ai/openai-compatible.ts:50`, `src/features/tasks/services/receipt-reader.ts:55`, `src/features/system/services/ai-health.ts:44-78`
+- **Isu:** `max_tokens` (resit: 6000, health: 10) dan `temperature` hanya dihantar bila `reasoning === "off"`. Hampir semua model sentiasa berfikir (`models.ts`, `reasoning[0]` = `low`), jadi had output hilang. `checkAiModels` pula menghantar sehingga 5 panggilan berbayar (semua model) bagi satu kredit `ai:check` (100/hari).
+- **Kesan:** output runaway dibatasi hanya oleh timeout dan kuota; kos sebenar tidak dikira dengan betul.
+- **Fix:** kuatkuasa had output untuk model thinking (atau parameter yang diterima provider); kira had per panggilan model untuk health check.
+
+### M20
+
+**Erase circle padam fail R2 sebelum semakan peranan SQL**
+
+- **Kategori:** potential loophole · **Severity:** MEDIUM · **Status:** belum dibetulkan
+- **Fail:** `src/features/system/services/deleted-circle-service.ts:24-36`, `src/features/tasks/services/receipt-photos.ts:83-86`, `src/features/system/repositories/d1-deleted-circle-repository.ts:29-41`
+- **Isu:** `eraseCircle()` (R2 `deleteAll`) dijalankan sebelum `repository.erase()` yang recheck `runsPlatform` dalam SQL dan padam row. Tiada audit/typed confirmation/rate limit.
+- **Kesan:** peranan super admin dicabut di tengah jalan (atau DB gagal) → semua gambar circle hilang tetapi circle masih disenarai; tiada rekod siapa yang memadam.
+- **Fix:** lakukan guarded DB delete dahulu (`.returning()`), kemudian padam folder; tulis audit row di luar circle; tambah pengesahan eksplisit.
+
+### L26
+
+**Tax profile decrypt semua ke payload RSC `/profile`**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/app/(app)/profile/page.tsx:29`, `src/features/profile/services/tax-profile-service.ts:40-50`
+- **Isu:** `list(user)` decrypt semua `sealed` (TIN + `idNumber`) dan menghantar `TaxProfile[]` penuh ke komponen client untuk semua tab; `idNumber` tidak dipaparkan dalam jadual.
+- **Kesan:** plaintext TIN/nombor pengenalan berada dalam payload RSC/browser setiap kali `/profile` dibuka walaupun tab e-Invoice tidak dibuka (risiko pada peranti kongsi/extension).
+- **Fix:** hantar versi bertopeng; buka/decrypt nilai penuh atas permintaan (edit/copy) melalui action.
+
+### L27
+
+**Decrypt tax profile gagal tetapi `checkedAt` dikekalkan**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/profile/services/tax-profile-service.ts:85-95,156-164`
+- **Isu:** `open()` menelan kegagalan decrypt dan pulangkan kosong; `checkedAt` dikekalkan; `check()` early-return bila `checkedAt` ada. `logError` juga log cause parse.
+- **Kesan:** selepas `DATA_KEY` bertukar/row rosak, UI nampak "disemak" dengan nombor kosong dan pengguna tidak boleh semak semula.
+- **Fix:** kosongkan/tanda `checkedAt` bila decrypt gagal dan benarkan `check()` berjalan; log mesej tetap tanpa butiran.
+
+### L28
+
+**`saveOnce` anggap sebarang conflict `UNIQUE *.id` sebagai berjaya**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/infrastructure/database/save-once.ts:5-14`, `src/features/profile/services/tax-profile-service.ts:53-66`, `src/features/tasks/repositories/d1-task-repository.ts:127-151` (juga add person/event/circle)
+- **Isu:** `newId` daripada client yang berlanggar dengan row orang lain menyebabkan insert gagal, tetapi `saveOnce` pulangkan `saved = true`; service tidak menyemak row milik user wujud.
+- **Kesan:** action melapor berjaya tanpa menulis apa-apa (no-op senyap; oracle kecil untuk UUID). Retry dengan id sendiri tetapi data berbeza juga senyap.
+- **Fix:** selepas `saveOnce`, sahkan row milik user dengan id itu wujud; jika tidak, throw `changed`/konflik.
+
+### L29
+
+**Tax profile join alamat tanpa owner predicate**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/profile/repositories/d1-tax-profile-repository.ts:36,89-94`, `src/infrastructure/database/schema/personal.ts:108`
+- **Isu:** `list()` left-join `addresses` hanya ikut id; laluan tulis `ownAddress()` selamat, tetapi baris lama/direct SQL boleh memautkan alamat pengguna lain dan `list()` akan memaparkannya.
+- **Fix:** tambah `addresses.user_id = taxProfiles.user_id` pada join; kuatkuasa pemilikan di DB (composite key/trigger) jika perlu.
+
+### L30
+
+**Rename authenticator/passkey tanpa proof & tanpa owner notice**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/auth/actions/second-step-actions.ts:40-44`, `src/features/auth/actions/passkey-actions.ts:54-57`
+- **Isu:** hanya `requireUser`; AGENTS menyenaraikan dua pengecualian sahaja (tambah passkey recent-login, log keluar tempat lain).
+- **Kesan:** sesi dicuri boleh menamakan semula peranti mangsa (contoh menyamar passkey penyerang) tanpa password/2FA dan tanpa amaran e-mel.
+- **Fix:** guna `change(password, …)`/`confirmProof` + `tellOwner`, atau dokumen sebagai pengecualian kosmetik.
+
+### L31
+
+**Restore akaun unverified hantar e-mel ke alamat belum disahkan**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/system/services/account-service.ts:53-56`, `src/features/system/repositories/d1-account-repository.ts:77-80`
+- **Isu:** akaun unverified yang digantung dipetakan sebagai `"suspended"` (bukan `"unverified"`), jadi laluan restore tidak skip `tell()`.
+- **Kesan:** e-mel "Akaun anda dipulihkan" dihantar ke alamat yang tidak pernah disahkan (mungkin milik orang lain).
+- **Fix:** dedahkan `emailVerifiedAt`/`isEmailVerified` dan guard `tell()` dalam kedua-dua suspend dan restore.
+
+### L32
+
+**Suspend/erase super admin tiada rate limit/audit/pengesahan**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/system/actions/account-actions.ts:9-24`, `src/features/system/services/deleted-circle-service.ts:24-36`, `src/features/system/repositories/d1-deleted-circle-repository.ts:34-46`
+- **Isu:** tindakan super admin (suspend akaun, erase circle) tiada had kadar, tiada audit, tiada pengesahan taip nama.
+- **Kesan:** sesi super admin dicuri boleh memadam data secara pukal dengan satu klik tanpa jejak.
+- **Fix:** tambah typed confirmation untuk erase, audit log, dan rate limit.
+
+### L33
+
+**`reopen`/`editPayment` bill tak simetri dengan `removePayment`**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/tasks/services/task-service.ts:262-280,324-336`
+- **Isu:** mana-mana helper boleh `reopen` bill (padam `paidOn`/`completedAt`; hanya dihalang jika ada gambar) dan `editPayment` bill orang lain (`mustManage` hanya untuk `isReceipt`), sedangkan `removePayment`/`remove` guna `mustManage`. Komen `:321` kata "paid bill by anyone who does tasks".
+- **Kesan:** caregiver boleh ubah jumlah/tarikh bayaran bill orang lain atau reopen untuk buang bayaran dari jumlah perbelanjaan (tetapi tak boleh padam bill).
+- **Fix:** jika tidak disengajakan, guna `mustManage` untuk reopen bill/paid bill; jika ya, dokumen dengan jelas.
+
+### L34
+
+**Guard optimistik tidak lengkap (task `isUnchanged` + event `seen`)**
+
+- **Kategori:** potential error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/tasks/repositories/d1-task-repository.ts:231-243`, `src/features/tasks/repositories/d1-personal-task-repository.ts:146-155`, `src/features/calendar/services/event-service.ts:95-135`, `src/features/calendar/repositories/d1-event-repository.ts:109-149`
+- **Isu:** `isUnchanged` task tak cover `title`, `personId`, `dueAt`, `repeat`, `weekdays`, `repeatFrom`, `isReceipt`. Event personal abaikan `seen`; event family hanya banding `seen` dalam JS sebelum update tanpa guard SQL.
+- **Kesan:** edit serentak boleh saling tindih/scrape; `nextDueOn` dikira dari peraturan ulangan yang basi.
+- **Fix:** masukkan semua medan mutable (atau version column) dalam syarat SQL; hantar `seen` ke dalam condition update event.
+
+### L35
+
+**Index `paid_on` tiada untuk task/personal task**
+
+- **Kategori:** potential error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/infrastructure/database/schema/task.ts:166-171,198`, `src/features/tasks/repositories/d1-task-repository.ts:71-79`
+- **Isu:** `listPayments`/reminders tapis `(circle_id, paid_on BETWEEN …)` / `(owner_id, paid_on …)` dan order `paid_on`; index hanya pada `completed_at`.
+- **Kesan:** full scan semua task circle/owner setiap paparan bayaran; kos D1 naik dengan history resit.
+- **Fix:** tambah index `tasks(circle_id, paid_on)` dan `personal_tasks(owner_id, paid_on)`.
+
+### L36
+
+**Upload resit hanya semak 3 bait JPEG + saiz**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/shared/lib/read-jpeg.ts:8-17`, `src/features/tasks/services/receipt-photos.ts:94-112`
+- **Isu:** hanya `FF D8 FF` dan `size <= 2_500_000`; tiada semakan dimensi SOF/piksel; client resize boleh di-bypass dengan memanggil action terus.
+- **Kesan:** JPEG "decompression bomb" atau polyglot disimpan verbatim dan dihantar kepada ahli lain; browser viewer decode piksel tanpa had.
+- **Fix:** parse SOF dan had piksel (atau re-encode server-side); sahkan struktur JPEG.
+
+### L37
+
+**`discardUnused` telan kegagalan delete R2**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/tasks/services/receipt-photos.ts:66-81`
+- **Isu:** kegagalan `files.delete` ditangkap dan hanya di-log; tiada retry/cleanup kecuali `eraseCircle` super admin.
+- **Kesan:** fail lama/orphan kekal dalam bucket selamanya.
+- **Fix:** rekod untuk retry/cleanup; atau gagal dengan jelas dan log boleh tindakan.
+
+### L38
+
+**Rate limit selepas `readJpeg`**
+
+- **Kategori:** potential vulnerable · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/tasks/services/receipt-reader.ts:33-51`, `src/features/tasks/services/receipt-photos.ts:94-106`
+- **Isu:** `readJpeg` membaca sampai 2.5 MB ke memori sebelum limiter; request tidak sah/terlalu besar tidak menggunakan kuota.
+- **Kesan:** pengguna berdaftar boleh habiskan CPU/memori dengan payload berulang tanpa sentuh bucket rate limit.
+- **Fix:** semak limiter sebelum `readJpeg` (atau pre-check saiz/header dahulu).
+
+### L39
+
+**`parseItems` coercion jenis + map sebelum had saiz**
+
+- **Kategori:** potential error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/tasks/lib/receipt-items.ts:21-47`
+- **Isu:** `String(raw.name ?? "")` dan `asNumber(raw.quantity) || "1"`; nama objek jadi `"[object Object]"`, kuantiti numerik jadi `1`; seluruh array di-map/filter sebelum cek `MAX_ITEMS`.
+- **Fix:** `typeof` ketat untuk setiap medan; hadkan panjang array mentah sebelum map/filter.
+
+### L40
+
+**`recordChanges([])` throw `rows[0].id`**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/circles/repositories/record-change.ts:73-74`
+- **Isu:** senarai kosong menyebabkan `TypeError`; kontrak repo patut pulangkan `false` tanpa write.
+- **Fix:** `if (!changes.length) return false`.
+
+### L41
+
+**`postcode.update` race check-then-update**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan (residu M13)
+- **Fail:** `src/features/system/repositories/d1-postcode-repository.ts:47-68`
+- **Isu:** `SELECT` semakan konflik kemudian `UPDATE` tanpa transaksi; dua super admin serentak → satu kena unique constraint mentah (`internal`).
+- **Fix:** gunakan `UPDATE OR IGNORE … RETURNING` atau tangkap unique → `"taken"`.
+
+### L42
+
+**Reminders dalam root layout terlalu berat**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/app/(app)/layout.tsx:18-26,53-55`, `src/features/reminders/services/index.ts:25-42`
+- **Isu:** setiap render halaman berdaftar memanggil `list`/`listPayments` penuh untuk setiap circle + personal tasks/events/vehicles/resit (3N+5 query, membawa JSON `details`/`items`, history tak terhad).
+- **Kesan:** kos D1 per page load; amplifikasi/DoS murah.
+- **Fix:** query sempit khusus reminders (kolum terpilih + julat tarikh) dan/atau state per-user/pengiraan lazy.
+
+### L43
+
+**Bell reminders basi sehingga `visibilitychange` + jam client**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/reminders/components/reminder-bell.tsx:34,50-56`
+- **Isu:** hanya refresh pada `visibilitychange`; halaman terbuka merentas tengah malam kekal basi; banding `Date.now()` client dengan `asOf` server (bergantung jam peranti).
+- **Fix:** timer ke sempadan hari Malaysia seterusnya (atau refresh berkala bila visible); jangan guna jam client untuk kestabilan.
+
+### L44
+
+**Privacy tak sebut had panggilan AI & LHDN dalam "Pihak ketiga"**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/features/website/components/privacy-article.tsx:165-183`, `AGENTS.md:275`
+- **Isu:** AGENTS mewajibkan "Setiap panggilan ada had, dan dasar privasi mesti menyebutnya", tetapi privacy tiada had (resit 20/user+300/hari, LHDN 10/user+50/min, health 100/hari); LHDN disebut dalam bullet profil tetapi tiada dalam senarai "Pihak ketiga".
+- **Fix:** tambah had panggilan dan LHDN sebagai pihak ketiga.
+
+### L45
+
+**`clean-build.mjs` buta symlink & env shell**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `scripts/clean-build.mjs:29-39`
+- **Isu:** `Dirent.isFile()` false untuk symlink (tak di-scan/padam); `writeFileSync(copied)` ikut symlink; sekadar scan nilai dari `.env*`/`.dev.vars*` tempatan, bukan env CI/shell.
+- **Fix:** guna `lstat`/tolak atau padam symlink; sertakan nama secret dari `process.env` atau fail closed.
+
+### L46
+
+**`seed-superadmin` hantar SQL (termasuk hash Argon2) melalui `--command` argv**
+
+- **Kategori:** potential vulnerable · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `scripts/seed-superadmin.mjs:33-45,73-77`
+- **Isu:** SQL dihantar sebagai argumen `--command` — kelihatan dalam `ps` pengguna tempatan lain; semakan e-mel hanya `includes("@")`.
+- **Fix:** tulis SQL ke fail sementara `0600` dan guna `--file` (atau stdin); validasi e-mel/nama seperti app.
+
+### L47
+
+**`MYINVOIS_API_URL` tiada dalam push-secrets/wrangler vars**
+
+- **Kategori:** error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/infrastructure/lhdn/index.ts:19-34`, `scripts/push-secrets.mjs:9-14`, `.env.example:20`, `wrangler.jsonc`
+- **Isu:** production baca `MYINVOIS_API_URL` dari Cloudflare env, tetapi ia tiada dalam allow-list `push-secrets` atau `vars`; nilai sandbox dalam `.env` tidak sampai ke Worker.
+- **Kesan:** sandbox keys di production akan memanggil endpoint LHDN production (default).
+- **Fix:** tambah `MYINVOIS_API_URL` ke allow-list/vars (atau check-deploy beri amaran).
+
+### L48
+
+**ZDR AI tidak dikuatkuasa secara struktur; nama penerima hard-coded**
+
+- **Kategori:** potential loophole · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/infrastructure/ai/index.ts:13-31`, `src/infrastructure/ai/models.ts:20-23`, `src/features/website/components/privacy-article.tsx:170-171`, `src/features/tasks/components/receipt-form.tsx`
+- **Isu:** komen "index.ts insists on ZDR" tetapi `PROVIDERS` hanya map kilang; provider baharu boleh lupa header `x-cmd-zdr`. Teks consent/privacy hard-code "CommandCode" walaupun provider/model datang dari `ai_settings`.
+- **Kesan:** provider baharu mungkin menyimpan/melatih data; mesej persetujuan menamakan penerima salah.
+- **Fix:** wajibkan kontrak `noStore`/header dalam provider; ambil nama penerima dari konfigurasi.
+
+### L49
+
+**`ai_settings` tiada CHECK/audit**
+
+- **Kategori:** potential error · **Severity:** LOW · **Status:** belum dibetulkan
+- **Fail:** `src/infrastructure/database/schema/system.ts:120-126`
+- **Isu:** tiada CHECK untuk `is_active`/`provider`/`model`/`reasoning`; tiada `updated_at`/audit. Code re-validate masa baca/tulis, jadi write semasa selamat.
+- **Fix:** tambah CHECK dan lajur audit.
+
+**Disahkan OK (semakan kedua):** 265 test lulus; tiada regresi fix lama; semua actions guna
+`requireUser`; page guna `requireUser`/`openSection`/`openSystemPage`; tenant/owner scoping dan
+`holds`/`runsPlatform` dalam SQL; tax profile AES-GCM AAD + `ownAddress` + had 5; AI key env sahaja,
+hanya gambar + prompt tetap bila butang ditekan, jawapan divalidasi field-by-field; tiada SSRF
+(LHDN/AI/QR host tetap); wang integer sen + CHECK; SQL parameterized; `push-secrets` guna stdin JSON;
+photo/avatar routes semak sesi + pemilikan; email escape + redirect selamat; tiada sink XSS baharu.
+
+---
+
 ## Ringkasan
 
 | Severity | Jumlah |
@@ -98,6 +415,8 @@ baharu yang masuk selepas audit dicatat selepas jadual.
 | MEDIUM | 14 |
 | LOW | 25 |
 | INFO | 6 |
+
+> Jadual ini untuk audit asal. **Semakan penuh kedua (di atas)** menambah **6 MEDIUM (M15–M20)** + **24 LOW (L26–L49)** baharu untuk ciri yang masuk kemudian.
 
 **Penilaian keseluruhan:** tiada kelemahan CRITICAL/HIGH yang boleh dieksploit terus. Asas keselamatan kukuh — tenant scoping, `recordChange()` + `holds()`, composite FK, Argon2id, token hashing, AES-GCM secret box, dan WebAuthn verification semuanya dilaksanakan dengan betul. Isu utama tertumpu pada:
 
@@ -579,4 +898,4 @@ Ciri yang masuk selepas audit asal turut disemak — tiada CRITICAL/HIGH.
 - **Open redirect / CSRF / XSS:** `pathAfterLogin` (`auth/lib/redirect.ts:11-24`) tolak origin luar, `//`, backslash tricks; tiada route handler/GET mutation; semua `<form>` guna `method="post"`; tiada sink user-controlled (`dangerouslySetInnerHTML` hanya tema constant), mail HTML escape `&<>"`, token tidak disimpan localStorage.
 - **Secrets & scripts:** `.env*` (kecuali `.env.example`), `CREDENTIALS.md`, `backups/` di-gitignore dan tidak tracked; `db.mjs` guna spawn arg-array, backup 0700/0600, `:remote` hanya untuk `up`/`status`.
 - **Caching:** tiada `revalidatePath`/ISR/`cacheComponents`; private pages depend `cookies()`/`requireUser` → dynamic; prerender manifest hanya public/auth pages.
-- **Tests:** 212 test lulus (auth, second-step, passkey, calendar, shifts, vehicles, schema, rate limiter, log error, lists, avatar, personal task, network, db script).
+- **Tests:** 265 test lulus (auth, second-step, passkey, calendar, shifts, vehicles, schema, rate limiter, log error, avatar, personal task, network, db script, receipts, e-invoice, tax profile, AI, accounts).

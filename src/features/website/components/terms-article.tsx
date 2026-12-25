@@ -9,7 +9,7 @@ export function TermsArticle() {
         <h1 className="font-heading text-3xl font-semibold tracking-tight text-foreground">
           Terma penggunaan
         </h1>
-        <p>Kemas kini terakhir: 9 September 2026</p>
+        <p>Kemas kini terakhir: 25 Disember 2026</p>
       </header>
 
       <p>
@@ -22,8 +22,22 @@ export function TermsArticle() {
           Apa ini, dan apa bukan
         </h2>
         <p>
-          Kasih Bersama ialah alat untuk keluarga mengurus hal bersama: tugasan
-          dan kalendar dalam satu tempat.
+          Kasih Bersama ialah alat untuk keluarga mengurus hal bersama dan hal
+          sendiri: tugasan, bil dan belanja, kalendar serta kenderaan.
+        </p>
+        <p>
+          Ia merekod bayaran, bukan membuatnya: anda tetap membayar melalui bank
+          atau kedai. Ia juga tidak mengeluarkan e-Invois. Rekod dan kiraannya
+          bukan nasihat cukai atau kewangan.
+        </p>
+        <p>
+          Peringatan muncul di dalam aplikasi sahaja, dan bergantung pada tarikh
+          yang anda isi. Anda masih bertanggungjawab membayar bil, cukai jalan
+          dan insurans pada masanya.
+        </p>
+        <p>
+          Bacaan resit oleh AI boleh silap. Semak setiap jumlah dan butiran
+          sebelum menyimpannya.
         </p>
         <p className="text-foreground">
           Ia bukan alat perubatan. Ia tidak mendiagnosis, merawat, atau
@@ -43,8 +57,15 @@ export function TermsArticle() {
         </p>
         <p>
           Jaga kata laluan anda. Beritahu kami jika akaun dibuka tanpa
-          kebenaran. Jangan cuba akses profil yang anda tidak dijemput
-          kepadanya.
+          kebenaran. Jangan cuba membuka circle atau akaun yang bukan untuk
+          anda, mengganggu perkhidmatan ini, atau menggunakannya untuk menipu
+          atau menyusahkan orang lain.
+        </p>
+        <p>
+          Kami boleh menggantung akaun yang melanggar terma ini. Anda dilog
+          keluar dan tidak boleh log masuk, tetapi data anda tidak dipadam. Kami
+          memberitahu anda melalui e-mel, dan anda boleh menghubungi kami jika
+          ia satu kesilapan.
         </p>
       </section>
 
@@ -53,15 +74,21 @@ export function TermsArticle() {
           Data anda
         </h2>
         <p>
-          Rekod yang anda masukkan kekal milik keluarga. Kami memprosesnya hanya
-          untuk menyediakan perkhidmatan. Lihat{" "}
+          Rekod yang anda masukkan kekal milik anda dan keluarga. Kami
+          memprosesnya hanya untuk menyediakan perkhidmatan. Masukkan maklumat
+          atau gambar orang lain hanya jika anda berhak berbuat demikian. Ahli
+          circle melihat apa yang dikongsi di situ.
+        </p>
+        <p>
+          Circle yang dipadam pemiliknya tidak boleh dibuka lagi. Datanya
+          dipadam terus apabila pemilik memintanya. Lihat{" "}
           <Link
             href="/privacy"
             className="font-medium text-primary underline underline-offset-4 dark:text-foreground"
           >
             dasar privasi
           </Link>{" "}
-          untuk hak eksport dan padam.
+          untuk cara memuat turun data atau memadam akaun.
         </p>
       </section>
 

@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60_000
 
 type Dependencies = {
   repository: PhotoRepository
-  files: Pick<FileStore, "put" | "read" | "delete">
+  files: Pick<FileStore, "put" | "read" | "delete" | "deleteAll">
   limiter: {
     allow(key: string, limit: number, windowMs: number): Promise<boolean>
   }
@@ -22,10 +22,12 @@ type Dependencies = {
  * A folder for each circle or person, so all of one can be found or deleted at
  * once. Not by month: a payment's date can be corrected, a file cannot move.
  */
-const keyOf = (owner: PhotoOwner, photoId: string) =>
+const folderOf = (owner: PhotoOwner) =>
   "circleId" in owner
-    ? `receipts/circles/${owner.circleId}/${photoId}.jpg`
-    : `receipts/users/${owner.userId}/${photoId}.jpg`
+    ? `receipts/circles/${owner.circleId}/`
+    : `receipts/users/${owner.userId}/`
+const keyOf = (owner: PhotoOwner, photoId: string) =>
+  `${folderOf(owner)}${photoId}.jpg`
 
 /** The pictures of receipts. Each has its own id, so a browser may keep it. */
 export class ReceiptPhotos {
@@ -76,6 +78,16 @@ export class ReceiptPhotos {
     } catch (cause) {
       logError(`Receipt pictures ${ids.join(", ")} may still be stored:`, cause)
     }
+  }
+
+  /** Also those no payment has, left by a failure. Only for a deleted circle. */
+  async eraseCircle(circleId: string) {
+    await this.deps.files.deleteAll(folderOf({ circleId }))
+  }
+
+  /** Those of nobody but them. Only for an account that is going too. */
+  async eraseUser(userId: string) {
+    await this.deps.files.deleteAll(folderOf({ userId }))
   }
 
   /** Undefined for a stranger, as for one that does not exist. */

@@ -12,5 +12,12 @@ export const memoryPhotos = (db: Database, files: Map<string, ArrayBuffer>) =>
       put: async (key, content) => void files.set(key, content),
       read: async (key) => files.get(key) as never,
       delete: async (key) => void files.delete(key),
+      deleteAll: async (folder) => {
+        for (const key of [...files.keys()]) {
+          if (key.startsWith(folder)) {
+            files.delete(key)
+          }
+        }
+      },
     },
   })
