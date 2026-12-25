@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import { personalTasks } from "../../../infrastructure/database/schema/index.ts"
 import type { Task } from "../types/task.ts"
 import type {
@@ -48,8 +49,10 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
     }))
   }
 
-  async add(ownerId: string, fields: PersonalTaskFields) {
-    await this.db.insert(personalTasks).values({ ownerId, ...fields })
+  async add(ownerId: string, fields: PersonalTaskFields, id: string) {
+    await saveOnce(async () => {
+      await this.db.insert(personalTasks).values({ id, ownerId, ...fields })
+    }, undefined)
   }
 
   async update(ownerId: string, task: Task, change: PersonalTaskChange) {

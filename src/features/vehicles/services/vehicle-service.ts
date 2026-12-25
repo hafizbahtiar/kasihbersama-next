@@ -6,6 +6,7 @@ import {
 } from "../../../infrastructure/database/schema/index.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
@@ -98,10 +99,17 @@ export class VehicleService {
     }
   }
 
-  async add(user: AuthUser, raw: unknown) {
+  /** `newId`: see `asNewId`. */
+  async add(user: AuthUser, raw: unknown, newId?: unknown) {
+    const id = asNewId(newId)
     const input = await this.parse(raw)
-    await this.checkNumbers(user, input)
-    return this.deps.repository.add(user.id, input)
+    // Sent again: its own numbers would look taken.
+    if ((await this.listOwn(user)).some((vehicle) => vehicle.id === id)) {
+      return id
+    }
+    await this.checkNumbers(user, input, id)
+    await this.deps.repository.add(user.id, input, id)
+    return id
   }
 
   async edit(user: AuthUser, vehicleId: unknown, raw: unknown) {
@@ -114,7 +122,7 @@ export class VehicleService {
       input.plate !== vehicle.plate ||
       input.chassisNumber !== vehicle.chassisNumber
     ) {
-      await this.checkNumbers(user, input, vehicle)
+      await this.checkNumbers(user, input, vehicle.id, vehicle)
     }
     await this.deps.repository.update(vehicle.id, input)
   }
@@ -127,12 +135,13 @@ export class VehicleService {
   private async checkNumbers(
     user: AuthUser,
     { plate, chassisNumber }: VehicleInput,
+    id: string,
     editing?: Vehicle
   ) {
     await this.limit(`vehicle:add:${user.id}`, 30)
     const own = (await this.deps.repository.listOwned(user.id)).find(
       (vehicle) =>
-        vehicle.id !== editing?.id &&
+        vehicle.id !== id &&
         (vehicle.plate === plate ||
           (chassisNumber !== null && vehicle.chassisNumber === chassisNumber))
     )
@@ -201,11 +210,17 @@ export class VehicleService {
     await this.deps.repository.share(vehicle, circle.id, level)
   }
 
-  async addService(user: AuthUser, vehicleId: unknown, raw: unknown) {
+  /** `newId`: see `asNewId`. */
+  async addService(
+    user: AuthUser,
+    vehicleId: unknown,
+    raw: unknown,
+    newId?: unknown
+  ) {
     const { id } = await this.findOwn(user, vehicleId)
     const input = parseService(raw)
     await this.limit(`vehicle:service:${user.id}`, 200)
-    await this.deps.repository.addService(id, input)
+    await this.deps.repository.addService(id, input, asNewId(newId))
   }
 
   async editService(
@@ -347,8 +362,16 @@ function parseDate(value: unknown) {
   return value
 }
 
-function parseKm(value: unknown) {
+/** As typed, without the commas in "85,000". "180,50" stays, and is refused. */
+const asNumber = (value: unknown) => {
   const text = asId(value).trim()
+  return /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(text)
+    ? text.replaceAll(",", "")
+    : text
+}
+
+function parseKm(value: unknown) {
+  const text = asNumber(value)
   if (!text) {
     return null
   }
@@ -362,7 +385,7 @@ function parseKm(value: unknown) {
 }
 
 function parseCost(value: unknown) {
-  const text = asId(value).trim()
+  const text = asNumber(value)
   if (!text) {
     return null
   }
@@ -414,7 +437,7 @@ function parseYear(value: unknown) {
 }
 
 function parseEngineCc(value: unknown) {
-  const text = asId(value).trim()
+  const text = asNumber(value)
   if (!text) {
     return null
   }

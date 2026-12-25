@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import {
   circleMembers,
   circles,
@@ -191,10 +192,10 @@ export class D1VehicleRepository implements VehicleRepository {
       .where(eq(vehicleShares.vehicleId, vehicleId))
   }
 
-  async add(ownerId: string, vehicle: StoredVehicle) {
-    const id = crypto.randomUUID()
-    await this.db.insert(vehicles).values({ id, ownerId, ...vehicle })
-    return id
+  async add(ownerId: string, vehicle: StoredVehicle, id: string) {
+    await saveOnce(async () => {
+      await this.db.insert(vehicles).values({ id, ownerId, ...vehicle })
+    }, undefined)
   }
 
   async listCatalogIds(id: string) {
@@ -252,8 +253,16 @@ export class D1VehicleRepository implements VehicleRepository {
       })
   }
 
-  async addService(vehicleId: string, service: VehicleServiceInput) {
-    await this.db.insert(vehicleServices).values({ vehicleId, ...service })
+  async addService(
+    vehicleId: string,
+    service: VehicleServiceInput,
+    id: string
+  ) {
+    await saveOnce(async () => {
+      await this.db
+        .insert(vehicleServices)
+        .values({ id, vehicleId, ...service })
+    }, undefined)
   }
 
   async updateService(

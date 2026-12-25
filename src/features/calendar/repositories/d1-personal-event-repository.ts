@@ -1,6 +1,7 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import { personalEvents } from "../../../infrastructure/database/schema/index.ts"
 import type { FamilyEventInput } from "../types/calendar.ts"
 import type { PersonalEventRepository } from "./personal-event-repository.ts"
@@ -42,8 +43,10 @@ export class D1PersonalEventRepository implements PersonalEventRepository {
       )
   }
 
-  async add(ownerId: string, input: FamilyEventInput) {
-    await this.db.insert(personalEvents).values({ ownerId, ...input })
+  async add(ownerId: string, input: FamilyEventInput, id: string) {
+    await saveOnce(async () => {
+      await this.db.insert(personalEvents).values({ id, ownerId, ...input })
+    }, undefined)
   }
 
   async update(ownerId: string, id: string, input: FamilyEventInput) {

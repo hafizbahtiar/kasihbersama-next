@@ -19,7 +19,9 @@ export interface EventRepository {
   add(
     actors: MemberRef[],
     input: FamilyEventInput,
-    subject: string
+    subject: string,
+    /** Of the one in the first circle. As in `TaskRepository`. */
+    id?: string
   ): Promise<boolean>
   update(changes: EventChange[], input: FamilyEventInput): Promise<boolean>
   remove(changes: EventChange[]): Promise<boolean>

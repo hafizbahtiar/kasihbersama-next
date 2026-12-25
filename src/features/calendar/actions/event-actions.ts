@@ -11,15 +11,23 @@ import type { EventId, FamilyEventInput } from "../types/calendar"
 /** Without a circle, only the person themself sees it. */
 export async function addEventAction(
   circleIds: string[],
-  input: FamilyEventInput
+  input: FamilyEventInput,
+  newId: string
 ) {
   const user = await requireUser("/calendar")
-  return toActionResult(() => getEventService().add(user, circleIds, input))
+  return toActionResult(() =>
+    getEventService().add(user, circleIds, input, newId)
+  )
 }
 
-export async function editEventAction(ids: EventId[], input: FamilyEventInput) {
+/** `seen`: the event before the form changed it. */
+export async function editEventAction(
+  ids: EventId[],
+  input: FamilyEventInput,
+  seen: FamilyEventInput
+) {
   const user = await requireUser("/calendar")
-  return toActionResult(() => getEventService().edit(user, ids, input))
+  return toActionResult(() => getEventService().edit(user, ids, input, seen))
 }
 
 export async function removeEventAction(ids: EventId[]) {

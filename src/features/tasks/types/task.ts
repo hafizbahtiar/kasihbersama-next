@@ -42,7 +42,7 @@ export type TaskInput = Pick<
 >
 
 /** What a form showed, so saving it cannot undo what someone did meanwhile. */
-export type SeenTask = Pick<Task, "assigneeId" | "dueOn">
+export type SeenTask = TaskInput
 
 /** A circle a task can be in, with who it can be for and who can do it. */
 export type TaskPlace = {

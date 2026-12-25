@@ -169,7 +169,7 @@ export function ServicesTable({
               await unwrap(
                 editing
                   ? editServiceAction(vehicleId, editing.id, input)
-                  : addServiceAction(vehicleId, input)
+                  : addServiceAction(vehicleId, input, crypto.randomUUID())
               )
               close()
               router.refresh()
@@ -222,7 +222,7 @@ function ServiceFields({ service }: { service?: VehicleService }) {
         name="mileage"
         inputMode="numeric"
         defaultValue={service?.mileageKm?.toString()}
-        maxLength={7}
+        maxLength={9}
       />
       <TextField
         label="Bengkel (pilihan)"
@@ -239,7 +239,7 @@ function ServiceFields({ service }: { service?: VehicleService }) {
             ? undefined
             : (service.costSen / 100).toFixed(2)
         }
-        maxLength={9}
+        maxLength={10}
       />
       <TextField
         label="Nota (pilihan)"
@@ -258,7 +258,7 @@ function ServiceFields({ service }: { service?: VehicleService }) {
         name="nextMileage"
         inputMode="numeric"
         defaultValue={service?.nextMileageKm?.toString()}
-        maxLength={7}
+        maxLength={9}
       />
     </>
   )

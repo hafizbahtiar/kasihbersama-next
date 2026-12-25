@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import {
   persons,
   users,
@@ -34,19 +35,26 @@ export class D1PersonRepository implements PersonRepository {
       .orderBy(asc(persons.createdAt))
   }
 
-  async add(actor: MemberRef, { fullName, linkedUserId }: PersonInput) {
+  async add(
+    actor: MemberRef,
+    { fullName, linkedUserId }: PersonInput,
+    id = crypto.randomUUID() as string
+  ) {
     const { circleId, userId: actorId } = actor
-    const id = crypto.randomUUID()
-    return recordChange(
-      this.db,
-      { circleId, actorId, action: "person_added", subject: fullName },
-      sql`${holds(actor)} and ${this.isFree(circleId, linkedUserId, id)}`,
-      (recorded) => [
-        this.db.insert(persons).select(sql`
+    return saveOnce(
+      () =>
+        recordChange(
+          this.db,
+          { circleId, actorId, action: "person_added", subject: fullName },
+          sql`${holds(actor)} and ${this.isFree(circleId, linkedUserId, id)}`,
+          (recorded) => [
+            this.db.insert(persons).select(sql`
           select ${id}, ${circleId}, ${fullName}, ${linkedUserId},
             ${Date.now()}, null
           where ${recorded}`),
-      ]
+          ]
+        ),
+      true
     )
   }
 

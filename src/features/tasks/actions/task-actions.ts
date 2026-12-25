@@ -16,8 +16,12 @@ async function run<T>(
   return toActionResult(() => work(getTaskService(), user))
 }
 
-export async function addTaskAction(circleId: string, input: TaskInput) {
-  return run((tasks, user) => tasks.add(user, circleId, input))
+export async function addTaskAction(
+  circleId: string,
+  input: TaskInput,
+  newId: string
+) {
+  return run((tasks, user) => tasks.add(user, circleId, input, newId))
 }
 
 export async function editTaskAction(

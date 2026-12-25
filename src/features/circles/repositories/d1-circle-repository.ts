@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gt, isNull, lte, sql, type SQL } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import {
   circleEvents,
   circleInvitations,
@@ -172,29 +173,35 @@ export class D1CircleRepository implements CircleRepository {
       .orderBy(desc(circleInvitations.createdAt))
   }
 
-  async create(name: string, ownerId: string, maxCircles: number) {
-    const id = crypto.randomUUID()
+  async create(
+    name: string,
+    ownerId: string,
+    maxCircles: number,
+    id = crypto.randomUUID() as string
+  ) {
     const now = Date.now()
     const isCreated = sql`exists (select 1 from circles c where c.id = ${id})`
-    const [created] = await this.db.batch([
-      this.db
-        .insert(circles)
-        .select(
-          sql`select ${id}, ${name}, ${now}, null where ${this.hasRoom(ownerId, maxCircles)}`
-        )
-        .returning({ id: circles.id }),
-      this.db
-        .insert(circleMembers)
-        .select(
-          sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null where ${isCreated}`
-        ),
-      this.db
-        .insert(circleEvents)
-        .select(
-          sql`select ${crypto.randomUUID()}, ${id}, ${ownerId}, 'created', ${name}, null, null, ${now} where ${isCreated}`
-        ),
-    ])
-    return created[0]?.id
+    return saveOnce(async () => {
+      const [created] = await this.db.batch([
+        this.db
+          .insert(circles)
+          .select(
+            sql`select ${id}, ${name}, ${now}, null where ${this.hasRoom(ownerId, maxCircles)}`
+          )
+          .returning({ id: circles.id }),
+        this.db
+          .insert(circleMembers)
+          .select(
+            sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null where ${isCreated}`
+          ),
+        this.db
+          .insert(circleEvents)
+          .select(
+            sql`select ${crypto.randomUUID()}, ${id}, ${ownerId}, 'created', ${name}, null, null, ${now} where ${isCreated}`
+          ),
+      ])
+      return created[0]?.id
+    }, id)
   }
 
   async rename(actor: MemberRef, name: string) {

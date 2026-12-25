@@ -1,5 +1,6 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { parseTitle, parseWhen } from "../lib/input.ts"
 import { nextDueOn } from "../lib/repeat.ts"
@@ -34,7 +35,8 @@ export class PersonalTaskService {
     }))
   }
 
-  async add(user: AuthUser, rawInput: unknown) {
+  /** `newId`: see `asNewId`. */
+  async add(user: AuthUser, rawInput: unknown, newId?: unknown) {
     const fields = parse(rawInput)
     if (!(await this.deps.limiter.allow(`task:add:${user.id}`, 200, DAY))) {
       throw new AppError(
@@ -42,7 +44,7 @@ export class PersonalTaskService {
         "Had hari ini sudah dicapai. Cuba lagi esok."
       )
     }
-    await this.deps.repository.add(user.id, fields)
+    await this.deps.repository.add(user.id, fields, asNewId(newId))
   }
 
   /** `seenDueOn`: see `complete`. */

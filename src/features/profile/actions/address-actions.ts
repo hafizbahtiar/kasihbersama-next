@@ -8,9 +8,9 @@ import type { AddressInput } from "../types/profile"
 
 // `requireUser` stays outside `toActionResult`, which would swallow the redirect.
 
-export async function addAddressAction(input: AddressInput) {
+export async function addAddressAction(input: AddressInput, newId: string) {
   const user = await requireUser("/profile")
-  return toActionResult(() => getAddressService().add(user, input))
+  return toActionResult(() => getAddressService().add(user, input, newId))
 }
 
 export async function editAddressAction(id: string, input: AddressInput) {

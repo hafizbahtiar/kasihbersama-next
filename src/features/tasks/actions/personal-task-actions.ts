@@ -16,8 +16,8 @@ async function run<T>(
   return toActionResult(() => work(getPersonalTaskService(), user))
 }
 
-export async function addPersonalTaskAction(input: TaskInput) {
-  return run((tasks, user) => tasks.add(user, input))
+export async function addPersonalTaskAction(input: TaskInput, newId: string) {
+  return run((tasks, user) => tasks.add(user, input, newId))
 }
 
 export async function editPersonalTaskAction(

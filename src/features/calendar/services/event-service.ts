@@ -5,6 +5,7 @@ import {
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { addDays } from "../../../shared/lib/days.ts"
 import { formatDay, isDay } from "../../../shared/lib/format-date.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
 import type {
@@ -59,8 +60,17 @@ export class EventService {
     return this.deps.personal.list(user.id, from, to)
   }
 
-  /** One in each circle, or only for themself without any. */
-  async add(user: AuthUser, circleIds: unknown, rawInput: unknown) {
+  /**
+   * One in each circle, or only for themself without any. `newId`: see
+   * `asNewId`.
+   */
+  async add(
+    user: AuthUser,
+    circleIds: unknown,
+    rawInput: unknown,
+    newId?: unknown
+  ) {
+    const id = asNewId(newId)
     const input = parse(rawInput)
     const actors = await Promise.all(
       [...new Set(asList(circleIds))].map((circleId) =>
@@ -69,20 +79,42 @@ export class EventService {
     )
     await this.limit(`event:add:${user.id}`, 200)
     if (actors.length) {
-      mustApply(await this.deps.repository.add(actors, input, describe(input)))
+      mustApply(
+        await this.deps.repository.add(actors, input, describe(input), id)
+      )
     } else {
-      await this.deps.personal.add(user.id, input)
+      await this.deps.personal.add(user.id, input, id)
     }
   }
 
-  /** `ids`: the same event in each circle it is changed in. */
-  async edit(user: AuthUser, ids: unknown, rawInput: unknown) {
+  /**
+   * `ids`: the same event in each circle it is changed in. `rawSeen` is the
+   * event as the form showed it, so that saving does not undo what someone else
+   * just changed.
+   */
+  async edit(
+    user: AuthUser,
+    ids: unknown,
+    rawInput: unknown,
+    rawSeen?: unknown
+  ) {
     const input = parse(rawInput)
     const after = describe(input)
     const found = await this.find(user, ids)
     if (found.ownId !== undefined) {
       mustApply(await this.deps.personal.update(user.id, found.ownId, input))
       return
+    }
+    const seen = rawSeen === undefined ? undefined : parse(rawSeen)
+    if (
+      seen &&
+      found.events.some(({ event }) =>
+        (Object.keys(seen) as (keyof FamilyEventInput)[]).some(
+          (name) => event[name] !== seen[name]
+        )
+      )
+    ) {
+      throw changed()
     }
     const changes = found.events.flatMap(({ actor, event }) => {
       const before = describe(event)

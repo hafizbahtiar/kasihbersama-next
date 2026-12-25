@@ -39,7 +39,7 @@ export function CreateCircleDialog({
           onClose={onClose}
           onSubmit={async (form) => {
             const id = await unwrap(
-              createCircleAction(String(form.get("name")))
+              createCircleAction(String(form.get("name")), crypto.randomUUID())
             )
             onClose()
             router.push(`/circles/${id}`)

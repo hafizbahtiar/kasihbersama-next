@@ -110,7 +110,7 @@ export function AddressesTable({ addresses }: { addresses: SavedAddress[] }) {
               await unwrap(
                 editing
                   ? editAddressAction(editing.id, input)
-                  : addAddressAction(input)
+                  : addAddressAction(input, crypto.randomUUID())
               )
               close()
               router.refresh()

@@ -126,7 +126,9 @@ export function VehiclesTable({
           <VehicleDialog
             onClose={() => setIsAdding(false)}
             onSave={async (form) => {
-              const id = await unwrap(addVehicleAction(form))
+              const id = await unwrap(
+                addVehicleAction(form, crypto.randomUUID())
+              )
               // Straight to where they share it and add its services.
               router.push(`/vehicles/${id}`)
             }}

@@ -2,6 +2,7 @@ import { CIRCLE_COLORS } from "../../../infrastructure/database/schema/circle.ts
 import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
 import { hashToken } from "../../auth/lib/token.ts"
 import { parseEmail } from "../../auth/lib/validation.ts"
@@ -107,15 +108,22 @@ export class CircleService {
     return id ? this.deps.repository.listEvents(id) : []
   }
 
-  async create(user: AuthUser, rawName: unknown) {
+  /** `newId`: see `asNewId`. */
+  async create(user: AuthUser, rawName: unknown, newId?: unknown) {
+    const id = asNewId(newId)
     const name = parseCircleName(rawName)
+    // Sent again: it may have been the last one they had room for.
+    if ((await this.listCircles(user)).some((circle) => circle.id === id)) {
+      return id
+    }
     await this.limit(`circle:create:${user.id}`, 10)
-    const id = await this.deps.repository.create(
+    const created = await this.deps.repository.create(
       name,
       user.id,
-      planOf(user).circles
+      planOf(user).circles,
+      id
     )
-    if (!id) {
+    if (!created) {
       throw noRoom(user)
     }
     return id

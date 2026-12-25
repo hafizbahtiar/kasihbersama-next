@@ -518,3 +518,25 @@ test("dates, times and repeats must make sense together", async () => {
     await assert.rejects(async () => db.insert(tasks).values(bad))
   }
 })
+
+test("sent again after a lost signal, it is still one task", async () => {
+  const id = crypto.randomUUID()
+  await service.add(owner, circleId, input(), id)
+  await service.add(owner, circleId, input(), id)
+  assert.deepEqual(
+    (await service.list(owner, circleId)).map((task) => task.id),
+    [id]
+  )
+  assert.equal((await history()).length, 1)
+})
+
+test("an old form does not undo what someone else changed", async () => {
+  const id = await add(owner)
+  const seen = input()
+  await service.edit(caregiver, circleId, id, input({ title: "Baharu" }), seen)
+  await assert.rejects(
+    service.edit(helper, circleId, id, input({ personId: null }), seen),
+    CHANGED
+  )
+  assert.equal((await only()).title, "Baharu")
+})

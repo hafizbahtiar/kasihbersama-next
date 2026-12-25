@@ -12,7 +12,7 @@ export type PersonalTaskChange = Partial<PersonalTaskFields> &
 export interface PersonalTaskRepository {
   /** Every open task, and those finished since `since`. */
   list(ownerId: string, since: Date): Promise<Task[]>
-  add(ownerId: string, fields: PersonalTaskFields): Promise<void>
+  add(ownerId: string, fields: PersonalTaskFields, id: string): Promise<void>
   update(
     ownerId: string,
     task: Task,

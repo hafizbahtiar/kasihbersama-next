@@ -210,3 +210,10 @@ test("names cannot be empty, hidden or too long", async () => {
     await assert.rejects(service.add(owner, circleId, "Mak", account), CHANGED)
   }
 })
+
+test("sent again after a lost signal, it is still one person", async () => {
+  const id = crypto.randomUUID()
+  await service.add(owner, circleId, "Mak", viewer.id, id)
+  await service.add(owner, circleId, "Mak", viewer.id, id)
+  assert.equal((await service.list(owner, circleId)).length, 1)
+})

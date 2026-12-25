@@ -13,9 +13,16 @@ import {
   parseSidebarWidth,
   SIDEBAR_WIDTH_COOKIE,
 } from "@/features/shell/lib/sidebar-width"
+import { logError } from "@/shared/lib/log-error"
 
 async function Reminders(props: { user: AuthUser; circles: CircleSummary[] }) {
-  const reminders = await gatherReminders(props.user, props.circles)
+  const reminders = await gatherReminders(props.user, props.circles).catch(
+    (cause) => logError("Reminders:", cause)
+  )
+  // An error here would replace every page, and not only the bell.
+  if (!reminders) {
+    return null
+  }
   return <ReminderBell reminders={reminders} asOf={new Date().getTime()} />
 }
 

@@ -29,7 +29,8 @@ export interface VehicleRepository {
     vehicleId: string
   ): Promise<{ circleId: string; level: ShareLevel }[]>
 
-  add(ownerId: string, vehicle: StoredVehicle): Promise<string>
+  /** Both do nothing when `id` is there already. */
+  add(ownerId: string, vehicle: StoredVehicle, id: string): Promise<void>
   /** The brand, model and variant it is linked to. */
   listCatalogIds(id: string): Promise<string[]>
   update(id: string, vehicle: StoredVehicle): Promise<void>
@@ -42,7 +43,11 @@ export interface VehicleRepository {
     level: ShareLevel | null
   ): Promise<void>
 
-  addService(vehicleId: string, service: VehicleServiceInput): Promise<void>
+  addService(
+    vehicleId: string,
+    service: VehicleServiceInput,
+    id: string
+  ): Promise<void>
   /** False when that vehicle has no such service. */
   updateService(
     vehicleId: string,

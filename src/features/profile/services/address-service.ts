@@ -1,4 +1,5 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
 import { cleanText, parsePlace } from "../../system/lib/address.ts"
@@ -18,10 +19,16 @@ export class AddressService {
     return this.repository.list(user.id)
   }
 
-  async add(user: AuthUser, raw: unknown) {
+  /** `newId`: see `asNewId`. */
+  async add(user: AuthUser, raw: unknown, newId?: unknown) {
+    const id = asNewId(newId)
     const address = parseAddress(raw)
     const { addresses } = planOf(user)
-    if (!(await this.repository.add(user.id, address, addresses))) {
+    if (
+      !(await this.repository.add(user.id, address, addresses, id)) &&
+      // Sent again, the last one allowed is there already.
+      !(await this.list(user)).some((saved) => saved.id === id)
+    ) {
       throw new AppError(
         "address.limit",
         `Anda boleh menyimpan hingga ${addresses} alamat. Padam satu dahulu.`

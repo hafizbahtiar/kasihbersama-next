@@ -13,7 +13,13 @@ export type TaskChange = Partial<TaskFields> &
 export interface TaskRepository {
   /** Every open task, and those finished since `since`. */
   list(circleId: string, since: Date): Promise<Task[]>
-  add(actor: MemberRef, task: TaskFields, subject: string): Promise<boolean>
+  /** True, without a second one, when `id` is there already. */
+  add(
+    actor: MemberRef,
+    task: TaskFields,
+    subject: string,
+    id?: string
+  ): Promise<boolean>
   update(
     actor: MemberRef,
     task: Task,

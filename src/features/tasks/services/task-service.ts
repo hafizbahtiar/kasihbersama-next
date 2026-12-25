@@ -1,6 +1,7 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
 import { formatTime } from "../../../shared/lib/days.ts"
 import { inMalaysia } from "../../../shared/lib/format-date.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
 import type { CircleRepository } from "../../circles/repositories/circle-repository.ts"
@@ -23,6 +24,7 @@ import type { ListedTask, SeenTask, Task } from "../types/task.ts"
 const DAY = 24 * 60 * 60_000
 /** Finished tasks stay on the list this long. */
 const FINISHED_MS = 30 * DAY
+const DETAILS = ["title", "personId", "dueAt", "repeat", "weekdays"] as const
 const EVERYONE = "seluruh keluarga"
 
 type Dependencies = {
@@ -55,7 +57,13 @@ export class TaskService {
     }))
   }
 
-  async add(user: AuthUser, circleId: unknown, rawInput: unknown) {
+  /** `newId`: see `asNewId`. */
+  async add(
+    user: AuthUser,
+    circleId: unknown,
+    rawInput: unknown,
+    newId?: unknown
+  ) {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const { input, person, assignee } = await this.parse(
       actor.circleId,
@@ -75,12 +83,15 @@ export class TaskService {
     ]
       .filter(Boolean)
       .join(", ")
-    mustApply(await this.deps.repository.add(actor, input, subject))
+    mustApply(
+      await this.deps.repository.add(actor, input, subject, asNewId(newId))
+    )
   }
 
   /**
    * `seen` is the task as the form showed it, so saving does not quietly take
-   * it from someone who took it meanwhile, or bring back a date already done.
+   * it from someone who took it meanwhile, bring back a date already done, or
+   * undo what someone else just changed.
    */
   async edit(
     user: AuthUser,
@@ -92,7 +103,11 @@ export class TaskService {
     const actor = await requireHelper(this.deps.circles, user, circleId)
     const task = await this.findOpen(actor.circleId, taskId)
     const seen = (rawSeen ?? {}) as Partial<SeenTask>
-    if (task.assigneeId !== seen.assigneeId || task.dueOn !== seen.dueOn) {
+    if (
+      task.assigneeId !== seen.assigneeId ||
+      task.dueOn !== seen.dueOn ||
+      DETAILS.some((name) => name in seen && task[name] !== seen[name])
+    ) {
       throw changed()
     }
     const { input, person, assignee } = await this.parse(

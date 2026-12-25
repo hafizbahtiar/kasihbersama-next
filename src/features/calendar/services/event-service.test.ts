@@ -430,3 +430,28 @@ test("a yearly event is found in every later year, not before", async () => {
     "event_updated: Hari jadi Mak, 24 Dis 2026, 8 malam, di Dewan, setiap tahun, kepada Hari jadi Mak, 24 Dis 2026, 8 malam, di Dewan",
   ])
 })
+
+test("sent again after a lost signal, it is still one event", async () => {
+  const second = (await circleRepository.create("Mertua", owner.id, 9))!
+  const [shared, own] = [crypto.randomUUID(), crypto.randomUUID()]
+  for (let time = 0; time < 2; time++) {
+    await service.add(owner, [circleId, second], KENDURI, shared)
+    await service.add(owner, [], KENDURI, own)
+  }
+  assert.equal((await list()).length, 1)
+  const dates = ["2026-12-01", "2026-12-31"] as const
+  assert.equal((await service.list(owner, second, ...dates)).length, 1)
+  assert.equal((await service.listOwn(owner, ...dates)).length, 1)
+  assert.equal((await history()).length, 1)
+})
+
+test("an old form does not undo what someone else changed", async () => {
+  const id = await add(owner)
+  await service.edit(helper, at(id), { ...KENDURI, startsAt: "21:00" }, KENDURI)
+  await assert.rejects(
+    service.edit(owner, at(id), { ...KENDURI, notes: "Bawa kuih" }, KENDURI),
+    CHANGED
+  )
+  const [{ startsAt, notes }] = await list()
+  assert.deepEqual([startsAt, notes], ["21:00", null])
+})

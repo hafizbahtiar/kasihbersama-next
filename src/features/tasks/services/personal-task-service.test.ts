@@ -176,3 +176,16 @@ test("home: mine from everywhere, and free ones I may take", () => {
     ["free"]
   )
 })
+
+test("sent again after a lost signal, it is still one task", async () => {
+  const id = crypto.randomUUID()
+  await service.add(owner, input(), id)
+  await service.add(owner, input(), id)
+  // Someone else's id gives them nothing, and changes nothing.
+  await service.add(other, input({ title: "Curi" }), id)
+  assert.deepEqual(
+    (await service.list(owner)).map(({ title }) => title),
+    ["Bayar cukai"]
+  )
+  assert.deepEqual(await service.list(other), [])
+})

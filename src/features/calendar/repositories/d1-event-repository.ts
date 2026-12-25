@@ -2,6 +2,7 @@ import { and, asc, eq, lte, sql, type SQL } from "drizzle-orm"
 import type { BatchItem } from "drizzle-orm/batch"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import { calendarEvents } from "../../../infrastructure/database/schema/index.ts"
 import type { MemberRef } from "../../circles/repositories/circle-repository.ts"
 import {
@@ -59,7 +60,12 @@ export class D1EventRepository implements EventRepository {
       .get()
   }
 
-  async add(actors: MemberRef[], input: FamilyEventInput, subject: string) {
+  async add(
+    actors: MemberRef[],
+    input: FamilyEventInput,
+    subject: string,
+    id = crypto.randomUUID() as string
+  ) {
     const {
       title,
       day,
@@ -71,27 +77,32 @@ export class D1EventRepository implements EventRepository {
       notes,
       repeat,
     } = input
-    const rows = actors.map(({ circleId, userId }) => ({
-      id: crypto.randomUUID(),
+    const rows = actors.map(({ circleId, userId }, at) => ({
+      // They are saved together, so the first stands for all.
+      id: at ? crypto.randomUUID() : id,
       circleId,
       userId,
     }))
-    return recordChanges(
-      this.db,
-      actors.map(({ circleId, userId: actorId }) => ({
-        circleId,
-        actorId,
-        action: "event_added",
-        subject,
-      })),
-      allHold(actors),
-      (recorded) => [
-        this.db.insert(calendarEvents).select(sql`
+    return saveOnce(
+      () =>
+        recordChanges(
+          this.db,
+          actors.map(({ circleId, userId: actorId }) => ({
+            circleId,
+            actorId,
+            action: "event_added",
+            subject,
+          })),
+          allHold(actors),
+          (recorded) => [
+            this.db.insert(calendarEvents).select(sql`
           select r.value->>'id', r.value->>'circleId', ${title}, ${day},
             ${startsAt}, ${endsOn}, ${endsAt}, ${place}, ${label}, ${notes}, ${repeat},
             r.value->>'userId', ${Date.now()}
           from json_each(${JSON.stringify(rows)}) r where ${recorded}`),
-      ]
+          ]
+        ),
+      true
     )
   }
 

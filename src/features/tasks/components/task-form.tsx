@@ -59,16 +59,23 @@ export function TaskForm({
         if (place && editing) {
           await unwrap(
             editTaskAction(place.circle.id, editing.id, input, {
-              assigneeId: editing.assigneeId,
+              title: editing.title,
+              personId: editing.personId,
               dueOn: editing.dueOn,
+              dueAt: editing.dueAt,
+              repeat: editing.repeat,
+              weekdays: editing.weekdays,
+              assigneeId: editing.assigneeId,
             })
           )
         } else if (place) {
-          await unwrap(addTaskAction(place.circle.id, input))
+          await unwrap(
+            addTaskAction(place.circle.id, input, crypto.randomUUID())
+          )
         } else if (editing) {
           await unwrap(editPersonalTaskAction(editing.id, input, editing.dueOn))
         } else {
-          await unwrap(addPersonalTaskAction(input))
+          await unwrap(addPersonalTaskAction(input, crypto.randomUUID()))
         }
         onSaved()
       }}

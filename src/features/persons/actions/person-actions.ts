@@ -18,9 +18,12 @@ async function run<T>(
 export async function addPersonAction(
   circleId: string,
   name: string,
-  linkedUserId: string | null
+  linkedUserId: string | null,
+  newId: string
 ) {
-  return run((persons, user) => persons.add(user, circleId, name, linkedUserId))
+  return run((persons, user) =>
+    persons.add(user, circleId, name, linkedUserId, newId)
+  )
 }
 
 export async function updatePersonAction(

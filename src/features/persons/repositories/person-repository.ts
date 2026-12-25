@@ -6,7 +6,8 @@ export type PersonInput = Pick<Person, "fullName" | "linkedUserId">
 /** Changes answer false, and do nothing, as in `CircleRepository`. */
 export interface PersonRepository {
   list(circleId: string): Promise<Person[]>
-  add(actor: MemberRef, person: PersonInput): Promise<boolean>
+  /** `id`: as in `TaskRepository`. */
+  add(actor: MemberRef, person: PersonInput, id?: string): Promise<boolean>
   /** `subject` is what the history says about it. */
   update(
     actor: MemberRef,

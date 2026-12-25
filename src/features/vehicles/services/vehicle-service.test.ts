@@ -451,3 +451,31 @@ test("only whoever wrote the numbers down first is told of a clash", async () =>
   await service.share(owner, myvi, circleId, "services")
   assert.equal(await clash(member, myvi), false)
 })
+
+test("sent again after a lost signal, each is still one", async () => {
+  const [id, serviceId] = [crypto.randomUUID(), crypto.randomUUID()]
+  const saga = car({ name: "Saga", plate: "SAG 1", chassisNumber: "PL1 9" })
+  assert.equal(await service.add(owner, saga, id), id)
+  assert.equal(await service.add(owner, saga, id), id)
+  assert.equal((await service.listOwn(owner)).length, 2)
+  await service.addService(owner, id, work(), serviceId)
+  await service.addService(owner, id, work(), serviceId)
+  assert.equal((await service.open(owner, id))?.services?.length, 1)
+})
+
+test("numbers may be typed with thousands commas", async () => {
+  await service.addService(
+    owner,
+    myvi,
+    work({ cost: "1,250.50", mileage: "85,000", nextMileage: "1,090,000" })
+  )
+  const [record] = (await service.open(owner, myvi))!.services!
+  assert.deepEqual(
+    [record.costSen, record.mileageKm, record.nextMileageKm],
+    [125050, 85000, 1090000]
+  )
+  // A decimal comma would be read as a hundred times more.
+  for (const cost of ["180,50", "1,25", ",500", "1,2500"]) {
+    await assert.rejects(service.addService(owner, myvi, work({ cost })))
+  }
+})

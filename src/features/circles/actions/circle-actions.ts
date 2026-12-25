@@ -15,8 +15,8 @@ async function run<T>(
   return toActionResult(() => work(getCircleService(), user))
 }
 
-export async function createCircleAction(name: string) {
-  return run((circles, user) => circles.create(user, name))
+export async function createCircleAction(name: string, newId: string) {
+  return run((circles, user) => circles.create(user, name, newId))
 }
 
 export async function reorderCirclesAction(circleIds: string[]) {

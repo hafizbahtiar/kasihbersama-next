@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, isNull, or, sql, type SQL } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
+import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import {
   persons,
   tasks,
@@ -71,22 +72,31 @@ export class D1TaskRepository implements TaskRepository {
       )
   }
 
-  async add(actor: MemberRef, input: TaskFields, subject: string) {
+  async add(
+    actor: MemberRef,
+    input: TaskFields,
+    subject: string,
+    id = crypto.randomUUID() as string
+  ) {
     const { circleId, userId: actorId } = actor
     const { title, personId, dueOn, dueAt, assigneeId } = input
     const { repeat, weekdays, repeatFrom } = input
-    return recordChange(
-      this.db,
-      { circleId, actorId, action: "task_added", subject },
-      sql`${holds(actor)} and ${isPersonOrAll(circleId, personId)}
+    return saveOnce(
+      () =>
+        recordChange(
+          this.db,
+          { circleId, actorId, action: "task_added", subject },
+          sql`${holds(actor)} and ${isPersonOrAll(circleId, personId)}
         and ${canBeGiven(circleId, assigneeId)}`,
-      (recorded) => [
-        this.db.insert(tasks).select(sql`
-          select ${crypto.randomUUID()}, ${circleId}, ${personId}, ${title},
+          (recorded) => [
+            this.db.insert(tasks).select(sql`
+          select ${id}, ${circleId}, ${personId}, ${title},
             ${dueOn}, ${dueAt}, ${repeat}, ${weekdays}, ${repeatFrom},
             ${assigneeId}, ${actorId}, ${Date.now()}, null, null
           where ${recorded}`),
-      ]
+          ]
+        ),
+      true
     )
   }
 

@@ -437,3 +437,12 @@ test("a colour is each person's own, for circles they are in", async () => {
     )
   }
 })
+
+test("sent again after a lost signal, it is still one circle, also the last allowed", async () => {
+  const id = crypto.randomUUID()
+  assert.equal(await service.create(owner, "Kedua", id), id)
+  assert.equal(await service.create(owner, "Kedua", id), id)
+  await service.create(owner, "Ketiga")
+  assert.equal(await service.create(owner, "Kedua", id), id)
+  assert.equal((await service.listCircles(owner)).length, 3)
+})

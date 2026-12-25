@@ -363,8 +363,11 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   sudah dipadam. Contohnya `src/features/persons`. Satu perubahan dalam beberapa circle melalui
   `recordChanges()`: semuanya berubah, atau tiada langsung.
 - `experimental.useOffline` mesti kekal hidup: tanpanya, `router.refresh()` semasa talian putus menggantikan
-  halaman dengan halaman ralat pelayar. Server action yang gagal kerana talian dihantar semula, jadi yang
-  menambah sesuatu selamat diulang jika pelayar memilih id-nya.
+  halaman dengan halaman ralat pelayar. Server action yang gagal kerana talian dihantar semula, jadi
+  setiap action yang menambah sesuatu menerima id daripada pelayar (`crypto.randomUUID()`, `asNewId` dalam
+  service, `saveOnce` dalam repository). Id yang sudah ada bermakna ia sudah disimpan, bukan ralat.
+- Ralat dalam `src/app/(app)/layout.tsx` menggantikan setiap halaman. Apa-apa yang dimuat di situ selain
+  pengguna dan circle, seperti loceng, menangkap ralatnya sendiri.
 - Had penggunaan yang mungkin berbeza mengikut pelan (circle, alamat) ditanya melalui `planOf()`
   (`src/features/plans/lib/plan.ts`) dan dipaparkan pada tab "Penggunaan" di `/profile`. Had disemak
   dalam SQL, supaya beberapa permintaan serentak tidak melepasinya. Sesiapa yang sudah melebihi had

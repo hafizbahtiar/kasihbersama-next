@@ -42,7 +42,9 @@ export interface CircleRepository {
   create(
     name: string,
     ownerId: string,
-    maxCircles: number
+    maxCircles: number,
+    /** As in `TaskRepository`. */
+    id?: string
   ): Promise<string | undefined>
   rename(actor: MemberRef, name: string): Promise<boolean>
   /** Keeps the rows, out of everyone's reach. */

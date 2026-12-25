@@ -106,3 +106,16 @@ test("only whole, sound addresses are kept", async () => {
   await assert.rejects(service.add(owner, null))
   assert.deepEqual(await service.list(owner), [])
 })
+
+test("sent again after a lost signal, it is still one, also the last allowed", async () => {
+  const { addresses } = planOf(owner)
+  const id = crypto.randomUUID()
+  await service.add(owner, HOME, id)
+  await service.add(owner, HOME, id)
+  assert.equal((await service.list(owner)).length, 1)
+  for (let count = 1; count < addresses; count++) {
+    await service.add(owner, HOME)
+  }
+  await service.add(owner, HOME, id)
+  assert.equal((await service.list(owner)).length, addresses)
+})

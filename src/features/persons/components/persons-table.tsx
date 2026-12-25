@@ -124,7 +124,12 @@ export function PersonsTable({
                       name,
                       linkedUserId
                     )
-                  : addPersonAction(circle.id, name, linkedUserId)
+                  : addPersonAction(
+                      circle.id,
+                      name,
+                      linkedUserId,
+                      crypto.randomUUID()
+                    )
               )
               close()
               router.refresh()

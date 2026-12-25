@@ -10,7 +10,12 @@ import {
   editEventAction,
   removeEventAction,
 } from "../actions/event-actions"
-import type { EventId, EventRef, FamilyEventInput } from "../types/calendar"
+import type {
+  EventId,
+  EventRef,
+  FamilyEvent,
+  FamilyEventInput,
+} from "../types/calendar"
 import { AudienceField, readAudienceField } from "./audience-field"
 import { EventFields, readEventFields } from "./event-fields"
 
@@ -19,6 +24,18 @@ const idsOf = (refs: EventRef[]): EventId[] =>
     circleId: circle?.id ?? null,
     eventId: event.id,
   }))
+
+const contentOf = (event: FamilyEvent): FamilyEventInput => ({
+  title: event.title,
+  day: event.day,
+  startsAt: event.startsAt,
+  endsOn: event.endsOn,
+  endsAt: event.endsAt,
+  place: event.place,
+  label: event.label,
+  notes: event.notes,
+  repeat: event.repeat,
+})
 
 const circleNames = (refs: EventRef[]) =>
   refs.flatMap(({ circle }) => circle?.name ?? []).join(", ")
@@ -62,8 +79,16 @@ export function EventForm({
         const input = readEventFields(form)
         await unwrap(
           editing
-            ? editEventAction(idsOf(editing), input)
-            : addEventAction(readAudienceField(form, writable), input)
+            ? editEventAction(
+                idsOf(editing),
+                input,
+                contentOf(editing[0].event)
+              )
+            : addEventAction(
+                readAudienceField(form, writable),
+                input,
+                crypto.randomUUID()
+              )
         )
         onClose()
         onSaved(input)

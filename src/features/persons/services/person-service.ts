@@ -1,4 +1,5 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { asNewId } from "../../../shared/lib/new-id.ts"
 import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { canManagePersons } from "../../circles/lib/permissions.ts"
@@ -35,15 +36,18 @@ export class PersonService {
     return circle ? repository.list(circle.id) : []
   }
 
+  /** `newId`: see `asNewId`. */
   async add(
     user: AuthUser,
     circleId: unknown,
     rawName: unknown,
-    rawLinkedUserId: unknown
+    rawLinkedUserId: unknown,
+    newId?: unknown
   ) {
+    const id = asNewId(newId)
     const actor = await this.asManager(user, circleId)
     const fullName = parsePersonName(rawName)
-    const linked = await this.findAccount(actor.circleId, rawLinkedUserId)
+    const linked = await this.findAccount(actor.circleId, rawLinkedUserId, id)
     if (
       !(await this.deps.limiter.allow(
         `person:add:${user.id}`,
@@ -57,10 +61,14 @@ export class PersonService {
       )
     }
     mustApply(
-      await this.deps.repository.add(actor, {
-        fullName,
-        linkedUserId: linked?.userId ?? null,
-      })
+      await this.deps.repository.add(
+        actor,
+        {
+          fullName,
+          linkedUserId: linked?.userId ?? null,
+        },
+        id
+      )
     )
   }
 

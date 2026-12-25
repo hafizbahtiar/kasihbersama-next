@@ -20,8 +20,8 @@ async function run<T>(
   return toActionResult(() => work(getVehicleService(), user))
 }
 
-export async function addVehicleAction(form: VehicleForm) {
-  return run((vehicles, user) => vehicles.add(user, form))
+export async function addVehicleAction(form: VehicleForm, newId: string) {
+  return run((vehicles, user) => vehicles.add(user, form, newId))
 }
 
 export async function editVehicleAction(id: string, form: VehicleForm) {
@@ -40,8 +40,12 @@ export async function shareVehicleAction(
   return run((vehicles, user) => vehicles.share(user, id, circleId, level))
 }
 
-export async function addServiceAction(id: string, form: VehicleServiceForm) {
-  return run((vehicles, user) => vehicles.addService(user, id, form))
+export async function addServiceAction(
+  id: string,
+  form: VehicleServiceForm,
+  newId: string
+) {
+  return run((vehicles, user) => vehicles.addService(user, id, form, newId))
 }
 
 export async function editServiceAction(
