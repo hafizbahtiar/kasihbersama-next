@@ -6,18 +6,28 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
+  // The only address: links in emails and passkeys work on no other.
+  "routes": [{ "pattern": "kasihbersama.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "APP_URL": "https://kasihbersama.com",
+    "MAIL_FROM": "Kasih Bersama <noreply@kasihbersama.com>",
+  },
   // A deploy stops when one of these is not set: `npx wrangler secret put <name>`.
   "secrets": { "required": ["DATA_KEY", "RESEND_API_KEY"] },
   "d1_databases": [
     {
-      // Local development needs no id. Before the first deploy, run
-      // `npx wrangler d1 create kasihbersama` and add the database_id it prints.
       "binding": "DB",
       "database_name": "kasihbersama",
+      "database_id": "90d33607-b199-4e57-b499-f702bebbc21b",
+      // Names the local database's file. Without it, or with another value, local
+      // development opens a new, empty one.
+      "preview_database_id": "DB",
       "migrations_dir": "src/infrastructure/database/migrations",
     },
   ],
   // Private: never give the bucket a public address. Local development keeps its
-  // own copy. Before the first deploy: `npx wrangler r2 bucket create kasihbersama`.
+  // own copy.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "kasihbersama" }],
 }

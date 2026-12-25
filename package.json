@@ -24,8 +24,9 @@
     "db:seed:system": "node scripts/seed-system.mjs",
     "db:seed:system:remote": "node scripts/seed-system.mjs --remote",
     "secrets:push:remote": "node scripts/push-secrets.mjs",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "node scripts/check-deploy.mjs && opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "build:cloudflare": "opennextjs-cloudflare build && node scripts/clean-build.mjs",
+    "preview": "npm run build:cloudflare && opennextjs-cloudflare preview --var APP_URL:http://localhost:8787 --var MAIL_FROM:",
+    "deploy": "node scripts/check-deploy.mjs && npm run build:cloudflare && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

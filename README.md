@@ -16,22 +16,23 @@ npm run dev
 Without a mail account, `npm run dev` prints each email's link in the terminal. When Mailpit is
 running (EnvKit has it), the whole email is also in its inbox at <http://localhost:8025>.
 
-| Command                      | Does                                                      |
-| ---------------------------- | --------------------------------------------------------- |
-| `npm run lint`               | ESLint                                                    |
-| `npm run typecheck`          | Route types and TypeScript                                |
-| `npm test`                   | Tests, against a throwaway local D1                       |
-| `npm run db:generate`        | Writes a migration from changes to the schema             |
-| `npm run db:up`              | Applies migrations to the local database                  |
-| `npm run db:status`          | Lists local migrations still to apply                     |
-| `npm run db:down`            | Undoes the last migration, locally                        |
-| `npm run db:reset`           | Empties the local database and builds it again            |
-| `npm run db:backup`          | Saves the local database and pictures in `backups/`       |
-| `npm run db:restore`         | Puts a copy back: `-- backups/<file>.sqlite`              |
-| `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`   |
-| `npm run db:seed:system`     | Fills vehicle brands, models, variants and postcodes      |
-| `npm run preview`            | Builds, then runs the app in the local Cloudflare runtime |
-| `npm run deploy`             | Builds and deploys to Cloudflare                          |
+| Command                      | Does                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `npm run lint`               | ESLint                                                                    |
+| `npm run typecheck`          | Route types and TypeScript                                                |
+| `npm test`                   | Tests, against a throwaway local D1                                       |
+| `npm run db:generate`        | Writes a migration from changes to the schema                             |
+| `npm run db:up`              | Applies migrations to the local database                                  |
+| `npm run db:status`          | Lists local migrations still to apply                                     |
+| `npm run db:down`            | Undoes the last migration, locally                                        |
+| `npm run db:reset`           | Empties the local database and builds it again                            |
+| `npm run db:backup`          | Saves the local database and pictures in `backups/`                       |
+| `npm run db:restore`         | Puts a copy back: `-- backups/<file>.sqlite`                              |
+| `npm run db:seed:superadmin` | Makes a super admin: `-- --email <email> --name <name>`                   |
+| `npm run db:seed:system`     | Fills vehicle brands, models, variants and postcodes                      |
+| `npm run build:cloudflare`   | Builds for Cloudflare, and stops if a key from `.env` is in the build     |
+| `npm run preview`            | Builds, then runs the app in the local Cloudflare runtime. Sends no email |
+| `npm run deploy`             | Builds and deploys to Cloudflare                                          |
 
 A plain `db:` command is always for the local database. The live one has its own names, and
 each command says which database it is using:
@@ -204,9 +205,14 @@ because Node runs them without a bundler.
 
 ## First deploy
 
-1. `npx wrangler d1 create kasihbersama`, then add the `database_id` to `wrangler.jsonc`.
-   Then `npx wrangler r2 bucket create kasihbersama` for pictures. Leave it private.
-2. Put `APP_URL` and `MAIL_FROM` under `vars` in `wrangler.jsonc`. Fill in `RESEND_API_KEY` in `.env`,
+Cloudflare is production only; development and testing stay on this computer. `kasihbersama.com` still shows an older
+information page, which the first deploy replaces. Run it in a terminal: there it asks first, elsewhere it does not.
+
+1. The live database and the private picture bucket exist, both named `kasihbersama`. In another Cloudflare account,
+   make them with `npx wrangler d1 create kasihbersama` and `npx wrangler r2 bucket create kasihbersama`, and change
+   `database_id` in `wrangler.jsonc`. Leave `preview_database_id` as it is: it names the local database's file.
+2. `wrangler.jsonc` holds the address (`routes` and `APP_URL`: change both together) and the sender (`MAIL_FROM`),
+   whose domain must be verified in Resend. Fill in `RESEND_API_KEY` in `.env`,
    with the other keys the site should have, and run `npm run secrets:push:remote`. Run it again after
    changing a key. It skips empty ones, and never sends `DATA_KEY`.
    Then `openssl rand -base64 32 | npx wrangler secret put DATA_KEY`: it encrypts
