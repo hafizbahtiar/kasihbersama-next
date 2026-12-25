@@ -146,7 +146,7 @@ melakukannya. Borang terus pada halaman guna `useFormGuard` (`src/shared/hooks`)
 isi borang melalui `leavePage` (`useFormGuards`).
 
 Medan tarikh ialah `DateField` (`src/shared/components/form/date-field.tsx`), bukan
-`type="date"`.
+`type="date"`. Medan masa ialah `TimeField` (`time-field.tsx`), bukan `type="time"`.
 
 Pengesahan MUSNAH (padam, buang ahli, tarik balik) tetap `ConfirmDialog`: ia soalan
 ya/tidak, bukan borang.

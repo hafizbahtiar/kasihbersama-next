@@ -13,6 +13,7 @@ import {
 import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { TextField } from "@/shared/components/form/text-field"
+import { TimeField } from "@/shared/components/form/time-field"
 import { Checkbox } from "@/shared/components/ui/checkbox"
 import {
   Field,
@@ -101,11 +102,10 @@ export function TaskFields({
       ) : null}
       <div className="grid grid-cols-2 items-end gap-4">
         <DateField label={dateLabel} name="date" defaultValue={task?.dueOn} />
-        <TextField
+        <TimeField
           label="Masa (pilihan)"
           name="time"
-          type="time"
-          defaultValue={task?.dueAt ?? undefined}
+          defaultValue={task?.dueAt}
         />
       </div>
       {repeat === ONCE ? null : (

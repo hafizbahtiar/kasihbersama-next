@@ -2,6 +2,7 @@ import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { NotesField } from "@/shared/components/form/notes-field"
 import { TextField } from "@/shared/components/form/text-field"
+import { TimeField } from "@/shared/components/form/time-field"
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 
 import { LABELS } from "../lib/labels"
@@ -42,22 +43,20 @@ export function EventFields({
           defaultValue={event?.day ?? day}
           required
         />
-        <TextField
+        <TimeField
           label="Masa mula (pilihan)"
           name="startsAt"
-          type="time"
-          defaultValue={event?.startsAt ?? undefined}
+          defaultValue={event?.startsAt}
         />
         <DateField
           label="Tarikh tamat (jika hari lain)"
           name="endsOn"
           defaultValue={event?.endsOn}
         />
-        <TextField
+        <TimeField
           label="Masa tamat (pilihan)"
           name="endsAt"
-          type="time"
-          defaultValue={event?.endsAt ?? undefined}
+          defaultValue={event?.endsAt}
         />
       </div>
       <ChoiceField
