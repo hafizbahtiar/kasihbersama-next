@@ -1,0 +1,342 @@
+<!doctype html>
+<!-- One moment of a video at a time: promo.mjs sets window.plan, then asks for draw(t). -->
+<meta charset="utf-8" />
+<title>Kasih Bersama: promo</title>
+<style>
+  @font-face {
+    font-family: Figtree;
+    src: url("../figtree-latin.woff2");
+    font-weight: 300 900;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #1f4d4b;
+    font-family: Figtree;
+    color: #1f4d4b;
+  }
+  body > *,
+  .shot,
+  .wipe,
+  .line > span {
+    position: absolute;
+  }
+  .line {
+    position: relative;
+    overflow: hidden;
+    white-space: nowrap;
+    color: #fff;
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: -0.025em;
+  }
+  .line > span {
+    position: relative;
+    display: inline-block;
+  }
+  .wipe {
+    width: 6000px;
+    height: 3400px;
+    border-radius: 1700px;
+    left: -6000px;
+    top: -1700px;
+  }
+  .title {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  #body {
+    background: #14201f;
+    box-shadow: 0 40px 90px -20px rgb(20 50 48 / 0.35);
+  }
+  #screen {
+    position: absolute;
+    overflow: hidden;
+    background: #fff;
+  }
+  #camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+  }
+  .shot {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #base {
+    position: absolute;
+    background: linear-gradient(#c9d2d0, #96a3a1);
+    border-radius: 4px 4px 26px 26px;
+  }
+  #base::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 170px;
+    height: 9px;
+    margin-left: -85px;
+    border-radius: 0 0 10px 10px;
+    background: #7f8c8a;
+  }
+  #ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 5px solid #e8a87c;
+  }
+  #finger {
+    position: absolute;
+  }
+</style>
+<div id="hook"></div>
+<div id="wipes"></div>
+<img id="logo" src="../../public/brand/wordmark-1024.png" alt="" />
+<div id="titles"></div>
+<div id="body">
+  <div id="screen"><div id="camera"></div></div>
+  <div id="base"></div>
+</div>
+<div id="ring"></div>
+<div id="finger"></div>
+<script>
+  const $ = (id) => document.getElementById(id)
+  const clamp = (n, low = 0, high = 1) => Math.min(high, Math.max(low, n))
+  const during = (t, from, to) => clamp((t - from) / (to - from))
+  const out = (p) => 1 - (1 - p) ** 4
+  const inOut = (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2)
+  const mix = (a, b, p) => a + (b - a) * p
+  const style = (it, values) => Object.assign(it.style, values)
+  const px = (values) =>
+    Object.fromEntries(Object.entries(values).map(([k, v]) => [k, `${v}px`]))
+
+  const LAYOUT = {
+    wide: {
+      page: [1920, 1080],
+      hook: { left: 130, width: 1660, most: 168 },
+      logo: { left: 90, top: 84, width: 250 },
+      title: { left: 90, middle: 520, width: 500, size: 62 },
+      screen: { x: 656, y: 142, w: 1200, h: 750, bezel: 16, round: 28 },
+    },
+    tall: {
+      page: [1080, 1920],
+      hook: { left: 90, width: 880, most: 150 },
+      logo: { left: 405, top: 92, width: 270 },
+      title: { left: 70, middle: 288, width: 940, size: 78 },
+      screen: { x: 214, y: 444, w: 652, h: 1411, bezel: 16, round: 90 },
+    },
+  }
+
+  /** `plan`: size, scenes, shots and presses, with their seconds. */
+  window.prepare = async (plan) => {
+    const isTall = plan.size === "tall"
+    const layout = LAYOUT[plan.size]
+    const [W, H] = layout.page
+    const { screen: S } = layout
+    await document.fonts.load("700 100px Figtree")
+
+    const lines = plan.hook.lines.map((text) => {
+      const line = document.createElement("div")
+      line.className = "line"
+      line.innerHTML = "<span></span>"
+      line.firstChild.textContent = text
+      $("hook").append(line)
+      return line.firstChild
+    })
+    style($("hook"), px({ left: layout.hook.left, fontSize: 100 }))
+    const widest = Math.max(...lines.map((it) => it.offsetWidth))
+    const size = Math.min(layout.hook.most, (100 * layout.hook.width) / widest)
+    style($("hook"), px({ fontSize: size }))
+    style($("hook"), px({ top: (H - $("hook").offsetHeight) / 2 }))
+    lines.at(-1).style.color = "#e8a87c"
+
+    const wipes = ["#e8a87c", "#f3f6f5"].map((background) => {
+      const wipe = document.createElement("div")
+      wipe.className = "wipe"
+      style(wipe, { background })
+      $("wipes").append(wipe)
+      return wipe
+    })
+    style($("logo"), px(layout.logo))
+
+    const titles = plan.scenes.map(({ title }) => {
+      const it = document.createElement("div")
+      it.className = "title"
+      style(it, {
+        position: "absolute",
+        whiteSpace: "pre-line",
+        textAlign: isTall ? "center" : "left",
+        ...px({
+          left: layout.title.left,
+          width: layout.title.width,
+          fontSize: layout.title.size,
+        }),
+      })
+      it.textContent = title.replace("|", "\n")
+      $("titles").append(it)
+      it.style.top = `${layout.title.middle - it.offsetHeight / 2}px`
+      return it
+    })
+
+    style($("body"), {
+      position: "absolute",
+      ...px({
+        left: S.x - S.bezel,
+        top: S.y - S.bezel,
+        width: S.w + 2 * S.bezel,
+        height: S.h + 2 * S.bezel,
+        borderRadius: S.round,
+      }),
+    })
+    style(
+      $("screen"),
+      px({
+        left: S.bezel,
+        top: S.bezel,
+        width: S.w,
+        height: S.h,
+        borderRadius: isTall ? S.round - S.bezel : 10,
+      })
+    )
+    style($("base"), {
+      display: isTall ? "none" : "block",
+      ...px({
+        left: -22,
+        top: S.h + 2 * S.bezel - 4,
+        width: S.w + 2 * S.bezel + 44,
+        height: 26,
+      }),
+    })
+    $("finger").innerHTML = isTall
+      ? `<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="#1f4d4b" fill-opacity=".28" stroke="#fff" stroke-width="5"/></svg>`
+      : `<svg width="54" height="62" viewBox="0 0 27 31"><path d="M3 2v22l6-5.4 4 9 4.4-2-4-8.8H22Z" fill="#14201f" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`
+    const tip = isTall ? 46 : 5
+
+    const load = async (src) => {
+      const image = new Image()
+      image.src = src
+      image.className = "shot"
+      await image.decode()
+      image.style.opacity = 0
+      $("camera").append(image)
+      return image
+    }
+    const shots = []
+    for (const shot of plan.shots)
+      shots.push({ ...shot, images: await Promise.all(shot.files.map(load)) })
+
+    /** A view as a scale and a move that never shows past the edges. */
+    const lens = ([across, down, close]) => ({
+      s: close,
+      x: clamp(S.w / 2 - across * S.w * close, S.w * (1 - close), 0),
+      y: clamp(S.h / 2 - down * S.h * close, S.h * (1 - close), 0),
+    })
+    const cameraAt = (t) => {
+      const now = Math.max(
+        0,
+        shots.findLastIndex(({ from }) => t >= from)
+      )
+      const target = lens(shots[now].view)
+      const before = lens(shots[Math.max(0, now - 1)].view)
+      // From a little further away in the first one.
+      const start = now === 0 ? lens([0.5, 0.5, 1]) : before
+      const p = inOut(
+        during(t, shots[now].from, shots[now].from + (now ? 0.9 : 1.8))
+      )
+      return {
+        s: mix(start.s, target.s, p),
+        x: mix(start.x, target.x, p),
+        y: mix(start.y, target.y, p),
+      }
+    }
+
+    window.draw = (t) => {
+      const { hook, scenes, presses } = plan
+      lines.forEach((line, i) => {
+        const from = hook.at[i]
+        line.style.transform = `translateY(${115 * (1 - out(during(t, from, from + 0.6)))}%)`
+      })
+      const cut = hook.to
+      wipes.forEach((wipe, i) => {
+        const p = inOut(during(t, cut - 0.35 + i * 0.12, cut + 0.5 + i * 0.12))
+        wipe.style.transform = `rotate(45deg) translateX(${(isTall ? 4300 : 4600) * p}px)`
+        wipe.style.transformOrigin = "6000px 1700px"
+      })
+      const came = out(during(t, cut + 0.15, cut + 1.05))
+      // Never quite still. The finger follows it.
+      const drift = 1 + 0.022 * Math.sin((t - cut) * 0.45)
+      $("body").style.transform =
+        `translateY(${(H - S.y + 60) * (1 - came)}px) scale(${drift})`
+      $("logo").style.opacity = during(t, cut + 0.4, cut + 0.8)
+
+      titles.forEach((title, i) => {
+        const { from, to } = scenes[i]
+        const start = i ? from : cut + 0.3
+        const shown = out(during(t, start, start + 0.6))
+        const gone = i < titles.length - 1 ? during(t, to - 0.2, to) : 0
+        title.style.opacity = shown * (1 - gone)
+        title.style.transform = `translateY(${40 * (1 - shown) - 24 * gone}px)`
+      })
+
+      const camera = cameraAt(t)
+      $("camera").style.transform =
+        `translate(${camera.x}px, ${camera.y}px) scale(${camera.s})`
+      shots.forEach(({ from, times, images }, i) => {
+        const shown = i ? during(t, from, from + 0.28) : 1
+        const isOver = i < shots.length - 1 && t > shots[i + 1].from + 0.3
+        // One that moves plays over and over.
+        const span = times.at(-1) + 0.08
+        const now = Math.max(0, t - from) % span
+        const frame = times.findLastIndex((at) => at <= now)
+        images.forEach((image, n) => {
+          image.style.opacity = n === frame && !isOver ? shown : 0
+        })
+      })
+
+      const press = presses.find(({ at }) => t > at - 1.15 && t < at + 0.45)
+      for (const id of ["finger", "ring"])
+        $(id).style.visibility = press ? "visible" : "hidden"
+      if (press) {
+        const { at } = press
+        // Where it is pressed, not where that slides to afterwards.
+        const seen = cameraAt(Math.min(t, at))
+        const fromMiddle = (at, start, length) =>
+          start + length / 2 + (at - length / 2) * drift
+        const x = fromMiddle(seen.x + press.x * S.w * seen.s, S.x, S.w)
+        const y = fromMiddle(seen.y + press.y * S.h * seen.s, S.y, S.h)
+        const p = inOut(during(t, at - 1.1, at - 0.25))
+        const push =
+          1 - 0.16 * during(t, at - 0.14, at) * (1 - during(t, at, at + 0.18))
+        style($("finger"), {
+          opacity:
+            during(t, at - 1.15, at - 0.85) *
+            (1 - during(t, at + 0.2, at + 0.45)),
+          transformOrigin: `${tip}px ${tip}px`,
+          transform: `scale(${push})`,
+          ...px({
+            left: mix(x - (isTall ? 90 : 220), x, p) - tip,
+            top: mix(y + (isTall ? 260 : 170), y, p) - tip,
+          }),
+        })
+        const ripple = during(t, at, at + 0.42)
+        const reach = 30 + 90 * out(ripple)
+        style($("ring"), {
+          opacity: t < at ? 0 : 1 - ripple,
+          ...px({
+            left: x - reach,
+            top: y - reach,
+            width: reach * 2,
+            height: reach * 2,
+          }),
+        })
+      }
+    }
+    window.draw(0)
+    return { width: W, height: H }
+  }
+</script>
