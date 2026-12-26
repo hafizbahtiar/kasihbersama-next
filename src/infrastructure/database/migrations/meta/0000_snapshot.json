@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d394bb59-50e0-49b7-8617-16ac80c47153",
+  "id": "8c1a9300-6b4f-4a35-8ae2-36fd4d3b3fe0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1550,6 +1550,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1575,6 +1582,13 @@
             "photo_id"
           ],
           "isUnique": true
+        },
+        "personal_tasks_business_idx": {
+          "name": "personal_tasks_business_idx",
+          "columns": [
+            "business_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -1589,6 +1603,21 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "personal_tasks_business_id_owner_id_tax_profiles_id_user_id_fk": {
+          "name": "personal_tasks_business_id_owner_id_tax_profiles_id_user_id_fk",
+          "tableFrom": "personal_tasks",
+          "tableTo": "tax_profiles",
+          "columnsFrom": [
+            "business_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -1629,7 +1658,7 @@
         },
         "personal_tasks_category_valid": {
           "name": "personal_tasks_category_valid",
-          "value": "(\"personal_tasks\".\"is_bill\" = 1) = (\"personal_tasks\".\"category\" is not null) and \"personal_tasks\".\"category\" in ('electricity', 'water', 'internet', 'housing', 'insurance', 'fees', 'other_bill', 'groceries', 'dining', 'transport', 'health', 'children', 'other')"
+          "value": "(\"personal_tasks\".\"is_bill\" = 1) = (\"personal_tasks\".\"category\" is not null) and case when \"personal_tasks\".\"business_id\" is null then \"personal_tasks\".\"category\" in ('electricity', 'water', 'internet', 'housing', 'insurance', 'fees', 'other_bill', 'groceries', 'dining', 'transport', 'health', 'children', 'other') else \"personal_tasks\".\"category\" in ('stock', 'packaging', 'delivery', 'advertising', 'premises', 'equipment', 'utilities', 'other_business') end"
         },
         "personal_tasks_receipt_valid": {
           "name": "personal_tasks_receipt_valid",
@@ -1646,6 +1675,10 @@
         "personal_tasks_details_valid": {
           "name": "personal_tasks_details_valid",
           "value": "\"personal_tasks\".\"details\" is null or (\"personal_tasks\".\"is_receipt\" = 1 and json_valid(\"personal_tasks\".\"details\"))"
+        },
+        "personal_tasks_business_bill": {
+          "name": "personal_tasks_business_bill",
+          "value": "\"personal_tasks\".\"business_id\" is null or \"personal_tasks\".\"is_bill\" = 1"
         }
       }
     },
@@ -2648,6 +2681,14 @@
             "address_id"
           ],
           "isUnique": false
+        },
+        "tax_profiles_id_user_key": {
+          "name": "tax_profiles_id_user_key",
+          "columns": [
+            "id",
+            "user_id"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {

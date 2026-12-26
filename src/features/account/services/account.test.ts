@@ -160,6 +160,22 @@ async function fill() {
     title: "Temu janji",
     day: "2026-05-06",
   })
+  await into("tax_profiles", {
+    ...own,
+    id: "tp",
+    id_type: "BRN",
+    name: "Dapur Along",
+    sealed: "x",
+  })
+  await into("personal_tasks", {
+    ...mine,
+    id: "pb",
+    title: "Kotak kek",
+    is_bill: 1,
+    category: "packaging",
+    due_on: "2026-07-08",
+    business_id: "tp",
+  })
   await into("personal_tasks", {
     ...mine,
     id: "pt",
@@ -332,7 +348,11 @@ beforeEach(async () => {
       circles: circleRepository,
     }),
     addresses: new AddressService(new D1AddressRepository(db)),
-    taxProfiles: { list: async () => [] },
+    taxProfiles: {
+      list: async () => [],
+      listBusinesses: async ({ id }) =>
+        id === "along" ? [{ id: "tp", name: "Dapur <b>Along</b>" }] : [],
+    },
     vehicles: new VehicleService({
       repository: new D1VehicleRepository(db),
       circles: circleRepository,
@@ -582,4 +602,48 @@ test("the file holds everything of theirs, nothing of others, and runs nothing",
   assert.ok((await read()).includes("Gambar resit tidak dapat dimuatkan"))
   await Promise.all([1, 2, 3].map(() => ownData.open(along)))
   await assert.rejects(ownData.open(along), code("rate_limit.exceeded"))
+})
+
+test("a business's yearly file has that year's spending on it, and nothing else", async () => {
+  await fill()
+  const paid = async (id: string, day: string, extra: object) =>
+    into("personal_tasks", {
+      owner_id: "along",
+      created_at: 1,
+      id,
+      title: `Rekod ${id}`,
+      is_bill: 1,
+      is_receipt: 1,
+      category: "stock",
+      amount_sen: 1050,
+      due_on: day,
+      paid_on: day,
+      completed_at: 1,
+      business_id: "tp",
+      ...extra,
+    })
+  await paid("dua", "2026-12-31", { photo_id: "kek" })
+  await paid("satu", "2026-01-01", { category: "packaging" })
+  await paid("lama", "2025-12-31", {})
+  await bucket.put("receipts/users/along/kek.jpg", "gambar kek")
+
+  const { name, parts } = await ownData.openYear(along, "tp", "2026")
+  assert.equal(name, "belanja-dapur-b-along-b-2026.html")
+  const page = (await Array.fromAsync(parts)).join("")
+  assert.match(page, /RM 21\.00[^]*Rekod<\/dt><dd>2</)
+  assert.match(page, /Rekod satu[^]*Rekod dua[^]*data:image\/jpeg/)
+  // Another year, their own spending, and a bill still to pay.
+  for (const other of ["Rekod lama", "Kedai Pak Mat", "Kotak kek", "<b>"]) {
+    assert.ok(!page.includes(other), other)
+  }
+  for (const [user, id, year] of [
+    [{ ...along, id: "angah" }, "tp", "2026"],
+    [along, "none", "2026"],
+    [along, "tp", "2026-01"],
+  ] as const) {
+    await assert.rejects(
+      ownData.openYear(user, id, year),
+      code("own_data.year.not_found")
+    )
+  }
 })

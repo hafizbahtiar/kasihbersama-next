@@ -50,7 +50,12 @@ import {
 } from "../actions/task-actions"
 import { describeRepeat } from "../lib/repeat"
 import type { MyTask } from "../lib/my-tasks"
-import type { PaymentInput, TaskPlace, TaskStatus } from "../types/task"
+import type {
+  Business,
+  PaymentInput,
+  TaskPlace,
+  TaskStatus,
+} from "../types/task"
 import { PaymentForm } from "./payment-form"
 import { TaskForm } from "./task-form"
 
@@ -87,8 +92,6 @@ const whenOf = (task: MyTask) =>
   ]
     .filter(Boolean)
     .join(", ")
-const forWhom = (task: MyTask) =>
-  task.circle ? (task.personName ?? "seluruh keluarga") : "saya sahaja"
 
 /** The same three things, wherever the task is kept. */
 const complete = ({ circle, id, dueOn }: MyTask, payment?: PaymentInput) =>
@@ -135,6 +138,7 @@ export function TasksTable({
   view = "circle",
   tasks,
   places,
+  businesses = [],
   userId,
   summary,
 }: {
@@ -143,6 +147,8 @@ export function TasksTable({
   tasks: MyTask[]
   /** Every circle the tasks are from. */
   places: TaskPlace[]
+  /** The reader's own, where their own tasks are. */
+  businesses?: Business[]
   userId: string
   /** A heading. Set where only some records are shown, without the controls. */
   summary?: ReactNode
@@ -154,6 +160,11 @@ export function TasksTable({
   const canAdd = places.some(({ circle }) => canDoTasks(circle.role))
   const empty = EMPTY[summary ? "summary" : view]
   const close = () => setDialog(undefined)
+  const forWhom = (task: MyTask) =>
+    task.circle
+      ? (task.personName ?? "seluruh keluarga")
+      : (businesses.find(({ id }) => id === task.businessId)?.name ??
+        "saya sahaja")
   const editing = dialog?.kind === "edit" ? dialog.task : undefined
   const paying = dialog?.kind === "pay" ? dialog.task : undefined
   const removing = dialog?.kind === "remove" ? dialog.task : undefined
@@ -339,6 +350,7 @@ export function TasksTable({
           <TaskForm
             editing={editing}
             places={places}
+            businesses={businesses}
             canBeOwn={view === "mine"}
             userId={userId}
             onClose={close}

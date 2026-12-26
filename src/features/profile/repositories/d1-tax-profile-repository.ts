@@ -1,15 +1,19 @@
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, eq, notExists, or, sql } from "drizzle-orm"
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import {
   addresses,
+  personalTasks,
   taxProfiles,
 } from "../../../infrastructure/database/schema/index.ts"
 import type {
   StoredTaxProfile,
   TaxProfileRepository,
 } from "./tax-profile-repository.ts"
+
+const businessCount = (userId: string) =>
+  sql`(select count(*) from tax_profiles b where b.user_id = ${userId} and b.id_type = 'BRN')`
 
 export class D1TaxProfileRepository implements TaxProfileRepository {
   private readonly db: Database
@@ -44,7 +48,12 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
       .orderBy(asc(taxProfiles.createdAt))
   }
 
-  async add(userId: string, profile: StoredTaxProfile, limit: number) {
+  async add(
+    userId: string,
+    profile: StoredTaxProfile,
+    limit: number,
+    businessLimit: number
+  ) {
     // Counted by the insert itself, so two at once cannot pass the limit.
     const isOwn = eq(taxProfiles.userId, userId)
     const row = { table: taxProfiles, id: profile.id, isOwn }
@@ -59,6 +68,7 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
           ${profile.sstNo}, ${profile.email}, ${profile.phone}, ${this.ownAddress(userId, profile)},
           ${Date.now()}
         where (select count(*) from tax_profiles where user_id = ${userId}) < ${limit}
+          and (${profile.idType} <> 'BRN' or ${businessCount(userId)} < ${businessLimit})
         returning id`)
         return added.length > 0
       },
@@ -66,11 +76,26 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
     )
   }
 
-  async update(userId: string, { id, ...profile }: StoredTaxProfile) {
+  async update(
+    userId: string,
+    { id, ...profile }: StoredTaxProfile,
+    businessLimit: number
+  ) {
     const rows = await this.db
       .update(taxProfiles)
       .set({ ...profile, addressId: this.ownAddress(userId, profile) })
-      .where(and(eq(taxProfiles.userId, userId), eq(taxProfiles.id, id)))
+      .where(
+        and(
+          eq(taxProfiles.userId, userId),
+          eq(taxProfiles.id, id),
+          profile.idType === "BRN"
+            ? or(
+                eq(taxProfiles.idType, "BRN"),
+                sql`${businessCount(userId)} < ${businessLimit}`
+              )
+            : this.hasNoSpending()
+        )
+      )
       .returning({ id: taxProfiles.id })
     return rows.length > 0
   }
@@ -93,9 +118,24 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
   async remove(userId: string, id: string) {
     const rows = await this.db
       .delete(taxProfiles)
-      .where(and(eq(taxProfiles.userId, userId), eq(taxProfiles.id, id)))
+      .where(
+        and(
+          eq(taxProfiles.userId, userId),
+          eq(taxProfiles.id, id),
+          this.hasNoSpending()
+        )
+      )
       .returning({ id: taxProfiles.id })
     return rows.length > 0
+  }
+
+  private hasNoSpending() {
+    return notExists(
+      this.db
+        .select({ id: personalTasks.id })
+        .from(personalTasks)
+        .where(eq(personalTasks.businessId, taxProfiles.id))
+    )
   }
 
   /** Null for someone else's, so nobody can read an address by its id. */

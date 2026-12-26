@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm"
+import { type SQL, sql } from "drizzle-orm"
 import {
   type AnySQLiteColumn,
   check,
@@ -13,6 +13,7 @@ import {
 import { users } from "./auth.ts"
 import { circleMembers, circles, persons } from "./circle.ts"
 import { createdAt, id, isOneOf, timestamp } from "./columns.ts"
+import { taxProfiles } from "./personal.ts"
 
 const CATEGORIES = [
   "electricity",
@@ -28,6 +29,17 @@ const CATEGORIES = [
   "health",
   "children",
   "other",
+] as const
+/** Only for what one spends on one's own business. */
+const BUSINESS_CATEGORIES = [
+  "stock",
+  "packaging",
+  "delivery",
+  "advertising",
+  "premises",
+  "equipment",
+  "utilities",
+  "other_business",
 ] as const
 
 /** When it is due and what it costs, for a circle's and a person's own. */
@@ -49,7 +61,7 @@ const sharedColumns = () => ({
   /** The day it was paid. */
   paidOn: text(),
   /** What a bill is for. */
-  category: text({ enum: CATEGORIES }),
+  category: text({ enum: [...CATEGORIES, ...BUSINESS_CATEGORIES] }),
   /** Money spent without a bill first. Not a task to anyone: paid from the start. */
   isReceipt: integer({ mode: "boolean" }).notNull().default(false),
   /** The picture of the receipt: see `ReceiptPhotos` for where it is. */
@@ -88,7 +100,7 @@ type SharedColumns = Record<
   "title" | "completedAt" | keyof ReturnType<typeof sharedColumns>,
   AnySQLiteColumn
 >
-const taskChecks = (name: string, t: SharedColumns) => [
+const taskChecks = (name: string, t: SharedColumns, isKnownCategory: SQL) => [
   check(
     `${name}_title_length`,
     sql`length(trim(${t.title})) between 1 and 200`
@@ -123,7 +135,7 @@ const taskChecks = (name: string, t: SharedColumns) => [
   ),
   check(
     `${name}_category_valid`,
-    sql`(${t.isBill} = 1) = (${t.category} is not null) and ${isOneOf(t.category, CATEGORIES)}`
+    sql`(${t.isBill} = 1) = (${t.category} is not null) and ${isKnownCategory}`
   ),
   check(
     `${name}_receipt_valid`,
@@ -178,7 +190,7 @@ export const tasks = sqliteTable(
       columns: [t.circleId, t.assigneeId],
       foreignColumns: [circleMembers.circleId, circleMembers.userId],
     }),
-    ...taskChecks("tasks", t),
+    ...taskChecks("tasks", t, isOneOf(t.category, CATEGORIES)),
   ]
 )
 
@@ -194,11 +206,27 @@ export const personalTasks = sqliteTable(
     ...sharedColumns(),
     createdAt: createdAt(),
     completedAt: timestamp(),
+    /** The owner's own business this was spent on. Null for themself. */
+    businessId: text(),
   },
   (t) => [
     index("personal_tasks_owner_idx").on(t.ownerId, t.completedAt),
     index("personal_tasks_paid_idx").on(t.ownerId, t.paidOn),
     uniqueIndex("personal_tasks_photo_id_key").on(t.photoId),
-    ...taskChecks("personal_tasks", t),
+    foreignKey({
+      columns: [t.businessId, t.ownerId],
+      foreignColumns: [taxProfiles.id, taxProfiles.userId],
+    }),
+    index("personal_tasks_business_idx").on(t.businessId),
+    ...taskChecks(
+      "personal_tasks",
+      t,
+      // Apart, or a household total would hold what a business spent.
+      sql`case when ${t.businessId} is null then ${isOneOf(t.category, CATEGORIES)} else ${isOneOf(t.category, BUSINESS_CATEGORIES)} end`
+    ),
+    check(
+      "personal_tasks_business_bill",
+      sql`${t.businessId} is null or ${t.isBill} = 1`
+    ),
   ]
 )

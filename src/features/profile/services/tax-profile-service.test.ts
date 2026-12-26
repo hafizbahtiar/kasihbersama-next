@@ -4,6 +4,7 @@ import { after, before, beforeEach, test } from "node:test"
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
   addresses,
+  personalTasks,
   taxProfiles,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
@@ -12,6 +13,7 @@ import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
 import { MyInvois } from "../../../infrastructure/lhdn/my-invois.ts"
 import { SecretBox } from "../../../infrastructure/security/secret-box.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
+import { planOf } from "../../plans/lib/plan.ts"
 import { asMessage } from "../lib/tax-profile.ts"
 import { D1TaxProfileRepository } from "../repositories/d1-tax-profile-repository.ts"
 import { MAX_TAX_PROFILES } from "../types/tax-profile.ts"
@@ -229,7 +231,7 @@ test("the limit holds for many at once, and sent again it is still one", async (
   await service.add(owner, ME, id)
   assert.equal((await service.list(owner)).length, 1)
   const tries = await Promise.allSettled(
-    Array.from({ length: MAX_TAX_PROFILES + 2 }, () => service.add(owner, SHOP))
+    Array.from({ length: MAX_TAX_PROFILES + 2 }, () => service.add(owner, ME))
   )
   assert.equal(tries.filter(({ status }) => status === "rejected").length, 3)
   assert.equal((await service.list(owner)).length, MAX_TAX_PROFILES)
@@ -254,8 +256,7 @@ test("only sound numbers are kept", async () => {
     { ...ME, tin: "", idNumber: "" },
     { ...ME, email: "bukan e-mel" },
     { ...ME, phone: "abc" },
-    { ...SHOP, tin: "" },
-    { ...SHOP, idNumber: "" },
+    { ...SHOP, name: "" },
     { ...SHOP, idNumber: "1234567-X" },
     { ...SHOP, sstNo: "W10 <b>" },
     null,
@@ -349,4 +350,46 @@ test("a login that ended early is made again", async () => {
   const [me] = await service.list(owner)
   await service.check(owner, me.id)
   assert.equal(lhdn.logins, 2)
+})
+
+test("a business starts with a name, and stays while money is on it", async () => {
+  await service.add(owner, ME)
+  await service.add(owner, { ...SHOP, idNumber: "", tin: "", sstNo: "" })
+  const [business, ...rest] = await service.listBusinesses(owner)
+  assert.deepEqual([business.name, rest], [SHOP.name, []])
+  assert.deepEqual(await service.listBusinesses(stranger), [])
+  await db.insert(personalTasks).values({
+    ownerId: owner.id,
+    title: "Tepung",
+    isBill: true,
+    dueOn: "2026-12-26",
+    category: "stock",
+    businessId: business.id,
+  })
+  const inUse = code("tax_profile.in_use")
+  await assert.rejects(service.remove(owner, business.id), inUse)
+  await assert.rejects(service.edit(owner, business.id, ME), inUse)
+  await service.edit(owner, business.id, SHOP)
+  await db.delete(personalTasks)
+  await service.remove(owner, business.id)
+  assert.deepEqual(await service.listBusinesses(owner), [])
+})
+
+test("the plan's limit of businesses holds, however one more is made", async () => {
+  const { businesses } = planOf(owner)
+  const tooMany = code("tax_profile.business_limit")
+  const tries = await Promise.allSettled(
+    Array.from({ length: businesses + 1 }, () => service.add(owner, SHOP))
+  )
+  assert.equal(tries.filter(({ status }) => status === "rejected").length, 1)
+  const [first, ...rest] = await service.listBusinesses(owner)
+  assert.equal(rest.length, businesses - 1)
+  await assert.rejects(service.add(owner, SHOP), tooMany)
+  // Oneself still fits, but cannot be turned into another business.
+  const id = crypto.randomUUID()
+  await service.add(owner, ME, id)
+  await assert.rejects(service.edit(owner, id, SHOP), tooMany)
+  await service.edit(owner, first.id, { ...SHOP, name: "Nama baharu" })
+  await service.remove(owner, first.id)
+  await service.edit(owner, id, SHOP)
 })

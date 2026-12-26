@@ -2,18 +2,27 @@ import { getCurrentUser } from "@/features/auth/services/session"
 import { getOwnDataService } from "@/features/account/services"
 import { AppError } from "@/shared/lib/app-error"
 
-/** Everything of the reader's own, as a file. */
+/**
+ * Everything of the reader's own, as a file. With `business` and `year`, only
+ * what they spent on that business then.
+ */
 export async function GET(request: Request) {
   const user = await getCurrentUser()
+  const { searchParams } = new URL(request.url)
+  const businessId = searchParams.get("business")
   if (!user) {
-    return Response.redirect(new URL("/login?next=/security", request.url))
+    const next = businessId ? "/spending" : "/security"
+    return Response.redirect(new URL(`/login?next=${next}`, request.url))
   }
   // Only from our own page or typed in, so no other site can start it.
   if (request.headers.get("sec-fetch-site") === "cross-site") {
     return new Response(null, { status: 403 })
   }
   try {
-    const { name, parts } = await getOwnDataService().open(user)
+    const service = getOwnDataService()
+    const { name, parts } = await (businessId
+      ? service.openYear(user, businessId, searchParams.get("year") ?? "")
+      : service.open(user))
     const encoder = new TextEncoder()
     return new Response(
       new ReadableStream<Uint8Array>({
@@ -37,7 +46,7 @@ export async function GET(request: Request) {
   } catch (cause) {
     if (cause instanceof AppError) {
       return new Response(cause.message, {
-        status: 429,
+        status: cause.code === "rate_limit.exceeded" ? 429 : 404,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       })
     }

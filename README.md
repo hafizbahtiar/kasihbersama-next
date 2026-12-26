@@ -177,7 +177,9 @@ that needs each taxpayer's own client secret, and LHDN says its list of recent d
 
 The buyer's own details, personal or of a business, are in `tax_profiles`
 (Profil saya > Maklumat cukai), with the TIN and identity number encrypted by `DATA_KEY`. They are copied by hand to a seller,
-from there or from a saved receipt. "Imbas QR" on a saved receipt looks in its picture first, then with the camera,
+from there or from a saved receipt. A business needs only its name to begin with. Private bills and receipts can be marked for one
+("Belanja ini untuk"), which gives it a tab of its own in Belanja saya, with its own types and total, and a file for each year
+(`/my-data?business=&year=`) that opens in any browser, with the pictures inside. "Imbas QR" on a saved receipt looks in its picture first, then with the camera,
 all on the device (`src/shared/lib/read-qr.ts`). LHDN's own code marks the e-invoice as received and keeps its link;
 any other https address is shown before it is opened, as it may be the shop's form (`lib/e-invoice-qr.ts`).
 "Semak dengan LHDN" asks LHDN's [Validate Taxpayer's TIN](https://sdk.myinvois.hasil.gov.my/einvoicingapi/01-validate-taxpayer-tin/)

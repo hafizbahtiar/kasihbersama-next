@@ -112,6 +112,8 @@ export const taxProfiles = sqliteTable(
   },
   (t) => [
     index("tax_profiles_user_idx").on(t.userId),
+    // For foreign keys: what is spent on a business names its owner too.
+    unique("tax_profiles_id_user_key").on(t.id, t.userId),
     index("tax_profiles_address_idx").on(t.addressId),
     check(
       "tax_profiles_id_type_valid",

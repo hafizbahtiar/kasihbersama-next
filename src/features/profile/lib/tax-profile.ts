@@ -9,6 +9,10 @@ export const ID_LABELS: Record<TaxIdType, string> = {
 export const kindOf = (idType: TaxIdType) =>
   idType === "BRN" ? "Perniagaan" : "Peribadi"
 
+/** LHDN wants both numbers of a business, and either one of a person. */
+export const isComplete = ({ idType, tin, idNumber }: TaxProfile) =>
+  idType !== "BRN" || Boolean(tin && idNumber)
+
 /** To paste into a message to the shop. */
 export const asMessage = (profile: TaxProfile) =>
   [

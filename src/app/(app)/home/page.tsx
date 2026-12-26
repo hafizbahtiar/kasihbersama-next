@@ -15,6 +15,7 @@ import { ReceivedInvitations } from "@/features/circles/components/received-invi
 import { colorsOf } from "@/features/circles/lib/colors"
 import { getCircleService } from "@/features/circles/services"
 import { getPersonService } from "@/features/persons/services"
+import { getTaxProfileService } from "@/features/profile/services"
 import { TasksTable } from "@/features/tasks/components/tasks-table"
 import { sortMyTasks } from "@/features/tasks/lib/my-tasks"
 import {
@@ -33,12 +34,14 @@ export default async function HomePage() {
   const today = inMalaysia(new Date()).day
   const days = upcomingDays(today)
   const period = [today, days[days.length - 1]] as const
-  const [circles, invitations, ownTasks, ownEvents] = await Promise.all([
-    service.listCircles(user),
-    service.listReceivedInvitations(user),
-    getPersonalTaskService().list(user),
-    getEventService().listOwn(user, ...period),
-  ])
+  const [circles, invitations, ownTasks, ownEvents, businesses] =
+    await Promise.all([
+      service.listCircles(user),
+      service.listReceivedInvitations(user),
+      getPersonalTaskService().list(user),
+      getEventService().listOwn(user, ...period),
+      getTaxProfileService().listBusinesses(user),
+    ])
   // shortcut: a few queries for each circle, which the plan keeps to a few.
   const places = await Promise.all(
     circles.map(async (circle) => {
@@ -89,7 +92,14 @@ export default async function HomePage() {
           {
             id: "tasks",
             title: "Tugasan",
-            content: <TasksTable {...shared} view="mine" tasks={mine} />,
+            content: (
+              <TasksTable
+                {...shared}
+                view="mine"
+                tasks={mine}
+                businesses={businesses}
+              />
+            ),
           },
           ...(circles.length
             ? [

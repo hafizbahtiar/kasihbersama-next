@@ -85,7 +85,7 @@ export default async function ProfilePage() {
             content: (
               <SettingsSection
                 title="Maklumat cukai saya"
-                description="Maklumat anda sendiri, untuk diberi kepada penjual apabila anda meminta e-Invois, atas nama sendiri atau perniagaan. Hanya anda melihatnya."
+                description="Maklumat anda sendiri, untuk diberi kepada penjual apabila anda meminta e-Invois, atas nama sendiri atau perniagaan. Perniagaan di sini juga ada tab sendiri dalam Belanja saya. Hanya anda melihatnya."
               >
                 <TaxProfilesTable
                   profiles={taxProfiles}
@@ -127,6 +127,12 @@ export default async function ProfilePage() {
                       label: "Alamat",
                       used: addresses.length,
                       limit: plan.addresses,
+                    },
+                    {
+                      label: "Perniagaan",
+                      used: taxProfiles.filter(({ idType }) => idType === "BRN")
+                        .length,
+                      limit: plan.businesses,
                     },
                   ]}
                 />

@@ -6,7 +6,6 @@ import { ScanTextIcon } from "lucide-react"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { ErrorBanner } from "@/shared/components/feedback/error-banner"
-import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { FormSection } from "@/shared/components/form/form-section"
 import { TextField } from "@/shared/components/form/text-field"
@@ -20,15 +19,21 @@ import { inMalaysia } from "@/shared/lib/format-date"
 import { formatSen } from "@/shared/lib/format-money"
 
 import { readReceiptAction } from "../actions/receipt-actions"
-import { categoryLabel, RECEIPT_CATEGORIES } from "../lib/categories"
+import { categoryLabel } from "../lib/categories"
 import { asInput, DETAIL_NAMES } from "../lib/receipt-details"
 import { typedItemSen } from "../lib/receipt-items"
-import type { ReceiptInput, ReceiptItemInput, Task } from "../types/task"
+import type {
+  Business,
+  ReceiptInput,
+  ReceiptItemInput,
+  Task,
+} from "../types/task"
 import { DetailsField, readDetailsField } from "./details-field"
 import { ItemsField, newRow } from "./items-field"
 import { inRinggit } from "./payment-form"
 import { PhotoField, readPhotoField } from "./photo-field"
 import { ScanDialog } from "./scan-dialog"
+import { readBusiness, SpentOnFields } from "./spent-on-fields"
 
 type Scan = { url: string; cancel: () => void }
 
@@ -55,6 +60,7 @@ async function readPicture(
 export const asReceiptInput = (receipt: Task) => ({
   title: receipt.title,
   category: receipt.category!,
+  businessId: receipt.businessId,
   amount: inRinggit(receipt) ?? "",
   paidOn: receipt.paidOn!,
   items: (receipt.items ?? []).map(({ name, quantity, priceSen, code }) => ({
@@ -70,6 +76,8 @@ export const asReceiptInput = (receipt: Task) => ({
 export function ReceiptForm({
   receipt,
   readBy,
+  businesses,
+  businessId,
   description,
   onClose,
   onSave,
@@ -77,6 +85,10 @@ export function ReceiptForm({
   receipt?: Task
   /** Whether AI can read its picture. */
   readBy?: string
+  /** The reader's own, for one of their own receipts. */
+  businesses: Business[]
+  /** What a new one is for, to begin with. */
+  businessId?: string
   description: string
   onClose: () => void
   onSave: (receipt: ReceiptInput) => Promise<void>
@@ -94,7 +106,8 @@ export function ReceiptForm({
       receipt?.category && receipt.title === categoryLabel(receipt.category)
         ? ""
         : (receipt?.title ?? ""),
-    category: (receipt?.category ?? "groceries") as string,
+    category: receipt?.category as string | undefined,
+    businessId: receipt ? receipt.businessId : businessId,
     paidOn: receipt?.paidOn ?? today,
     details: asInput(receipt?.details ?? null),
   })
@@ -128,6 +141,7 @@ export function ReceiptForm({
       }
       // What could not be read stays as it was typed.
       const typed = new FormData(form)
+      const spentFor = readBusiness(typed)
       const keep = (name: string) => String(typed.get(name) ?? "")
       setAmount(draft.amount || keep("amount"))
       if (draft.items.length) {
@@ -146,7 +160,9 @@ export function ReceiptForm({
       setFilled(({ version }) => ({
         version: version + 1,
         title: draft.title || keep("title"),
-        category: draft.category || keep("category"),
+        // It knows only what a household buys.
+        category: (!spentFor && draft.category) || keep("category"),
+        businessId: spentFor,
         paidOn: draft.paidOn || keep("paidOn"),
         details,
       }))
@@ -155,7 +171,7 @@ export function ReceiptForm({
       const others = DETAIL_NAMES.filter((name) => draft.details[name]).length
       const basics = [
         ["jumlah", draft.amount],
-        ["jenis", draft.category],
+        ...(spentFor ? [] : [["jenis", draft.category]]),
         ["kedai", draft.title],
         ["tarikh", draft.paidOn],
       ]
@@ -187,6 +203,7 @@ export function ReceiptForm({
         onSave({
           title: String(form.get("title") ?? ""),
           category: String(form.get("category")),
+          businessId: readBusiness(form),
           amount: String(form.get("amount")),
           paidOn: String(form.get("paidOn")),
           items: JSON.parse(String(form.get("items"))) as ReceiptItemInput[],
@@ -246,12 +263,12 @@ export function ReceiptForm({
         maxLength={12}
         required
       />
-      <ChoiceField
+      <SpentOnFields
         key={`category-${filled.version}`}
-        label="Jenis"
-        name="category"
-        defaultValue={filled.category}
-        options={RECEIPT_CATEGORIES}
+        isBill={false}
+        businesses={businesses}
+        businessId={filled.businessId}
+        category={filled.category}
       />
       <TextField
         key={`title-${filled.version}`}

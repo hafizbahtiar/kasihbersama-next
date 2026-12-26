@@ -9,6 +9,8 @@ import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
 import { cleanText } from "../../system/lib/address.ts"
 import { cleanTin, isTin } from "../../tasks/lib/lhdn-codes.ts"
+import { planOf } from "../../plans/lib/plan.ts"
+import type { Business } from "../../tasks/types/task.ts"
 import { parsePhone } from "../lib/phone.ts"
 import type { TaxProfileRepository } from "../repositories/tax-profile-repository.ts"
 import {
@@ -48,6 +50,14 @@ export class TaxProfileService {
     return this.asWhole(user, await this.find(user, id))
   }
 
+  /** What spending can be marked for. */
+  async listBusinesses(user: AuthUser): Promise<Business[]> {
+    const rows = await this.deps.repository.list(user.id)
+    return rows
+      .filter(({ idType }) => idType === "BRN")
+      .map(({ id, name }) => ({ id, name }))
+  }
+
   /** The page sends this with every tab, so the numbers are not in it. */
   async listSummaries(user: AuthUser): Promise<TaxProfileSummary[]> {
     const rows = await this.deps.repository.list(user.id)
@@ -69,11 +79,16 @@ export class TaxProfileService {
   async add(user: AuthUser, raw: unknown, newId?: unknown) {
     const { repository } = this.deps
     const { profile } = this.seal(user, asNewId(newId), raw)
-    if (
-      !(await repository.add(user.id, profile, MAX_TAX_PROFILES)) &&
-      // Sent again, the last one allowed is there already.
-      !(await repository.list(user.id)).some(({ id }) => id === profile.id)
-    ) {
+    const { businesses } = planOf(user)
+    if (await repository.add(user.id, profile, MAX_TAX_PROFILES, businesses)) {
+      return
+    }
+    const rows = await repository.list(user.id)
+    // Sent again, the last one allowed is there already.
+    if (!rows.some(({ id }) => id === profile.id)) {
+      if (rows.length < MAX_TAX_PROFILES) {
+        throw tooManyBusinesses(user)
+      }
       throw new AppError(
         "tax_profile.limit",
         `Anda boleh menyimpan hingga ${MAX_TAX_PROFILES} maklumat cukai. Padam satu dahulu.`
@@ -89,12 +104,15 @@ export class TaxProfileService {
       profile.idType === before.idType &&
       numbers.tin === known?.tin &&
       numbers.idNumber === known.idNumber
-    mustExist(
-      await this.deps.repository.update(user.id, {
-        ...profile,
-        checkedAt: isSame ? before.checkedAt : null,
-      })
+    const isDone = await this.deps.repository.update(
+      user.id,
+      { ...profile, checkedAt: isSame ? before.checkedAt : null },
+      planOf(user).businesses
     )
+    if (!isDone && profile.idType === "BRN") {
+      throw tooManyBusinesses(user)
+    }
+    mustBeFree(isDone)
   }
 
   /** Asks LHDN whether the TIN belongs to the identity number. */
@@ -147,7 +165,8 @@ export class TaxProfileService {
   }
 
   async remove(user: AuthUser, id: unknown) {
-    mustExist(await this.deps.repository.remove(user.id, asId(id)))
+    const { id: profileId } = await this.find(user, id)
+    mustBeFree(await this.deps.repository.remove(user.id, profileId))
   }
 
   private async find(user: AuthUser, id: unknown) {
@@ -209,9 +228,20 @@ const contextOf = (user: AuthUser, id: string) => `tax-profile:${user.id}:${id}`
 const mask = (tin: string) =>
   tin && `${tin.slice(0, 2)}${"•".repeat(4)}${tin.slice(-3)}`
 
-function mustExist(isFound: boolean) {
-  if (!isFound) {
-    throw notFound()
+function tooManyBusinesses(user: AuthUser) {
+  const { name, businesses } = planOf(user)
+  return new AppError(
+    "tax_profile.business_limit",
+    `Pelan ${name} membenarkan hingga ${businesses} perniagaan. Padam satu yang tidak digunakan dahulu.`
+  )
+}
+
+function mustBeFree(isDone: boolean) {
+  if (!isDone) {
+    throw new AppError(
+      "tax_profile.in_use",
+      "Masih ada bil atau belanja untuk perniagaan ini. Tukar kepada diri sendiri atau buang dahulu, supaya jumlah anda tidak bercampur."
+    )
   }
 }
 
@@ -250,12 +280,12 @@ function parseTaxProfile(raw: unknown) {
   const isBusiness = idType === "BRN"
   const tin = cleanTin(number(fields.tin))
   // LHDN lets a person give either one (Specific Guideline 4.10, 3.5.4).
-  if (!idNumber && (isBusiness || !tin)) {
-    throw invalid(
-      isBusiness ? message : "Isi nombor pengenalan atau TIN. Satu sudah cukup."
-    )
+  // A business can start with its name: spending is marked for it, and its
+  // numbers matter only once a seller asks.
+  if (!isBusiness && !idNumber && !tin) {
+    throw invalid("Isi nombor pengenalan atau TIN. Satu sudah cukup.")
   }
-  if (tin ? !isTin(tin) : isBusiness) {
+  if (tin && !isTin(tin)) {
     throw invalid(
       `Semak TIN. Contohnya ${isBusiness ? "C2584563200" : "IG115002000"}.`
     )

@@ -43,7 +43,11 @@ import {
   editPaymentAction,
   removePaymentAction,
 } from "../actions/task-actions"
-import { categoryLabel, RECEIPT_CATEGORIES } from "../lib/categories"
+import {
+  BUSINESS_CATEGORIES,
+  categoryLabel,
+  RECEIPT_CATEGORIES,
+} from "../lib/categories"
 import { stepOf } from "../lib/e-invoice"
 import {
   monthAfter,
@@ -53,6 +57,7 @@ import {
   totalSen,
 } from "../lib/payments"
 import type {
+  Business,
   EInvoiceStep,
   ReceiptDetailsInput,
   ReceiptInput,
@@ -65,14 +70,17 @@ import { PaymentDetails } from "./payment-details"
 import { PaymentForm } from "./payment-form"
 import { QrDialog } from "./qr-dialog"
 import { asReceiptInput, ReceiptForm } from "./receipt-form"
+import { YearFileMenu } from "./year-file-menu"
 
 const helper = createDataTableColumnHelper<Task>()
 
-const FILTER = {
+const filterOf = (categories: readonly { label: string }[]) => ({
   columnId: "category",
   label: "Jenis",
-  options: RECEIPT_CATEGORIES.map(({ label }) => ({ value: label, label })),
-}
+  options: categories.map(({ label }) => ({ value: label, label })),
+})
+const HOME_FILTER = filterOf(RECEIPT_CATEGORIES)
+const BUSINESS_FILTER = filterOf(BUSINESS_CATEGORIES)
 
 type Dialog =
   | { kind: "add" }
@@ -86,6 +94,7 @@ const whoRecorded = ({ completedByName }: Task) =>
 const seenOf = (payment: Task): SeenPayment => ({
   title: payment.title,
   category: payment.category,
+  businessId: payment.businessId,
   amountSen: payment.amountSen,
   paidOn: payment.paidOn,
   photoId: payment.photoId,
@@ -97,6 +106,9 @@ const seenOf = (payment: Task): SeenPayment => ({
 export function PaymentsView({
   readBy,
   circle,
+  businesses = [],
+  businessId,
+  years = [],
   userId,
   payments,
   lastMonth,
@@ -108,6 +120,12 @@ export function PaymentsView({
   /** Which AI provider reads receipts, if any. */
   readBy?: string
   circle?: Circle
+  /** The reader's own, on the page of what they spend themself. */
+  businesses?: Business[]
+  /** The one these are for. Undefined for oneself, or a circle. */
+  businessId?: string
+  /** The years of that business there is a file of. */
+  years?: string[]
   userId: string
   payments: Task[]
   /** The total of the month before, in sen. */
@@ -310,6 +328,11 @@ export function PaymentsView({
                 <ChevronRightIcon />
               </LinkButton>
             )}
+            {businessId && years.length ? (
+              <div className="ml-auto">
+                <YearFileMenu businessId={businessId} years={years} />
+              </div>
+            ) : null}
           </div>
           <p className="text-3xl font-semibold tabular-nums">
             {formatSen(totalSen(payments))}
@@ -351,7 +374,7 @@ export function PaymentsView({
         pageSize={10}
         searchable
         searchPlaceholder="Cari belanja..."
-        filter={FILTER}
+        filter={businessId ? BUSINESS_FILTER : HOME_FILTER}
         onAdd={canAdd ? () => setDialog({ kind: "add" }) : undefined}
         addLabel="Tambah resit"
         showColumnToggle={false}
@@ -394,6 +417,7 @@ export function PaymentsView({
         {scanning ? (
           <QrDialog
             photoId={scanning.photoId}
+            taxProfileId={businessId}
             onClose={reopen}
             onAsked={() => markAsked(scanning)}
             onLhdn={(eInvoiceLink) => {
@@ -425,7 +449,7 @@ export function PaymentsView({
               </>
             }
           >
-            <CopyTaxProfile />
+            <CopyTaxProfile preferredId={businessId} />
           </ResponsiveDialog>
         ) : null}
       </DialogPresence>
@@ -447,6 +471,7 @@ export function PaymentsView({
         {editing && !editing.isReceipt ? (
           <PaymentForm
             bill={editing}
+            businesses={businesses}
             description={audience}
             onClose={close}
             onSave={save}
@@ -458,6 +483,8 @@ export function PaymentsView({
           <ReceiptForm
             receipt={editing}
             readBy={readBy}
+            businesses={businesses}
+            businessId={businessId}
             description={audience}
             onClose={close}
             onSave={save}

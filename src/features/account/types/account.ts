@@ -25,8 +25,9 @@ export type Proof = { password: string; code: string }
 /** In `circle`, which is null for what only they see. */
 type InCircle<Row> = Row & { circle: string | null }
 export type OwnTask = InCircle<
-  Omit<typeof personalTasks.$inferSelect, "ownerId"> &
-    Partial<Pick<typeof tasks.$inferSelect, "personId">>
+  Omit<typeof personalTasks.$inferSelect, "ownerId" | "businessId"> &
+    Partial<Pick<typeof tasks.$inferSelect, "personId">> &
+    Partial<Pick<typeof personalTasks.$inferSelect, "businessId">>
 >
 export type OwnEvent = InCircle<
   Omit<typeof personalEvents.$inferSelect, "ownerId"> &

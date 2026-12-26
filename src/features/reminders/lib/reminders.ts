@@ -182,7 +182,7 @@ export function buildReminders({
         ...placeOf([circle]),
         day,
         when: whenOf(day, today),
-        href: `${page}?month=${day.slice(0, 7)}&open=${receipt.id}`,
+        href: `${page}?${receipt.businessId ? `tab=${receipt.businessId}&` : ""}month=${day.slice(0, 7)}&open=${receipt.id}`,
       }
     })
 

@@ -25,9 +25,16 @@ import {
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 import { WEEKDAYS } from "@/shared/lib/days"
 
-import { BILL_CATEGORIES, isCategory } from "../lib/categories"
-import type { Repeat, Task, TaskInput, TaskPlace } from "../types/task"
+import { isBusinessCategory, isCategory } from "../lib/categories"
+import type {
+  Business,
+  Repeat,
+  Task,
+  TaskInput,
+  TaskPlace,
+} from "../types/task"
 import { inRinggit } from "./payment-form"
+import { readBusiness, SpentOnFields } from "./spent-on-fields"
 
 const ONCE = "once"
 const REPEATS = [
@@ -40,12 +47,15 @@ const REPEATS = [
 export function TaskFields({
   task,
   place,
+  businesses,
   defaultAssigneeId,
   userId,
 }: {
   task?: Task
   /** Undefined for one only its owner sees: nobody else to pick. */
   place?: TaskPlace
+  /** The reader's own, which a circle never sees. */
+  businesses: Business[]
   /** For a new one. */
   defaultAssigneeId: string | null
   userId: string
@@ -85,11 +95,12 @@ export function TaskFields({
         </FieldLabel>
       </Field>
       {isBill ? (
-        <ChoiceField
-          label="Jenis bil"
-          name="category"
-          defaultValue={task?.category ?? "other_bill"}
-          options={BILL_CATEGORIES}
+        <SpentOnFields
+          key={place?.circle.id}
+          isBill
+          businesses={place ? [] : businesses}
+          businessId={task?.businessId}
+          category={task?.category}
         />
       ) : null}
       {isBill ? (
@@ -175,6 +186,8 @@ export function readTaskFields(form: FormData): TaskInput {
     assigneeId: form.has("assignee") ? readHelperField(form) : null,
     isBill: form.has("isBill"),
     amount: String(form.get("amount") ?? ""),
-    category: isCategory(category) ? category : null,
+    category:
+      isCategory(category) || isBusinessCategory(category) ? category : null,
+    businessId: readBusiness(form),
   }
 }

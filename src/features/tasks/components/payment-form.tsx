@@ -1,25 +1,27 @@
 "use client"
 
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
-import { ChoiceField } from "@/shared/components/form/choice-field"
 import { DateField } from "@/shared/components/form/date-field"
 import { TextField } from "@/shared/components/form/text-field"
 import { FieldDescription } from "@/shared/components/ui/field"
 import { formatDay, inMalaysia } from "@/shared/lib/format-date"
 
-import { BILL_CATEGORIES } from "../lib/categories"
 import { nextDueOn } from "../lib/repeat"
-import type { ReceiptInput, Task } from "../types/task"
+import type { Business, ReceiptInput, Task } from "../types/task"
 import { PhotoField, readPhotoField } from "./photo-field"
+import { readBusiness, SpentOnFields } from "./spent-on-fields"
 
 /** Records that `bill` was paid, or corrects that later. */
 export function PaymentForm({
   bill,
+  businesses = [],
   description,
   onClose,
   onSave,
 }: {
   bill: Task
+  /** To correct one of the reader's own. */
+  businesses?: Business[]
   description: string
   onClose: () => void
   onSave: (payment: ReceiptInput) => Promise<void>
@@ -39,6 +41,7 @@ export function PaymentForm({
         onSave({
           title: bill.title,
           category: String(form.get("category") ?? bill.category),
+          businessId: readBusiness(form),
           amount: String(form.get("amount")),
           paidOn: String(form.get("paidOn")),
           photo: await readPhotoField(form),
@@ -55,11 +58,11 @@ export function PaymentForm({
         required
       />
       {isPaying ? null : (
-        <ChoiceField
-          label="Jenis"
-          name="category"
-          defaultValue={bill.category ?? "other_bill"}
-          options={BILL_CATEGORIES}
+        <SpentOnFields
+          isBill
+          businesses={businesses}
+          businessId={bill.businessId}
+          category={bill.category}
         />
       )}
       <DateField

@@ -16,15 +16,24 @@ export type StoredTaxProfile = {
 /** Every call names the owner, so nobody reaches someone else's. */
 export interface TaxProfileRepository {
   list(userId: string): Promise<(StoredTaxProfile & { address: string })[]>
-  /** False when they have `limit` of them already. */
+  /** False when they have `limit` of them, or `businessLimit` businesses, already. */
   add(
     userId: string,
     profile: StoredTaxProfile,
-    limit: number
+    limit: number,
+    businessLimit: number
   ): Promise<boolean>
-  /** These answer false when they have no such one. */
-  update(userId: string, profile: StoredTaxProfile): Promise<boolean>
+  /**
+   * False when they have no such one, when money spent on it would be left
+   * without its business, or when it would be one business too many.
+   */
+  update(
+    userId: string,
+    profile: StoredTaxProfile,
+    businessLimit: number
+  ): Promise<boolean>
   /** Only while `sealed` is still what was checked. */
   markChecked(userId: string, id: string, sealed: string): Promise<boolean>
+  /** False when they have no such one, or money was spent on it. */
   remove(userId: string, id: string): Promise<boolean>
 }

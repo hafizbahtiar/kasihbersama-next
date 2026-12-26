@@ -7,6 +7,7 @@ import { RateLimiter } from "../../../infrastructure/database/rate-limiter.ts"
 import {
   personalTasks,
   rateLimits,
+  taxProfiles,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
@@ -15,6 +16,7 @@ import { testJpeg } from "../../../shared/lib/test-jpeg.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import type { Circle } from "../../circles/types/circle.ts"
 import { sortMyTasks } from "../lib/my-tasks.ts"
+import { spentOn, totalSen } from "../lib/payments.ts"
 import { D1PersonalTaskRepository } from "../repositories/d1-personal-task-repository.ts"
 import type { ListedTask } from "../types/task.ts"
 import { memoryPhotos } from "./memory-photos.ts"
@@ -301,4 +303,84 @@ test("own ones: an old copy changes nothing, and the bell reads open ones", asyn
   assert.equal((await service.listOpen(owner))[0].title, "Lain")
   await service.complete(owner, before.id, null)
   assert.deepEqual(await service.listOpen(owner), [])
+})
+
+const addBusiness = async (user: AuthUser, idType: "BRN" | "NRIC" = "BRN") => {
+  const [{ id }] = await db
+    .insert(taxProfiles)
+    .values({ userId: user.id, idType, name: "Dapur Siti", sealed: "x" })
+    .returning()
+  return id
+}
+
+test("a business's money stays apart, also on the next bill", async () => {
+  const today = dayFromNow(0)
+  const month = today.slice(0, 7)
+  const businessId = await addBusiness(owner)
+  const receipt = { amount: "10", paidOn: today }
+  await service.addReceipt(owner, { ...receipt, category: "dining" })
+  await service.addReceipt(owner, { ...receipt, category: "stock", businessId })
+  const bill = { isBill: true, dueOn: today, amount: "5", repeat: "monthly" }
+  await service.add(
+    owner,
+    input({ ...bill, category: "utilities", businessId })
+  )
+  const [open] = await service.list(owner)
+  await service.complete(owner, open.id, today, receipt)
+  assert.equal((await service.listOpen(owner))[0].businessId, businessId)
+
+  const payments = await service.listPayments(owner, month)
+  assert.equal(totalSen(spentOn(payments)), 1000)
+  assert.equal(totalSen(spentOn(payments, businessId)), 2000)
+  assert.deepEqual(await service.listBusinessYears(owner), [
+    { businessId, year: today.slice(0, 4) },
+  ])
+  assert.deepEqual(await service.listBusinessYears(other), [])
+
+  // Marked by mistake: it moves, with a type that fits.
+  const wrong = payments.find(({ category }) => category === "stock")!
+  const { id, ...seen } = wrong
+  const right = { ...receipt, category: "groceries", businessId: null }
+  await assert.rejects(
+    service.editPayment(owner, id, { ...seen, businessId: null }, right),
+    CHANGED
+  )
+  await service.editPayment(owner, id, seen, right)
+  assert.equal(
+    totalSen(spentOn(await service.listPayments(owner, month))),
+    2000
+  )
+})
+
+test("only one's own business, with the types that go with it", async () => {
+  const paidOn = dayFromNow(0)
+  const mine = await addBusiness(owner)
+  const theirs = await addBusiness(other)
+  const person = await addBusiness(owner, "NRIC")
+  for (const [businessId, category] of [
+    [theirs, "stock"],
+    [person, "stock"],
+    ["none", "stock"],
+    [7, "stock"],
+    [mine, "groceries"],
+    [null, "stock"],
+  ]) {
+    const raw = { amount: "10", paidOn, category, businessId }
+    await assert.rejects(service.addReceipt(owner, raw))
+    const bill = { isBill: true, dueOn: paidOn, amount: "", category }
+    await assert.rejects(service.add(owner, input({ ...bill, businessId })))
+  }
+  assert.deepEqual(await db.select().from(personalTasks), [])
+  // The database refuses it too, whatever the service allows.
+  const row = {
+    ownerId: owner.id,
+    title: "Curi",
+    isBill: true,
+    dueOn: paidOn,
+    category: "stock" as const,
+  }
+  await assert.rejects(
+    db.insert(personalTasks).values({ ...row, businessId: theirs })
+  )
+  await assert.rejects(db.insert(personalTasks).values(row))
 })

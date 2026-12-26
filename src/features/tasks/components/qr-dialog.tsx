@@ -137,11 +137,14 @@ function Scanner({
  */
 export function QrDialog({
   photoId,
+  taxProfileId,
   onLhdn,
   onAsked,
   onClose,
 }: {
   photoId: string | null
+  /** Whose details to offer first. */
+  taxProfileId?: string
   /** It was issued: this is its link at LHDN. */
   onLhdn: (link: string) => void
   /** They filled in the shop's form. */
@@ -209,7 +212,7 @@ export function QrDialog({
           <p className="rounded-lg border p-3 font-medium wrap-anywhere">
             {shop.host}
           </p>
-          <CopyTaxProfile formHref={shop.url} />
+          <CopyTaxProfile formHref={shop.url} preferredId={taxProfileId} />
         </div>
       ) : (
         <div className="flex flex-col gap-3">

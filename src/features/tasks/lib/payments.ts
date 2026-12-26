@@ -48,6 +48,7 @@ export const isSeenPayment = (
   (["title", "category", "amountSen", "paidOn", "photoId"] as const).every(
     (name) => task[name] === seen[name]
   ) &&
+  (task.businessId ?? null) === (seen.businessId ?? null) &&
   JSON.stringify([task.items, task.details]) ===
     JSON.stringify([seen.items ?? null, seen.details ?? null])
 
@@ -63,6 +64,12 @@ export function totalsByCategory(
   }
   return [...totals].sort(([, a], [, b]) => b - a)
 }
+
+/** What was spent on one business, or on oneself without one. */
+export const spentOn = <T extends Pick<Task, "businessId">>(
+  tasks: T[],
+  businessId?: string
+) => tasks.filter((task) => (task.businessId ?? undefined) === businessId)
 
 /** A receipt is a bill that was paid the moment it is added. */
 export const asPaidTask = (receipt: ReturnType<typeof parseReceipt>) => ({

@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   gt,
+  isNotNull,
   isNull,
   lte,
   or,
@@ -13,7 +14,10 @@ import {
 
 import type { Database } from "../../../infrastructure/database/client.ts"
 import { saveOnce } from "../../../infrastructure/database/save-once.ts"
-import { personalTasks } from "../../../infrastructure/database/schema/index.ts"
+import {
+  personalTasks,
+  taxProfiles,
+} from "../../../infrastructure/database/schema/index.ts"
 import type { Payment, Task } from "../types/task.ts"
 import type {
   PersonalTaskChange,
@@ -26,6 +30,20 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
 
   constructor(db: Database) {
     this.db = db
+  }
+
+  async hasBusiness(ownerId: string, businessId: string) {
+    const rows = await this.db
+      .select({ id: taxProfiles.id })
+      .from(taxProfiles)
+      .where(
+        and(
+          eq(taxProfiles.userId, ownerId),
+          eq(taxProfiles.id, businessId),
+          eq(taxProfiles.idType, "BRN")
+        )
+      )
+    return rows.length > 0
   }
 
   async list(ownerId: string, since: Date): Promise<Task[]> {
@@ -67,6 +85,21 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
     return rows.map(toTask)
   }
 
+  async listBusinessYears(ownerId: string) {
+    const year = sql<string>`substr(${personalTasks.paidOn}, 1, 4)`
+    return this.db
+      .selectDistinct({ businessId: personalTasks.businessId, year })
+      .from(personalTasks)
+      .where(
+        and(
+          eq(personalTasks.ownerId, ownerId),
+          isNotNull(personalTasks.businessId),
+          isNotNull(personalTasks.paidOn)
+        )
+      )
+      .orderBy(desc(year))
+  }
+
   async add(
     ownerId: string,
     fields: PersonalTaskFields & PersonalTaskChange,
@@ -103,7 +136,7 @@ export class D1PersonalTaskRepository implements PersonalTaskRepository {
         select ${crypto.randomUUID()}, owner_id, title, due_on, due_at, null,
           null, null, is_bill, ${payment?.amountSen ?? null},
           ${payment?.paidOn ?? null}, category, 0,
-          ${payment?.photoId ?? null}, null, null, created_at, ${Date.now()}
+          ${payment?.photoId ?? null}, null, null, created_at, ${Date.now()}, business_id
         from personal_tasks where ${isUnchanged(ownerId, task)}`),
       this.db
         .update(personalTasks)
@@ -165,6 +198,7 @@ const isUnchanged = (ownerId: string, task: Task) => {
     sql`${personalTasks.amountSen} is ${amountSen}`,
     sql`${personalTasks.paidOn} is ${paidOn}`,
     sql`${personalTasks.category} is ${task.category}`,
+    sql`${personalTasks.businessId} is ${task.businessId ?? null}`,
     sql`${personalTasks.photoId} is ${task.photoId}`,
     sql`${personalTasks.items} is ${task.items && JSON.stringify(task.items)}`,
     sql`${personalTasks.details} is ${task.details && JSON.stringify(task.details)}`

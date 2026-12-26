@@ -13,7 +13,7 @@ import {
 } from "../actions/personal-task-actions"
 import { addTaskAction, editTaskAction } from "../actions/task-actions"
 import type { MyTask } from "../lib/my-tasks"
-import type { TaskPlace } from "../types/task"
+import type { Business, TaskPlace } from "../types/task"
 import { readTaskFields, TaskFields } from "./task-fields"
 
 const ME = "me"
@@ -22,6 +22,7 @@ const ME = "me"
 export function TaskForm({
   editing,
   places,
+  businesses,
   canBeOwn,
   userId,
   onClose,
@@ -30,6 +31,7 @@ export function TaskForm({
   editing?: MyTask
   /** Where it may go. */
   places: TaskPlace[]
+  businesses: Business[]
   /** Offers one that only its owner sees, and starts with it. */
   canBeOwn: boolean
   userId: string
@@ -101,6 +103,7 @@ export function TaskForm({
       <TaskFields
         task={editing}
         place={place}
+        businesses={businesses}
         // From a list of their own tasks, it is most likely theirs.
         defaultAssigneeId={canBeOwn ? userId : null}
         userId={userId}

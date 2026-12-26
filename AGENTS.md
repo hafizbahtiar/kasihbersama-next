@@ -257,6 +257,11 @@ kandungan utama.
   wang yang sudah keluar; `/spending` untuk diri sendiri) menjumlahkan kedua-duanya. Jenisnya senarai tetap dalam `tasks/lib/categories.ts` dan
   dalam schema: ubah bersama. Gambarnya melalui `ReceiptPhotos.replace()`, yang menyimpannya dalam folder circle atau orang itu dan membuang fail yang tidak
   lagi dipakai oleh mana-mana bayaran.
+- Perniagaan sendiri (`business_id` pada `personal_tasks`) ialah maklumat cukai jenis `BRN`; namanya sahaja sudah cukup. Tanda itu
+  hanya pada bil dan resit PERIBADI, tidak pernah dalam circle, dan jumlahnya sentiasa berasingan (`spentOn`): setiap perniagaan
+  satu tab di `/spending`. Jenisnya senarai lain (`BUSINESS_CATEGORIES`), dan CHECK menolak campuran. Perniagaan yang masih ada
+  belanja tidak boleh dipadam atau ditukar jenis, kerana wang itu akan bercampur dengan wang sendiri. "Fail tahunan" (`/my-data?business=&year=`)
+  dan "Data saya" memakai `dataPage` yang sama.
 - Senarai barang (`items`) pilihan, dan jumlah resit itu sendiri yang dikira, bukan jumlah barang.
 - Tiga nama yang tidak boleh dicampur: "Maklumat cukai" ialah pengguna sendiri (profil), "Butiran lain" ialah kedai dan cukai pada
   resit (borang), dan "e-Invois" ialah status meminta dan menerimanya (resit yang disimpan sahaja, bukan dalam borang).
@@ -406,7 +411,7 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   service, `saveOnce` dalam repository). Id yang sudah ada bermakna ia sudah disimpan, bukan ralat.
 - Ralat dalam `src/app/(app)/layout.tsx` menggantikan setiap halaman. Apa-apa yang dimuat di situ selain
   pengguna dan circle, seperti loceng, menangkap ralatnya sendiri.
-- Had penggunaan yang mungkin berbeza mengikut pelan (circle, alamat) ditanya melalui `planOf()`
+- Had penggunaan yang mungkin berbeza mengikut pelan (circle, alamat, perniagaan) ditanya melalui `planOf()`
   (`src/features/plans/lib/plan.ts`) dan dipaparkan pada tab "Penggunaan" di `/profile`. Had disemak
   dalam SQL, supaya beberapa permintaan serentak tidak melepasinya. Sesiapa yang sudah melebihi had
   kekal dengan apa yang ada.

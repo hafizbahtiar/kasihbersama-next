@@ -110,11 +110,12 @@ export function PrivacyArticle() {
             pada peranti anda; anda sendiri yang memberikannya kepada kedai.
             Semua ahli circle boleh melihatnya bersama gambar resit, dan jumlah
             itu juga ada dalam sejarah circle. Bil dan resit untuk anda sahaja
-            tidak dilihat ahli lain. Gambar dikecilkan pada peranti anda dahulu,
-            tanpa lokasi yang mungkin tersimpan di dalamnya. Rekod disimpan
-            sehingga dibuang, dan gambarnya dipadam bersamanya. Kami tidak
-            meminta butiran bank atau kad anda, jadi tutup butiran seperti itu
-            sebelum mengambil gambar.
+            tidak dilihat ahli lain, termasuk yang anda tandakan untuk
+            perniagaan anda. Gambar dikecilkan pada peranti anda dahulu, tanpa
+            lokasi yang mungkin tersimpan di dalamnya. Rekod disimpan sehingga
+            dibuang, dan gambarnya dipadam bersamanya. Kami tidak meminta
+            butiran bank atau kad anda, jadi tutup butiran seperti itu sebelum
+            mengambil gambar.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
@@ -158,7 +159,8 @@ export function PrivacyArticle() {
         <p>
           Anda boleh menukar nama, e-mel dan kata laluan anda sendiri di dalam
           aplikasi. Di Keselamatan, bahagian Akaun, anda juga boleh memuat turun
-          salinan data anda atau memadam akaun anda.
+          salinan data anda atau memadam akaun anda. Dalam Belanja saya, setiap
+          perniagaan ada fail tahunan yang boleh dimuat turun.
         </p>
         <p>
           Memadam akaun memadam terus profil, alamat, maklumat cukai, kenderaan,

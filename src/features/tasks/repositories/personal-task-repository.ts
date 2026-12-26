@@ -2,7 +2,7 @@ import type { Payment, Task } from "../types/task.ts"
 import type { WhenFields } from "../lib/input.ts"
 
 export type PersonalTaskFields = WhenFields &
-  Pick<Task, "title" | "isBill" | "amountSen" | "category">
+  Pick<Task, "title" | "isBill" | "amountSen" | "category" | "businessId">
 export type PersonalTaskChange = Partial<PersonalTaskFields> &
   Partial<
     Pick<
@@ -16,10 +16,16 @@ export type PersonalTaskChange = Partial<PersonalTaskFields> &
  * was finished or moved after `task` was read.
  */
 export interface PersonalTaskRepository {
+  /** Whether they have a business with this id. */
+  hasBusiness(ownerId: string, businessId: string): Promise<boolean>
   /** Every open task, and those finished since `since`. No receipts. */
   list(ownerId: string, since: Date): Promise<Task[]>
   /** As in `TaskRepository`. */
   listPayments(ownerId: string, month: string): Promise<Task[]>
+  /** The years something was paid for each business, the newest first. */
+  listBusinessYears(
+    ownerId: string
+  ): Promise<{ businessId: string | null; year: string }[]>
   add(
     ownerId: string,
     fields: PersonalTaskFields & PersonalTaskChange,

@@ -233,7 +233,9 @@ CREATE TABLE `personal_tasks` (
 	`details` text,
 	`created_at` integer NOT NULL,
 	`completed_at` integer,
+	`business_id` text,
 	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`business_id`,`owner_id`) REFERENCES `tax_profiles`(`id`,`user_id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "personal_tasks_title_length" CHECK(length(trim("personal_tasks"."title")) between 1 and 200),
 	CONSTRAINT "personal_tasks_due_on_date" CHECK("personal_tasks"."due_on" is null or "personal_tasks"."due_on" is date("personal_tasks"."due_on")),
 	CONSTRAINT "personal_tasks_due_at_time" CHECK("personal_tasks"."due_at" is null or ("personal_tasks"."due_on" is not null and "personal_tasks"."due_at" is strftime('%H:%M', "personal_tasks"."due_at"))),
@@ -242,16 +244,18 @@ CREATE TABLE `personal_tasks` (
 	CONSTRAINT "personal_tasks_repeat_from_date" CHECK(("personal_tasks"."repeat" is null) = ("personal_tasks"."repeat_from" is null) and ("personal_tasks"."repeat_from" is null or "personal_tasks"."repeat_from" is date("personal_tasks"."repeat_from"))),
 	CONSTRAINT "personal_tasks_bill_valid" CHECK("personal_tasks"."is_bill" in (0, 1) and ("personal_tasks"."is_bill" = 0 or "personal_tasks"."due_on" is not null) and ("personal_tasks"."amount_sen" is null or ("personal_tasks"."is_bill" = 1 and "personal_tasks"."amount_sen" between 1 and 99999999))),
 	CONSTRAINT "personal_tasks_paid_valid" CHECK(("personal_tasks"."is_bill" = 1 and "personal_tasks"."completed_at" is not null) = ("personal_tasks"."paid_on" is not null) and ("personal_tasks"."paid_on" is null or ("personal_tasks"."amount_sen" is not null and "personal_tasks"."paid_on" is date("personal_tasks"."paid_on")))),
-	CONSTRAINT "personal_tasks_category_valid" CHECK(("personal_tasks"."is_bill" = 1) = ("personal_tasks"."category" is not null) and "personal_tasks"."category" in ('electricity', 'water', 'internet', 'housing', 'insurance', 'fees', 'other_bill', 'groceries', 'dining', 'transport', 'health', 'children', 'other')),
+	CONSTRAINT "personal_tasks_category_valid" CHECK(("personal_tasks"."is_bill" = 1) = ("personal_tasks"."category" is not null) and case when "personal_tasks"."business_id" is null then "personal_tasks"."category" in ('electricity', 'water', 'internet', 'housing', 'insurance', 'fees', 'other_bill', 'groceries', 'dining', 'transport', 'health', 'children', 'other') else "personal_tasks"."category" in ('stock', 'packaging', 'delivery', 'advertising', 'premises', 'equipment', 'utilities', 'other_business') end),
 	CONSTRAINT "personal_tasks_receipt_valid" CHECK("personal_tasks"."is_receipt" in (0, 1) and ("personal_tasks"."is_receipt" = 0 or ("personal_tasks"."paid_on" is not null and "personal_tasks"."repeat" is null))),
 	CONSTRAINT "personal_tasks_photo_paid" CHECK("personal_tasks"."photo_id" is null or "personal_tasks"."paid_on" is not null),
 	CONSTRAINT "personal_tasks_items_valid" CHECK("personal_tasks"."items" is null or ("personal_tasks"."is_receipt" = 1 and json_valid("personal_tasks"."items"))),
-	CONSTRAINT "personal_tasks_details_valid" CHECK("personal_tasks"."details" is null or ("personal_tasks"."is_receipt" = 1 and json_valid("personal_tasks"."details")))
+	CONSTRAINT "personal_tasks_details_valid" CHECK("personal_tasks"."details" is null or ("personal_tasks"."is_receipt" = 1 and json_valid("personal_tasks"."details"))),
+	CONSTRAINT "personal_tasks_business_bill" CHECK("personal_tasks"."business_id" is null or "personal_tasks"."is_bill" = 1)
 );
 --> statement-breakpoint
 CREATE INDEX `personal_tasks_owner_idx` ON `personal_tasks` (`owner_id`,`completed_at`);--> statement-breakpoint
 CREATE INDEX `personal_tasks_paid_idx` ON `personal_tasks` (`owner_id`,`paid_on`);--> statement-breakpoint
 CREATE UNIQUE INDEX `personal_tasks_photo_id_key` ON `personal_tasks` (`photo_id`);--> statement-breakpoint
+CREATE INDEX `personal_tasks_business_idx` ON `personal_tasks` (`business_id`);--> statement-breakpoint
 CREATE TABLE `tasks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`circle_id` text NOT NULL,
@@ -416,6 +420,7 @@ CREATE TABLE `tax_profiles` (
 --> statement-breakpoint
 CREATE INDEX `tax_profiles_user_idx` ON `tax_profiles` (`user_id`);--> statement-breakpoint
 CREATE INDEX `tax_profiles_address_idx` ON `tax_profiles` (`address_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `tax_profiles_id_user_key` ON `tax_profiles` (`id`,`user_id`);--> statement-breakpoint
 CREATE TABLE `vehicle_services` (
 	`id` text PRIMARY KEY NOT NULL,
 	`vehicle_id` text NOT NULL,

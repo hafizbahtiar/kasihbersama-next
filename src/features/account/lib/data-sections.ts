@@ -5,6 +5,7 @@ import { LABELS } from "../../calendar/lib/labels.ts"
 import { ROLE_LABELS } from "../../circles/lib/labels.ts"
 import { ID_LABELS } from "../../profile/lib/tax-profile.ts"
 import { categoryLabel } from "../../tasks/lib/categories.ts"
+import { totalsByCategory, totalSen } from "../../tasks/lib/payments.ts"
 import {
   describeDetails,
   eInvoiceLink,
@@ -43,6 +44,8 @@ const place = (circle: string | null) => circle ?? "Saya sahaja"
 /** Everything in the file, in words, in the order it is shown. */
 export function dataSections(data: OwnData): DataSection[] {
   const paid = data.tasks.filter(({ paidOn }) => paidOn)
+  const whose = ({ circle, businessId }: OwnTask) =>
+    data.taxProfiles.find(({ id }) => id === businessId)?.name ?? place(circle)
   return [
     {
       title: "Akaun dan profil",
@@ -132,13 +135,50 @@ export function dataSections(data: OwnData): DataSection[] {
     },
     {
       title: "Bil dan belanja",
-      entries: paid.map(describePayment),
+      entries: paid.map((task) => describePayment(task, whose(task))),
     },
     {
       title: "Tugasan",
-      entries: data.tasks.filter(({ paidOn }) => !paidOn).map(describeTask),
+      entries: data.tasks
+        .filter(({ paidOn }) => !paidOn)
+        .map((task) => describeTask(task, whose(task))),
     },
     { title: "Acara", entries: data.events.map(describeEvent) },
+  ]
+}
+
+/** What was spent on one business in one year, as it happened. */
+export function yearSections(
+  tasks: OwnTask[],
+  business: { id: string; name: string },
+  year: string
+): DataSection[] {
+  const paid = tasks
+    .filter(
+      ({ businessId, paidOn }) =>
+        businessId === business.id && paidOn?.startsWith(`${year}-`)
+    )
+    .sort((a, b) => a.paidOn!.localeCompare(b.paidOn!))
+  return [
+    {
+      title: "Ringkasan",
+      entries: [
+        {
+          title: `Jumlah belanja: ${formatSen(totalSen(paid))}`,
+          facts: [
+            ["Rekod", String(paid.length)],
+            ...totalsByCategory(paid).map(([category, total]): Fact => [
+              categoryLabel(category),
+              formatSen(total),
+            ]),
+          ],
+        },
+      ],
+    },
+    {
+      title: "Bil dan belanja",
+      entries: paid.map((task) => describePayment(task, business.name)),
+    },
   ]
 }
 
@@ -155,13 +195,13 @@ const describeService = (vehicle: string, service: OwnService): DataEntry => ({
   ]),
 })
 
-const describePayment = (task: OwnTask): DataEntry => ({
+const describePayment = (task: OwnTask, whose: string): DataEntry => ({
   title: task.title,
   facts: facts([
     ["Dibayar", day(task.paidOn)],
     ["Jumlah", sen(task.amountSen)],
     ["Jenis", task.category && categoryLabel(task.category)],
-    ["Untuk", place(task.circle)],
+    ["Untuk", whose],
     ...(task.items ?? []).map((item): [string, string] => {
       const total = itemSen(item)
       return [
@@ -179,7 +219,7 @@ const describePayment = (task: OwnTask): DataEntry => ({
   photoId: task.photoId ?? undefined,
 })
 
-const describeTask = (task: OwnTask): DataEntry => ({
+const describeTask = (task: OwnTask, whose: string): DataEntry => ({
   title: task.title,
   facts: facts([
     ["Tarikh", day(task.dueOn)],
@@ -188,7 +228,7 @@ const describeTask = (task: OwnTask): DataEntry => ({
     ["Bil", task.isBill && "Ya"],
     ["Anggaran", sen(task.amountSen)],
     ["Jenis", task.category && categoryLabel(task.category)],
-    ["Untuk", place(task.circle)],
+    ["Untuk", whose],
     ["Selesai", task.completedAt && formatDate(task.completedAt)],
   ]),
 })

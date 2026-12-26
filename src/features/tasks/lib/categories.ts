@@ -17,14 +17,32 @@ const SPENDING = [
   { value: "other", label: "Belanja lain" },
 ] as const
 
+/** What a business spends on. Never offered for a household, nor the other way. */
+export const BUSINESS_CATEGORIES = [
+  { value: "stock", label: "Stok dan bahan" },
+  { value: "packaging", label: "Pembungkusan" },
+  { value: "delivery", label: "Penghantaran" },
+  { value: "advertising", label: "Iklan" },
+  { value: "premises", label: "Sewa" },
+  { value: "equipment", label: "Peralatan" },
+  { value: "utilities", label: "Bil dan utiliti" },
+  { value: "other_business", label: "Lain-lain" },
+] as const
+
 /** The likeliest first. Anything may be picked for either. */
 export const BILL_CATEGORIES = [...BILLS, ...SPENDING]
 export const RECEIPT_CATEGORIES = [...SPENDING, ...BILLS]
 
-export type Category = (typeof BILL_CATEGORIES)[number]["value"]
+const ALL = [...BILL_CATEGORIES, ...BUSINESS_CATEGORIES]
 
-export const isCategory = (value: unknown): value is Category =>
+export type HomeCategory = (typeof BILL_CATEGORIES)[number]["value"]
+export type Category = (typeof ALL)[number]["value"]
+
+export const isCategory = (value: unknown): value is HomeCategory =>
   BILL_CATEGORIES.some((each) => each.value === value)
 
+export const isBusinessCategory = (value: unknown): value is Category =>
+  BUSINESS_CATEGORIES.some((each) => each.value === value)
+
 export const categoryLabel = (category: Category) =>
-  BILL_CATEGORIES.find(({ value }) => value === category)!.label
+  ALL.find(({ value }) => value === category)!.label

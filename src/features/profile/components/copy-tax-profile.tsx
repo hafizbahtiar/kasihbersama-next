@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { CopyIcon, ExternalLinkIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -10,7 +11,7 @@ import { unwrap } from "@/shared/lib/action-result"
 import { messageForError } from "@/shared/lib/app-error"
 
 import { listTaxProfilesAction } from "../actions/tax-profile-actions"
-import { asMessage, kindOf } from "../lib/tax-profile"
+import { asMessage, isComplete, kindOf } from "../lib/tax-profile"
 import type { TaxProfile } from "../types/tax-profile"
 
 /** Handed over at once although it may still be on its way, as Safari wants. */
@@ -29,10 +30,17 @@ export async function copyTaxProfile(
 }
 
 /** One's own details to give to a seller, fetched only when this is opened. */
-export function CopyTaxProfile({ formHref }: { formHref?: string }) {
+export function CopyTaxProfile({
+  formHref,
+  preferredId,
+}: {
+  formHref?: string
+  /** The business it was bought for. */
+  preferredId?: string
+}) {
   const [profiles, setProfiles] = useState<TaxProfile[]>()
   const [error, setError] = useState<string>()
-  const [chosen, setChosen] = useState<string>()
+  const [chosen, setChosen] = useState(preferredId)
   useEffect(() => {
     let isShown = true
     unwrap(listTaxProfilesAction()).then(
@@ -44,7 +52,10 @@ export function CopyTaxProfile({ formHref }: { formHref?: string }) {
     }
   }, [])
 
-  const profile = profiles?.find(({ id }) => id === chosen) ?? profiles?.[0]
+  const profile =
+    profiles?.find(({ id }) => id === chosen) ??
+    profiles?.find(({ idType }) => idType !== "BRN") ??
+    profiles?.[0]
   const openForm = formHref ? (
     <LinkButton
       href={formHref}
@@ -81,6 +92,18 @@ export function CopyTaxProfile({ formHref }: { formHref?: string }) {
           <p className="rounded-lg bg-muted p-3 wrap-anywhere whitespace-pre-line select-text">
             {asMessage(profile)}
           </p>
+          {isComplete(profile) ? null : (
+            <p className="text-muted-foreground">
+              Penjual memerlukan TIN dan nombor SSM perniagaan. Tambah di{" "}
+              <Link
+                href="/profile?tab=einvoice"
+                className="text-foreground underline underline-offset-4"
+              >
+                Maklumat cukai
+              </Link>
+              .
+            </p>
+          )}
           {openForm ?? (
             <Button onPress={() => void copyTaxProfile(profile)}>
               <CopyIcon data-icon="inline-start" />

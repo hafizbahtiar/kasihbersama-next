@@ -19,8 +19,8 @@ dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}img{display:block;max-wi
  * inside it. In parts, so only one picture is in memory at a time.
  */
 export async function* dataPage(
+  { title: pageTitle, notes }: { title: string; notes: string[] },
   sections: DataSection[],
-  madeOn: string,
   avatar: () => Promise<ArrayBuffer | undefined>,
   photo: (photoId: string) => Promise<ArrayBuffer | undefined>
 ) {
@@ -29,9 +29,8 @@ export async function* dataPage(
 <html lang="ms"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data saya, Kasih Bersama</title><style>${STYLE}</style></head><body>
-<h1>Data saya</h1><p>Kasih Bersama, ${escape(madeOn)}</p>
-<p>Fail ini mengandungi maklumat peribadi anda. Simpan di tempat yang selamat.</p>`
+<title>${escape(pageTitle)}, Kasih Bersama</title><style>${STYLE}</style></head><body>
+<h1>${escape(pageTitle)}</h1>${notes.map((note) => `<p>${escape(note)}</p>`).join("")}`
   yield await picture(avatar, "Gambar profil")
   for (const { title, entries } of sections) {
     yield `<section><h2>${escape(title)}</h2>`

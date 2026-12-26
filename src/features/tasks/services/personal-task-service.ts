@@ -60,9 +60,14 @@ export class PersonalTaskService {
     return this.deps.repository.listPayments(user.id, month)
   }
 
+  /** See `PersonalTaskRepository`. */
+  listBusinessYears(user: AuthUser) {
+    return this.deps.repository.listBusinessYears(user.id)
+  }
+
   /** `newId`: see `asNewId`. */
   async add(user: AuthUser, rawInput: unknown, newId?: unknown) {
-    const fields = parse(rawInput)
+    const fields = await this.parse(user, rawInput)
     await this.limit(`task:add:${user.id}`, 200)
     await this.deps.repository.add(user.id, fields, asNewId(newId))
   }
@@ -75,9 +80,8 @@ export class PersonalTaskService {
     seenDueOn: unknown
   ) {
     const task = await this.findOpen(user, taskId, seenDueOn)
-    mustApply(
-      await this.deps.repository.update(user.id, task, parse(rawInput, task))
-    )
+    const fields = await this.parse(user, rawInput, task)
+    mustApply(await this.deps.repository.update(user.id, task, fields))
   }
 
   /**
@@ -138,7 +142,8 @@ export class PersonalTaskService {
 
   /** As in `TaskService`. */
   async addReceipt(user: AuthUser, raw: unknown, newId?: unknown) {
-    const receipt = parseReceipt(raw)
+    const businessId = await this.findBusiness(user, raw)
+    const receipt = parseReceipt(raw, businessId !== null)
     await this.limit(`task:add:${user.id}`, 200)
     await this.deps.photos.replace(
       user,
@@ -148,7 +153,7 @@ export class PersonalTaskService {
       (photoId) =>
         this.deps.repository.add(
           user.id,
-          { ...asPaidTask(receipt), photoId },
+          { ...asPaidTask(receipt), businessId, photoId },
           asNewId(newId)
         )
     )
@@ -162,7 +167,8 @@ export class PersonalTaskService {
     raw: unknown
   ) {
     const task = await this.findPayment(user, taskId, rawSeen)
-    const { title, ...payment } = parseReceipt(raw)
+    const businessId = await this.findBusiness(user, raw)
+    const { title, ...payment } = parseReceipt(raw, businessId !== null)
     await this.deps.photos.replace(
       user,
       { userId: user.id },
@@ -172,6 +178,7 @@ export class PersonalTaskService {
         mustApply(
           await this.deps.repository.update(user.id, task, {
             ...payment,
+            businessId,
             photoId,
             ...(task.isReceipt
               ? { title, dueOn: payment.paidOn }
@@ -207,6 +214,37 @@ export class PersonalTaskService {
       throw changed()
     }
     return task
+  }
+
+  private async parse(user: AuthUser, raw: unknown, before?: Task) {
+    const fields = (raw ?? {}) as Record<string, unknown>
+    const when = parseWhen(fields, before)
+    const businessId =
+      fields.isBill === true ? await this.findBusiness(user, raw) : null
+    return {
+      title: parseTitle(fields.title),
+      ...when,
+      ...parseBill(fields, when.dueOn, businessId !== null),
+      businessId,
+    }
+  }
+
+  /** Null for oneself. The database refuses someone else's as well. */
+  private async findBusiness(user: AuthUser, raw: unknown) {
+    const { businessId } = (raw ?? {}) as Record<string, unknown>
+    if (businessId === undefined || businessId === null) {
+      return null
+    }
+    if (
+      typeof businessId !== "string" ||
+      !(await this.deps.repository.hasBusiness(user.id, businessId))
+    ) {
+      throw new AppError(
+        "task.business.not_found",
+        "Perniagaan ini tidak dijumpai. Muat semula halaman dan cuba lagi."
+      )
+    }
+    return businessId
   }
 
   private async limit(key: string, perDay: number) {
@@ -247,16 +285,6 @@ export class PersonalTaskService {
 function withStatus(tasks: Task[]): ListedTask[] {
   const now = new Date()
   return tasks.map((task) => ({ ...task, status: statusOf(task, now) }))
-}
-
-function parse(raw: unknown, before?: Task) {
-  const fields = (raw ?? {}) as Record<string, unknown>
-  const when = parseWhen(fields, before)
-  return {
-    title: parseTitle(fields.title),
-    ...when,
-    ...parseBill(fields, when.dueOn),
-  }
 }
 
 const changed = () =>

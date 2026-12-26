@@ -22,7 +22,8 @@ export function SettingsTabs({
   tabs: SettingsTab[]
 }) {
   const pathname = usePathname()
-  const wanted = useSearchParams().get("tab")
+  const query = useSearchParams()
+  const wanted = query.get("tab")
   const { leavePage } = useFormGuards()
 
   return (
@@ -31,15 +32,22 @@ export function SettingsTabs({
       selectedKey={(tabs.find(({ id }) => id === wanted) ?? tabs[0]).id}
       onSelectionChange={(id) =>
         // Another tab closes this one, with anything typed in it.
-        leavePage(() =>
-          window.history.replaceState(null, "", `${pathname}?tab=${id}`)
-        )
+        leavePage(() => {
+          // The rest stays, such as the month that is shown.
+          const next = new URLSearchParams(query)
+          next.set("tab", String(id))
+          window.history.replaceState(null, "", `${pathname}?${next}`)
+        })
       }
     >
-      <TabsList aria-label={label}>
+      <TabsList
+        aria-label={label}
+        className="max-w-full justify-start overflow-x-auto"
+      >
         {tabs.map(({ id, title }) => (
           <TabsTrigger key={id} id={id} className="px-2 sm:px-3">
-            {title}
+            {/* A business can have a long name. */}
+            <span className="max-w-44 truncate">{title}</span>
           </TabsTrigger>
         ))}
       </TabsList>

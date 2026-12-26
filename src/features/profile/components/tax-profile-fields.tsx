@@ -14,7 +14,7 @@ const TYPES: { value: TaxIdType; label: string }[] = [
   { value: "NRIC", label: "Peribadi, dengan MyKad, MyPR atau MyKAS" },
   { value: "PASSPORT", label: "Peribadi, dengan pasport" },
   { value: "ARMY", label: "Peribadi, dengan kad tentera" },
-  { value: "BRN", label: "Perniagaan, dengan nombor SSM" },
+  { value: "BRN", label: "Perniagaan, dengan atau tanpa nombor SSM" },
 ]
 
 export function TaxProfileFields({
@@ -41,7 +41,7 @@ export function TaxProfileFields({
         name="name"
         description={
           isBusiness
-            ? "Seperti yang didaftarkan dengan SSM."
+            ? "Seperti yang didaftarkan dengan SSM, jika sudah didaftarkan."
             : "Seperti pada kad pengenalan atau pasport."
         }
         defaultValue={profile.name}
@@ -54,10 +54,11 @@ export function TaxProfileFields({
         defaultValue={profile.idNumber}
         placeholder={isBusiness ? "202001234567" : undefined}
         description={
-          isBusiness ? undefined : "Isi nombor ini, TIN, atau kedua-duanya."
+          isBusiness
+            ? "Boleh diisi kemudian. Nombor ini dan TIN diperlukan untuk e-Invois."
+            : "Isi nombor ini, TIN, atau kedua-duanya."
         }
         maxLength={25}
-        required={isBusiness}
       />
       <TextField
         label="TIN"
@@ -66,7 +67,6 @@ export function TaxProfileFields({
         defaultValue={profile.tin}
         placeholder={isBusiness ? "C2584563200" : "IG115002000"}
         maxLength={20}
-        required={isBusiness}
       />
       {isBusiness ? (
         <TextField

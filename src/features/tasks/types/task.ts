@@ -36,6 +36,8 @@ export type Task = {
   items: ReceiptItem[] | null
   /** Who sold it, its number, tax and so on. Only for a receipt. */
   details: ReceiptDetails | null
+  /** The owner's business it was spent on. Only on one's own. */
+  businessId?: string | null
   assigneeId: string | null
   assigneeName: string | null
   createdBy: string | null
@@ -59,6 +61,7 @@ export type SeenTask = Pick<
   | "isBill"
   | "amountSen"
   | "category"
+  | "businessId"
 >
 
 /** What the form fills in. The amount as typed, in ringgit. */
@@ -81,6 +84,8 @@ export type Payment = {
 export type ReceiptInput = PaymentInput & {
   title: string
   category: string
+  /** Null for oneself. Only on one's own. */
+  businessId?: string | null
   items?: ReceiptItemInput[]
   details?: ReceiptDetailsInput
 }
@@ -158,7 +163,9 @@ export type ReceiptDetailsInput = Record<
 > & { taxes: ReceiptTaxInput[] }
 
 /** What was read from a picture. Empty when it could not be. */
-export type ReceiptDraft = Required<Omit<ReceiptInput, "photo">> & {
+export type ReceiptDraft = Required<
+  Omit<ReceiptInput, "photo" | "businessId">
+> & {
   /** What to look at again, in words. */
   warning: string
 }
@@ -168,12 +175,16 @@ export type SeenPayment = Pick<
   Task,
   | "title"
   | "category"
+  | "businessId"
   | "amountSen"
   | "paidOn"
   | "photoId"
   | "items"
   | "details"
 >
+
+/** One of the reader's own, from their tax details. */
+export type Business = { id: string; name: string }
 
 /** A circle a task can be in, with who it can be for and who can do it. */
 export type TaskPlace = {

@@ -3,10 +3,12 @@ export type Plan = {
   /** Circles someone is in, whether they created them or joined. */
   circles: number
   addresses: number
+  /** Their own, from their tax details. */
+  businesses: number
 }
 
 const PLANS = {
-  free: { name: "Percuma", circles: 3, addresses: 10 },
+  free: { name: "Percuma", circles: 3, addresses: 10, businesses: 3 },
 } satisfies Record<string, Plan>
 
 /**

@@ -2,7 +2,12 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { inMalaysia, isDay } from "../../../shared/lib/format-date.ts"
 import { parseSen } from "../../../shared/lib/parse-number.ts"
 import type { Payment, Repeat, Task } from "../types/task.ts"
-import { categoryLabel, isCategory } from "./categories.ts"
+import {
+  type Category,
+  categoryLabel,
+  isBusinessCategory,
+  isCategory,
+} from "./categories.ts"
 import { parseDetails } from "./receipt-details.ts"
 import { parseItems } from "./receipt-items.ts"
 import { firstOn } from "./repeat.ts"
@@ -61,7 +66,8 @@ export function parseWhen(
 /** Without a date nobody would be reminded of it, so a bill needs one. */
 export function parseBill(
   fields: Record<string, unknown>,
-  dueOn: string | null
+  dueOn: string | null,
+  isBusiness = false
 ): Pick<Task, "isBill" | "amountSen" | "category"> {
   if (fields.isBill !== true) {
     return { isBill: false, amountSen: null, category: null }
@@ -76,19 +82,19 @@ export function parseBill(
   return {
     isBill: true,
     amountSen: parseSen(fields.amount, "task.amount.invalid") || null,
-    category: parseCategory(fields.category),
+    category: parseCategory(fields.category, isBusiness),
   }
 }
 
 /** `title`: the shop, or what it was for. Without one, its type says enough. */
-export function parseReceipt(raw: unknown) {
+export function parseReceipt(raw: unknown, isBusiness = false) {
   const {
     title,
     category: value,
     items,
     details,
   } = (raw ?? {}) as Record<string, unknown>
-  const category = parseCategory(value)
+  const category = parseCategory(value, isBusiness)
   return {
     ...parsePayment(raw),
     category,
@@ -98,8 +104,9 @@ export function parseReceipt(raw: unknown) {
   }
 }
 
-function parseCategory(value: unknown) {
-  if (!isCategory(value)) {
+function parseCategory(value: unknown, isBusiness: boolean): Category {
+  const isKnown = isBusiness ? isBusinessCategory : isCategory
+  if (!isKnown(value)) {
     throw new AppError("task.category.invalid", "Pilih jenis yang betul.")
   }
   return value
