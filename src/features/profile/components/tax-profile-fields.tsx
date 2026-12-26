@@ -3,7 +3,9 @@
 import { useState } from "react"
 
 import { ChoiceField } from "@/shared/components/form/choice-field"
+import { PhoneField } from "@/shared/components/form/phone-field"
 import { TextField } from "@/shared/components/form/text-field"
+import { Input } from "@/shared/components/ui/input"
 
 import { ID_LABELS } from "../lib/tax-profile"
 import type { SavedAddress } from "../types/profile"
@@ -20,22 +22,29 @@ const TYPES: { value: TaxIdType; label: string }[] = [
 export function TaxProfileFields({
   profile,
   addresses,
+  canChangeType,
 }: {
   profile: Partial<TaxProfileInput>
   addresses: SavedAddress[]
+  /** False on the page of a business, which has to stay one. */
+  canChangeType: boolean
 }) {
   const [idType, setIdType] = useState<TaxIdType>(profile.idType ?? "NRIC")
   const isBusiness = idType === "BRN"
 
   return (
     <>
-      <ChoiceField
-        label="Jenis"
-        name="idType"
-        defaultValue={idType}
-        options={TYPES}
-        onChange={(type) => setIdType(type as TaxIdType)}
-      />
+      {canChangeType ? (
+        <ChoiceField
+          label="Jenis"
+          name="idType"
+          defaultValue={idType}
+          options={TYPES}
+          onChange={(type) => setIdType(type as TaxIdType)}
+        />
+      ) : (
+        <Input type="hidden" name="idType" value={idType} />
+      )}
       <TextField
         label={isBusiness ? "Nama perniagaan" : "Nama penuh"}
         name="name"
@@ -85,17 +94,14 @@ export function TaxProfileFields({
             value: NONE,
             label: addresses.length
               ? "Tidak dinyatakan"
-              : "Tambah dahulu di tab Alamat",
+              : "Tambah dahulu di Profil saya, Alamat",
           },
           ...addresses.map(({ id, label }) => ({ value: id, label })),
         ]}
       />
-      <TextField
+      <PhoneField
         label="Telefon (penjual memerlukannya)"
-        name="phone"
-        type="tel"
         defaultValue={profile.phone}
-        maxLength={20}
       />
       <TextField
         label="E-mel (pilihan)"

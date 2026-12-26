@@ -1,9 +1,10 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { cleanPhone } from "../../../shared/lib/format-phone.ts"
 import { asId } from "../../circles/services/access.ts"
 
 /** Null when empty. */
 export function parsePhone(value: unknown) {
-  const phone = asId(value).replace(/[\s()-]/g, "")
+  const phone = cleanPhone(asId(value))
   if (!phone) {
     return null
   }

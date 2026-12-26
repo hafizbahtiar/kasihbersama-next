@@ -13,6 +13,7 @@ import {
   lastDayToAsk,
   stepOf,
 } from "../../tasks/lib/e-invoice.ts"
+import { businessPath } from "../../profile/lib/business-pages.ts"
 import { sortMyTasks, type MyTask } from "../../tasks/lib/my-tasks.ts"
 import type { ListedTask, Task } from "../../tasks/types/task.ts"
 import type { Vehicle } from "../../vehicles/types/vehicle.ts"
@@ -174,7 +175,11 @@ export function buildReminders({
     )
     .map(({ circle, receipt }): Dated => {
       const day = lastDayToAsk(receipt.paidOn!)
-      const page = circle ? circlePath(circle.id, "payments") : "/spending"
+      const page = circle
+        ? circlePath(circle.id, "payments")
+        : receipt.businessId
+          ? businessPath(receipt.businessId)
+          : "/spending"
       return {
         id: `${receipt.id} e-invoice`,
         kind: "task",
@@ -182,7 +187,7 @@ export function buildReminders({
         ...placeOf([circle]),
         day,
         when: whenOf(day, today),
-        href: `${page}?${receipt.businessId ? `tab=${receipt.businessId}&` : ""}month=${day.slice(0, 7)}&open=${receipt.id}`,
+        href: `${page}?month=${day.slice(0, 7)}&open=${receipt.id}`,
       }
     })
 

@@ -1,5 +1,7 @@
+import { loginPath } from "@/features/auth/lib/redirect"
 import { getCurrentUser } from "@/features/auth/services/session"
 import { getOwnDataService } from "@/features/account/services"
+import { businessPath } from "@/features/profile/lib/business-pages"
 import { AppError } from "@/shared/lib/app-error"
 
 /**
@@ -11,8 +13,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const businessId = searchParams.get("business")
   if (!user) {
-    const next = businessId ? "/spending" : "/security"
-    return Response.redirect(new URL(`/login?next=${next}`, request.url))
+    const next = businessId ? businessPath(businessId) : "/security"
+    return Response.redirect(new URL(loginPath(next), request.url))
   }
   // Only from our own page or typed in, so no other site can start it.
   if (request.headers.get("sec-fetch-site") === "cross-site") {

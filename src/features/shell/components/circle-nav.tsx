@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { GripVerticalIcon, UsersRoundIcon } from "lucide-react"
+import { GripVerticalIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { reorderCirclesAction } from "@/features/circles/actions/circle-actions"
@@ -17,13 +17,21 @@ import { SidebarMenu } from "@/shared/components/ui/sidebar"
 import { useReorder } from "@/shared/hooks/use-reorder"
 import { unwrap } from "@/shared/lib/action-result"
 import { messageForError } from "@/shared/lib/app-error"
+import { CIRCLE_ICON, ICONS } from "@/shared/lib/icons"
 import { cn } from "@/shared/lib/utils"
 
+import type { OpenGroup } from "../hooks/use-open-group"
 import type { ShellCircle } from "../types/shell"
 import { NavGroup } from "./nav-group"
 
 /** Every circle, in the order this person dragged them into. */
-export function CircleNav({ circles }: { circles: ShellCircle[] }) {
+export function CircleNav({
+  circles,
+  group: { insideId, openId, setOpen },
+}: {
+  circles: ShellCircle[]
+  group: OpenGroup
+}) {
   const router = useRouter()
   // Ahead of the server, until the page comes back with the same order.
   const [order, setOrder] = useState<string[]>()
@@ -37,16 +45,6 @@ export function CircleNav({ circles }: { circles: ShellCircle[] }) {
     : circles
 
   const pathname = usePathname()
-  const insideId = circles.find(({ id }) =>
-    `${pathname}/`.startsWith(`${circlePath(id)}/`)
-  )?.id
-  // One at a time, so the list stays short. What someone opened or closed holds
-  // until they go into another circle, which then opens by itself.
-  const [choice, setChoice] = useState<{ insideId?: string; openId?: string }>()
-  const openId =
-    choice && choice.insideId === insideId
-      ? choice.openId
-      : (insideId ?? (circles.length === 1 ? circles[0].id : undefined))
 
   const { draggingId, itemRef, handleProps } = useReorder({
     ids: sorted.map(({ id }) => id),
@@ -77,9 +75,7 @@ export function CircleNav({ circles }: { circles: ShellCircle[] }) {
             pathname={pathname}
             isInside={circle.id === insideId}
             isOpen={circle.id === openId}
-            onOpenChange={(isOpen) =>
-              setChoice({ insideId, openId: isOpen ? circle.id : undefined })
-            }
+            onOpenChange={(isOpen) => setOpen(circle.id, isOpen)}
             handleProps={
               circles.length > 1
                 ? (onTap) => handleProps(circle.id, onTap)
@@ -93,7 +89,7 @@ export function CircleNav({ circles }: { circles: ShellCircle[] }) {
 }
 
 function CircleLinks({
-  circle: { id, name, role },
+  circle: { id, name, role, icon },
   pathname,
   isInside,
   isOpen,
@@ -119,7 +115,7 @@ function CircleLinks({
 
   return (
     <NavGroup
-      icon={UsersRoundIcon}
+      icon={ICONS[icon ?? CIRCLE_ICON].icon}
       title={name}
       currentHref={currentHref}
       pages={[

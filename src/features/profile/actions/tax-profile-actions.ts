@@ -37,6 +37,18 @@ export async function removeTaxProfileAction(id: string) {
   return toActionResult(() => getTaxProfileService().remove(user, id))
 }
 
+export async function renameBusinessAction(id: string, name: string) {
+  const user = await requireUser("/home")
+  return toActionResult(() =>
+    getTaxProfileService().renameBusiness(user, id, name)
+  )
+}
+
+export async function setBusinessIconAction(id: string, icon: string) {
+  const user = await requireUser("/home")
+  return toActionResult(() => getTaxProfileService().setIcon(user, id, icon))
+}
+
 /** Sends the two numbers to LHDN, and nothing else. */
 export async function checkTaxProfileAction(id: string) {
   const user = await requireUser("/profile")

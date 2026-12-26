@@ -12,7 +12,7 @@ import {
 
 import { users } from "./auth.ts"
 import { circleMembers } from "./circle.ts"
-import { createdAt, id, isOneOf } from "./columns.ts"
+import { ICON_NAMES, createdAt, id, isOneOf } from "./columns.ts"
 import { vehicleBrands, vehicleModels, vehicleVariants } from "./system.ts"
 
 export const VEHICLE_KINDS = [
@@ -108,6 +108,8 @@ export const taxProfiles = sqliteTable(
     addressId: text().references(() => addresses.id, { onDelete: "set null" }),
     /** When LHDN said its two numbers belong together. */
     checkedAt: integer({ mode: "timestamp_ms" }),
+    /** What a business is marked with. Null until its owner picks one. */
+    icon: text({ enum: ICON_NAMES }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -119,10 +121,84 @@ export const taxProfiles = sqliteTable(
       "tax_profiles_id_type_valid",
       isOneOf(t.idType, ["NRIC", "PASSPORT", "ARMY", "BRN"])
     ),
+    check("tax_profiles_icon_valid", isOneOf(t.icon, ICON_NAMES)),
     check(
       "tax_profiles_name_length",
       sql`length(trim(${t.name})) between 1 and 300`
     ),
+  ]
+)
+
+/** Who buys from one's own business. They need no account, and only its owner sees them. */
+export const businessCustomers = sqliteTable(
+  "business_customers",
+  {
+    id: id(),
+    ownerId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    businessId: text().notNull(),
+    name: text().notNull(),
+    phone: text(),
+    /** All of the address, or none of it. As in `addresses`. */
+    line: text(),
+    postcode: text(),
+    city: text(),
+    state: text(),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.businessId, t.ownerId],
+      foreignColumns: [taxProfiles.id, taxProfiles.userId],
+    }),
+    // What a sale refers to, so it cannot name another business's customer.
+    unique("business_customers_id_business_key").on(t.id, t.businessId),
+    index("business_customers_owner_idx").on(t.ownerId),
+    index("business_customers_business_idx").on(t.businessId),
+    check(
+      "business_customers_name_length",
+      sql`length(${t.name}) between 1 and 200`
+    ),
+    check(
+      "business_customers_address_whole",
+      sql`(${t.line} is null) + (${t.postcode} is null) + (${t.city} is null) + (${t.state} is null) in (0, 4)`
+    ),
+    check("business_customers_note_length", sql`length(${t.note}) <= 500`),
+  ]
+)
+
+/** What one's own business sold: a total, or one customer's order. */
+export const businessSales = sqliteTable(
+  "business_sales",
+  {
+    id: id(),
+    ownerId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    businessId: text().notNull(),
+    soldOn: text().notNull(),
+    amountSen: integer().notNull(),
+    note: text(),
+    customerId: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.businessId, t.ownerId],
+      foreignColumns: [taxProfiles.id, taxProfiles.userId],
+    }),
+    // Null while a customer is unknown. Removing one empties it first.
+    foreignKey({
+      columns: [t.customerId, t.businessId],
+      foreignColumns: [businessCustomers.id, businessCustomers.businessId],
+    }),
+    index("business_sales_customer_idx").on(t.customerId),
+    index("business_sales_owner_idx").on(t.ownerId, t.soldOn),
+    index("business_sales_business_idx").on(t.businessId),
+    check("business_sales_amount_valid", sql`${t.amountSen} > 0`),
+    check("business_sales_note_length", sql`length(${t.note}) <= 200`),
   ]
 )
 

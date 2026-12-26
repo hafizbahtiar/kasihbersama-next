@@ -9,12 +9,14 @@ import {
   circleInvitations,
   circleMembers,
   circles,
+  fileErasures,
   persons,
   rateLimits,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
 import { createTestDatabase } from "../../../infrastructure/database/test-database.ts"
 import type { Mail } from "../../../infrastructure/mail/mailer.ts"
+import { AppError } from "../../../shared/lib/app-error.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { planOf } from "../../plans/lib/plan.ts"
 import { D1CircleRepository } from "../repositories/d1-circle-repository.ts"
@@ -34,6 +36,8 @@ let circleId: string
 
 const code = (expected: string) => (error: unknown) =>
   (error as { code?: string }).code === expected
+const PROOF = { password: "betul", code: "" }
+const UNPROVEN = code("auth.credentials.invalid")
 const FORBIDDEN = code("circle.forbidden")
 const NOT_FOUND = code("circle.not_found")
 const OVER = code("circle.invitation.over")
@@ -68,11 +72,20 @@ after(() => dispose())
 
 beforeEach(async () => {
   await db.delete(circles)
-  await db.batch([db.delete(users), db.delete(rateLimits)])
+  await db.batch([
+    db.delete(users),
+    db.delete(rateLimits),
+    db.delete(fileErasures),
+  ])
   mails = []
   service = new CircleService({
     repository: new D1CircleRepository(db),
     limiter: new RateLimiter(db),
+    confirm: async (_user, proof) => {
+      if (proof?.password !== PROOF.password) {
+        throw new AppError("auth.credentials.invalid", "Kata laluan salah.")
+      }
+    },
     getMailer: () => ({ send: async (mail) => void mails.push(mail) }),
     appUrl: "https://app.test",
   })
@@ -123,11 +136,11 @@ test("outsiders, super admins included, see and change nothing", async () => {
     assert.deepEqual(await service.listEvents(user, circleId), [])
     const results = await Promise.allSettled([
       service.rename(user, circleId, "Milik saya"),
-      service.delete(user, circleId),
+      service.delete(user, circleId, "Keluarga Mak", PROOF),
       service.invite(user, circleId, user.email, "viewer"),
       service.changeRole(user, circleId, viewer.id, "admin"),
       service.removeMember(user, circleId, viewer.id),
-      service.transferOwnership(user, circleId, user.id),
+      service.transferOwnership(user, circleId, user.id, PROOF),
       service.leave(user, circleId),
     ])
     for (const result of results) {
@@ -148,8 +161,8 @@ test("nobody reaches above their role", async () => {
     service.removeMember(admin, circleId, owner.id),
     service.removeMember(admin, circleId, admin.id),
     service.rename(admin, circleId, "Lain"),
-    service.delete(admin, circleId),
-    service.transferOwnership(admin, circleId, admin.id),
+    service.delete(admin, circleId, "Keluarga Mak", PROOF),
+    service.transferOwnership(admin, circleId, admin.id, PROOF),
     // Ownership is only ever handed over.
     service.invite(owner, circleId, outsider.email, "owner"),
     service.changeRole(owner, circleId, viewer.id, "owner"),
@@ -159,7 +172,7 @@ test("nobody reaches above their role", async () => {
       service.invite(user, circleId, outsider.email, "viewer"),
       service.changeRole(user, circleId, user.id, "admin"),
       service.removeMember(user, circleId, viewer.id),
-      service.transferOwnership(user, circleId, user.id),
+      service.transferOwnership(user, circleId, user.id, PROOF),
     ]),
   ]
   for (const result of await Promise.allSettled(attempts)) {
@@ -181,8 +194,8 @@ test("a circle always has exactly one owner", async () => {
   )
   // Handed to two people at once: one gets it.
   const results = await Promise.allSettled([
-    service.transferOwnership(owner, circleId, admin.id),
-    service.transferOwnership(owner, circleId, viewer.id),
+    service.transferOwnership(owner, circleId, admin.id, PROOF),
+    service.transferOwnership(owner, circleId, viewer.id, PROOF),
   ])
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1)
   const now = await roles()
@@ -195,7 +208,7 @@ test("a circle always has exactly one owner", async () => {
 test("handing over a circle takes back what the old owner promised", async () => {
   await join(admin, "admin")
   await service.invite(owner, circleId, outsider.email, "admin")
-  await service.transferOwnership(owner, circleId, admin.id)
+  await service.transferOwnership(owner, circleId, admin.id, PROOF)
   assert.equal(await receive(outsider), undefined)
 })
 
@@ -224,7 +237,7 @@ test("nobody is in more circles than their plan has, even all at once", async ()
   const [waiting] = await service.listReceivedInvitations(caregiver)
   await assert.rejects(service.acceptInvitation(caregiver, waiting.id), FULL)
   const own = mine.find(({ role }) => role === "owner")!
-  await service.delete(caregiver, own.id)
+  await service.delete(caregiver, own.id, own.name, PROOF)
   await service.acceptInvitation(caregiver, waiting.id)
   assert.equal((await service.listCircles(caregiver)).length, limit)
 })
@@ -286,20 +299,33 @@ test("a role lost after the check stops the change", async () => {
   assert.equal((await history()).length, count)
 })
 
-test("a deleted circle is gone for everyone, and cannot be joined", async () => {
+test("a deleted circle is erased for everyone, once its name is typed", async () => {
   await join(admin, "admin")
   await service.invite(owner, circleId, viewer.email, "viewer")
   const { id } = await receive(viewer)
-  await service.delete(owner, circleId)
+  for (const typed of ["", "keluarga mak", undefined, { $ne: "" }]) {
+    await assert.rejects(
+      service.delete(owner, circleId, typed, PROOF),
+      code("circle.delete.name")
+    )
+  }
+  assert.deepEqual(await db.select().from(fileErasures), [])
+  await service.delete(owner, circleId, " Keluarga Mak ", PROOF)
   await assert.rejects(service.acceptInvitation(viewer, id), OVER)
-  await db.insert(circleInvitations).values({
-    id: "lama",
-    circleId,
-    email: viewer.email,
-    role: "viewer",
-    expiresAt: new Date(Date.now() + 1000),
-  })
-  await assert.rejects(service.acceptInvitation(viewer, "lama"), OVER)
+  // Not only closed: no row is left, and its pictures are noted for erasing.
+  for (const table of [
+    circles,
+    circleMembers,
+    circleInvitations,
+    circleEvents,
+  ]) {
+    assert.deepEqual(await db.select().from(table), [])
+  }
+  const noted = await db.select().from(fileErasures)
+  assert.deepEqual(
+    noted.map(({ kind, subjectId }) => [kind, subjectId]),
+    [["circle", circleId]]
+  )
   for (const user of [owner, admin]) {
     assert.equal(await service.getCircle(user, circleId), undefined)
     assert.deepEqual(await service.listCircles(user), [])
@@ -319,7 +345,7 @@ test("one circle's ids do not work through another", async () => {
     changed
   )
   await assert.rejects(
-    service.transferOwnership(outsider, own, viewer.id),
+    service.transferOwnership(outsider, own, viewer.id, PROOF),
     changed
   )
   await assert.rejects(
@@ -436,6 +462,16 @@ test("a colour is each person's own, for circles they are in", async () => {
       code("circle.color.invalid")
     )
   }
+  await service.setIcon(owner, circleId, "heart")
+  await service.setIcon(owner, theirs, "star")
+  const icons = async (user: AuthUser) =>
+    (await service.listCircles(user)).map(({ icon }) => icon)
+  assert.ok((await icons(owner)).includes("heart"))
+  assert.ok((await icons(viewer)).every((icon) => icon === null))
+  await assert.rejects(
+    service.setIcon(owner, circleId, "<svg>"),
+    code("circle.icon.invalid")
+  )
 })
 
 test("sent again after a lost signal, it is still one circle, also the last allowed", async () => {
@@ -445,4 +481,33 @@ test("sent again after a lost signal, it is still one circle, also the last allo
   await service.create(owner, "Ketiga")
   assert.equal(await service.create(owner, "Kedua", id), id)
   assert.equal((await service.listCircles(owner)).length, 3)
+})
+
+test("an open phone alone cannot erase a circle, nor hand it over to do so", async () => {
+  await join(admin, "admin")
+  for (const proof of [{}, null, { password: "teka", code: "" }]) {
+    await assert.rejects(
+      service.delete(owner, circleId, "Keluarga Mak", proof),
+      UNPROVEN
+    )
+    await assert.rejects(
+      service.transferOwnership(owner, circleId, admin.id, proof),
+      UNPROVEN
+    )
+  }
+  assert.deepEqual(await roles(), { pemilik: "owner", pentadbir: "admin" })
+  assert.deepEqual(await db.select().from(fileErasures), [])
+})
+
+test("nobody can fill the history without end", async () => {
+  await db.insert(rateLimits).values({
+    key: `circle:change:${owner.id}`,
+    count: 499,
+    resetsAt: new Date(Date.now() + 60_000),
+  })
+  await service.rename(owner, circleId, "Keluarga Satu")
+  await assert.rejects(
+    service.rename(owner, circleId, "Keluarga Dua"),
+    code("rate_limit.exceeded")
+  )
 })

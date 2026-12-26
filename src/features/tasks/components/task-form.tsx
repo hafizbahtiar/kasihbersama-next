@@ -23,6 +23,7 @@ export function TaskForm({
   editing,
   places,
   businesses,
+  billFor,
   canBeOwn,
   userId,
   onClose,
@@ -32,6 +33,8 @@ export function TaskForm({
   /** Where it may go. */
   places: TaskPlace[]
   businesses: Business[]
+  /** See `TaskFields`. */
+  billFor?: string
   /** Offers one that only its owner sees, and starts with it. */
   canBeOwn: boolean
   userId: string
@@ -46,7 +49,7 @@ export function TaskForm({
 
   return (
     <FormDialog
-      title={editing ? "Sunting tugasan" : "Tambah tugasan"}
+      title={`${editing ? "Sunting" : "Tambah"} ${billFor ? "bil" : "tugasan"}`}
       description={
         place
           ? "Semua ahli circle boleh melihatnya."
@@ -104,6 +107,7 @@ export function TaskForm({
         task={editing}
         place={place}
         businesses={businesses}
+        billFor={billFor}
         // From a list of their own tasks, it is most likely theirs.
         defaultAssigneeId={canBeOwn ? userId : null}
         userId={userId}

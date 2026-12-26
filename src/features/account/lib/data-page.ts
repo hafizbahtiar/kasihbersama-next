@@ -12,7 +12,8 @@ const STYLE = `body{font:16px/1.5 system-ui,sans-serif;color:#1c2423;max-width:4
 h1{font-size:1.75rem;margin:0}h2{font-size:1.25rem;margin:2.5rem 0 .5rem}h3{font-size:1rem;margin:0 0 .25rem}
 p{color:#5c6664;margin:.25rem 0}article{border-top:1px solid #dde3e2;padding:1rem 0;break-inside:avoid}
 dl{display:grid;grid-template-columns:minmax(8rem,12rem) 1fr;gap:.125rem 1rem;margin:0}dt{color:#5c6664}
-dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}img{display:block;max-width:100%;max-height:40rem;margin-top:.75rem}`
+dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}img{display:block;max-width:100%;max-height:40rem;margin-top:.75rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{border-top:1px solid #dde3e2;padding:.375rem 0 .375rem .5rem;text-align:right}td{white-space:nowrap}th:first-child,td:first-child{padding-left:0;text-align:left;white-space:normal}`
 
 /**
  * One page that opens in any browser without the internet, with the pictures
@@ -32,9 +33,9 @@ export async function* dataPage(
 <title>${escape(pageTitle)}, Kasih Bersama</title><style>${STYLE}</style></head><body>
 <h1>${escape(pageTitle)}</h1>${notes.map((note) => `<p>${escape(note)}</p>`).join("")}`
   yield await picture(avatar, "Gambar profil")
-  for (const { title, entries } of sections) {
-    yield `<section><h2>${escape(title)}</h2>`
-    if (!entries.length) {
+  for (const { title, entries, table } of sections) {
+    yield `<section><h2>${escape(title)}</h2>${table ? asTable(table) : ""}`
+    if (!entries.length && !table) {
       yield "<p>Tiada rekod.</p>"
     }
     for (const entry of entries) {
@@ -55,6 +56,14 @@ export async function* dataPage(
   // Without it, a download cut short would look like all there is.
   yield "<p>Tamat.</p></body></html>\n"
 }
+
+const asTable = ([head, ...rows]: string[][]) =>
+  `<table><tr>${head.map((cell) => `<th>${escape(cell)}</th>`).join("")}</tr>${rows
+    .map(
+      (row) =>
+        `<tr>${row.map((cell) => `<td>${escape(cell)}</td>`).join("")}</tr>`
+    )
+    .join("")}</table>`
 
 async function picture(
   read: () => Promise<ArrayBuffer | undefined>,

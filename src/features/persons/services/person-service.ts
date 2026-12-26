@@ -48,18 +48,7 @@ export class PersonService {
     const actor = await this.asManager(user, circleId)
     const fullName = parsePersonName(rawName)
     const linked = await this.findAccount(actor.circleId, rawLinkedUserId, id)
-    if (
-      !(await this.deps.limiter.allow(
-        `person:add:${user.id}`,
-        50,
-        24 * 60 * 60_000
-      ))
-    ) {
-      throw new AppError(
-        "rate_limit.exceeded",
-        "Had hari ini sudah dicapai. Cuba lagi esok."
-      )
-    }
+    await this.limit(`person:add:${user.id}`, 50)
     mustApply(
       await this.deps.repository.add(
         actor,
@@ -115,7 +104,17 @@ export class PersonService {
     mustApply(await this.deps.repository.remove(actor, person))
   }
 
+  private async limit(key: string, perDay: number) {
+    if (!(await this.deps.limiter.allow(key, perDay, 24 * 60 * 60_000))) {
+      throw new AppError(
+        "rate_limit.exceeded",
+        "Had hari ini sudah dicapai. Cuba lagi esok."
+      )
+    }
+  }
+
   private async asManager(user: AuthUser, circleId: unknown) {
+    await this.limit(`person:change:${user.id}`, 500)
     const { actor } = await requireMember(this.deps.circles, user, circleId)
     if (!canManagePersons(actor.role)) {
       throw forbidden()

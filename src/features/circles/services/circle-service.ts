@@ -1,13 +1,14 @@
 import { CIRCLE_COLORS } from "../../../infrastructure/database/schema/circle.ts"
 import type { Mailer } from "../../../infrastructure/mail/mailer.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { asIconName } from "../../../shared/lib/icon-names.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
 import { asNewId } from "../../../shared/lib/new-id.ts"
 import { isPlainName, tidyName } from "../../../shared/lib/plain-name.ts"
 import { hashToken } from "../../auth/lib/token.ts"
 import { parseEmail } from "../../auth/lib/validation.ts"
 import { planOf } from "../../plans/lib/plan.ts"
-import type { AuthUser } from "../../auth/types/auth.ts"
+import type { AuthUser, Proof } from "../../auth/types/auth.ts"
 import { canManage, managedRoles } from "../lib/permissions.ts"
 import type {
   CircleRepository,
@@ -24,6 +25,8 @@ type Dependencies = {
   limiter: {
     allow(key: string, limit: number, windowMs: number): Promise<boolean>
   }
+  /** Throws unless the password, and the code when that is on, are right. */
+  confirm: (user: AuthUser, proof: Partial<Proof> | null) => Promise<void>
   getMailer: () => Mailer
   appUrl: string
 }
@@ -60,6 +63,7 @@ export class CircleService {
     ) {
       throw new AppError("circle.order.invalid", "Susunan ini tidak sah.")
     }
+    await this.limit(`circle:mark:${user.id}`, 500)
     await this.deps.repository.reorder(user.id, circleIds)
   }
 
@@ -69,7 +73,17 @@ export class CircleService {
     if (!color) {
       throw new AppError("circle.color.invalid", "Pilih warna yang disediakan.")
     }
-    await this.deps.repository.setColor(user.id, asId(circleId), color)
+    await this.limit(`circle:mark:${user.id}`, 500)
+    await this.deps.repository.setMark(user.id, asId(circleId), { color })
+  }
+
+  async setIcon(user: AuthUser, circleId: unknown, rawIcon: unknown) {
+    const icon = asIconName(rawIcon)
+    if (!icon) {
+      throw new AppError("circle.icon.invalid", "Pilih ikon yang disediakan.")
+    }
+    await this.limit(`circle:mark:${user.id}`, 500)
+    await this.deps.repository.setMark(user.id, asId(circleId), { icon })
   }
 
   /** Their email is confirmed: nobody can sign in before that. */
@@ -136,9 +150,28 @@ export class CircleService {
     )
   }
 
-  async delete(user: AuthUser, circleId: unknown) {
+  /**
+   * For good, with everything every member put in it. `typedName`: its name,
+   * typed to be sure. Its pictures are only noted: see `eraseFiles`.
+   */
+  async delete(
+    user: AuthUser,
+    circleId: unknown,
+    typedName: unknown,
+    proof: Partial<Proof> | null
+  ) {
     const { actor, circle } = await this.asOwner(user, circleId)
-    mustApply(await this.deps.repository.delete(actor, circle.name))
+    if (
+      typeof typedName !== "string" ||
+      typedName.trim() !== circle.name.trim()
+    ) {
+      throw new AppError(
+        "circle.delete.name",
+        "Nama circle tidak sama. Taip nama itu seperti yang dipaparkan."
+      )
+    }
+    await this.deps.confirm(user, proof)
+    mustApply(await this.deps.repository.delete(actor))
   }
 
   /** False when the invitation waits for them but its email was not sent. */
@@ -272,20 +305,25 @@ export class CircleService {
     mustApply(await this.deps.repository.leave(actor))
   }
 
+  /** Asks for `proof`, as deleting does: the new owner could delete it. */
   async transferOwnership(
     user: AuthUser,
     circleId: unknown,
-    memberId: unknown
+    memberId: unknown,
+    proof: Partial<Proof> | null
   ) {
     const { actor } = await this.asOwner(user, circleId)
     const target = await this.findMember(actor, memberId)
     if (target.userId === actor.userId) {
       throw forbidden()
     }
+    await this.deps.confirm(user, proof)
     mustApply(await this.deps.repository.transferOwnership(actor, target))
   }
 
-  private asMember(user: AuthUser, circleId: unknown) {
+  /** For every change. Each leaves a row in the history, so they are counted. */
+  private async asMember(user: AuthUser, circleId: unknown) {
+    await this.limit(`circle:change:${user.id}`, 500)
     return requireMember(this.deps.repository, user, circleId)
   }
 

@@ -14,6 +14,34 @@ export const createdAt = () =>
     .notNull()
     .$defaultFn(() => new Date())
 
+/** As in `shared/lib/icon-names.ts`, which this folder may not import. */
+export const ICON_NAMES = [
+  "people",
+  "house",
+  "heart",
+  "baby",
+  "palm",
+  "paw",
+  "school",
+  "book",
+  "plane",
+  "car",
+  "star",
+  "store",
+  "food",
+  "cake",
+  "coffee",
+  "clothes",
+  "scissors",
+  "flower",
+  "palette",
+  "camera",
+  "laptop",
+  "tools",
+  "truck",
+  "box",
+] as const
+
 export /** Also passes null, which a `notNull` column refuses by itself. */
 const isOneOf = (column: SQLWrapper, values: readonly string[]) =>
   sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`

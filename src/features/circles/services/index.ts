@@ -1,5 +1,7 @@
 import "server-only"
 
+import { confirmPerson } from "@/features/auth/services"
+import { clientIp } from "@/features/auth/services/client-ip"
 import { getAppUrl } from "@/infrastructure/app-url"
 import { getDatabase } from "@/infrastructure/database"
 import { RateLimiter } from "@/infrastructure/database/rate-limiter"
@@ -14,6 +16,8 @@ export function getCircleService() {
   return new CircleService({
     repository: new D1CircleRepository(db),
     limiter: new RateLimiter(db),
+    confirm: async (user, proof) =>
+      confirmPerson(user, proof, await clientIp()),
     getMailer,
     appUrl: getAppUrl(),
   })

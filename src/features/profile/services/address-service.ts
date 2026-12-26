@@ -2,7 +2,7 @@ import { AppError } from "../../../shared/lib/app-error.ts"
 import { asNewId } from "../../../shared/lib/new-id.ts"
 import type { AuthUser } from "../../auth/types/auth.ts"
 import { asId } from "../../circles/services/access.ts"
-import { cleanText, parsePlace } from "../../system/lib/address.ts"
+import { cleanText, parseAddress } from "../../system/lib/address.ts"
 import { planOf } from "../../plans/lib/plan.ts"
 import type { AddressRepository } from "../repositories/address-repository.ts"
 import type { AddressInput } from "../types/profile.ts"
@@ -22,7 +22,7 @@ export class AddressService {
   /** `newId`: see `asNewId`. */
   async add(user: AuthUser, raw: unknown, newId?: unknown) {
     const id = asNewId(newId)
-    const address = parseAddress(raw)
+    const address = parseSavedAddress(raw)
     const { addresses } = planOf(user)
     if (
       !(await this.repository.add(user.id, address, addresses, id)) &&
@@ -37,7 +37,7 @@ export class AddressService {
   }
 
   async edit(user: AuthUser, id: unknown, raw: unknown) {
-    const address = parseAddress(raw)
+    const address = parseSavedAddress(raw)
     mustExist(await this.repository.update(user.id, asId(id), address))
   }
 
@@ -52,7 +52,7 @@ function mustExist(isFound: boolean) {
   }
 }
 
-function parseAddress(raw: unknown): AddressInput {
+function parseSavedAddress(raw: unknown): AddressInput {
   const fields = (raw ?? {}) as Record<string, unknown>
   const label = cleanText(fields.label)
   if (!label || label.length > 40) {
@@ -61,12 +61,5 @@ function parseAddress(raw: unknown): AddressInput {
       "Isi nama alamat, contohnya Rumah, tidak lebih 40 aksara."
     )
   }
-  const line = cleanText(fields.line)
-  if (!line || line.length > 200) {
-    throw new AppError(
-      "address.line.invalid",
-      "Isi nombor dan jalan, tidak lebih 200 aksara."
-    )
-  }
-  return { label, line, ...parsePlace(raw) }
+  return { label, ...parseAddress(raw) }
 }

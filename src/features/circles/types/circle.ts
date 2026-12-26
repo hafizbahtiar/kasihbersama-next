@@ -1,4 +1,5 @@
 import type { CIRCLE_COLORS } from "../../../infrastructure/database/schema/circle.ts"
+import type { IconName } from "../../../shared/lib/icon-names.ts"
 
 export type InvitableRole = "admin" | "caregiver" | "viewer"
 export type CircleRole = "owner" | InvitableRole
@@ -9,6 +10,7 @@ export type CircleSummary = Circle & {
   memberCount: number
   /** What the reader picked for themself. */
   color: CircleColor | null
+  icon: IconName | null
 }
 
 export type CircleMember = {

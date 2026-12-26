@@ -2,7 +2,7 @@ import "server-only"
 
 import { after } from "next/server"
 
-import { getAuthService, getSecondStepService } from "@/features/auth/services"
+import { confirmPerson } from "@/features/auth/services"
 import {
   getAddressService,
   getAvatarService,
@@ -25,11 +25,7 @@ import { OwnDataService } from "./own-data-service"
 export const getAccountService = () =>
   new AccountService({
     repository: new D1AccountRepository(getDatabase()),
-    confirm: async (user, { password, code }, ip) => {
-      await getAuthService().confirmPassword(user.email, password, ip)
-      // Last, because a code works once.
-      await getSecondStepService().confirmIfOn(user.id, code)
-    },
+    confirm: confirmPerson,
     receipts: getReceiptPhotos(),
     avatars: getAvatarService(),
     getMailer,

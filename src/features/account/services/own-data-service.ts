@@ -77,7 +77,7 @@ export class OwnDataService {
     }
   }
 
-  /** What they spent on one of their businesses in a year, with the pictures. */
+  /** What one of their businesses spent and sold in a year, with the pictures. */
   async openYear(user: AuthUser, businessId: string, year: string) {
     const { deps } = this
     await this.limit(`own_data:year:${user.id}`, 20)
@@ -87,26 +87,26 @@ export class OwnDataService {
     if (!business || !/^20\d\d$/.test(year)) {
       throw new AppError(
         "own_data.year.not_found",
-        "Fail ini tidak dijumpai. Buka Belanja saya dan cuba lagi."
+        "Fail ini tidak dijumpai. Buka halaman perniagaan itu dan cuba lagi."
       )
     }
-    const { tasks } = await deps.repository.read(user.id)
+    const records = await deps.repository.read(user.id)
     // Only what a file name can hold on any device.
     const slug = business.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
     return {
-      name: `belanja-${slug || "perniagaan"}-${year}.html`,
+      name: `rekod-${slug || "perniagaan"}-${year}.html`,
       parts: dataPage(
         {
           title: `${business.name}, ${year}`,
           notes: [
             `Kasih Bersama, ${formatDate(new Date())}`,
-            "Senarai bil dan belanja yang direkodkan. Ia bukan akaun atau penyata cukai: semak apa yang boleh dituntut dengan LHDN atau akauntan.",
+            "Senarai jualan, bil dan belanja yang direkodkan. Anggaran untung ialah jualan ditolak belanja. Ia bukan akaun atau penyata cukai: semak apa yang boleh dituntut dengan LHDN atau akauntan.",
           ],
         },
-        yearSections(tasks, business, year),
+        yearSections(records, business, year),
         async () => undefined,
         (photoId) => deps.receipts.read(user, photoId)
       ),

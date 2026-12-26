@@ -6,11 +6,13 @@ import {
   CarIcon,
   ChevronsUpDownIcon,
   HouseIcon,
-  PlusIcon,
   ReceiptTextIcon,
+  StoreIcon,
+  UsersRoundIcon,
 } from "lucide-react"
 
 import { CreateCircleDialog } from "@/features/circles/components/create-circle"
+import { AddBusinessDialog } from "@/features/profile/components/add-business-dialog"
 import { UserAvatar } from "@/shared/components/avatar/user-avatar"
 import { DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu"
 import {
@@ -18,7 +20,6 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -27,10 +28,13 @@ import {
   useSidebar,
 } from "@/shared/components/ui/sidebar"
 
-import type { ShellCircle, ShellUser } from "../types/shell"
+import { useOpenGroup } from "../hooks/use-open-group"
+import type { ShellBusiness, ShellCircle, ShellUser } from "../types/shell"
 import { AccountMenu } from "./account-menu"
+import { BusinessNav } from "./business-nav"
 import { CircleNav } from "./circle-nav"
 import { NavLink } from "./nav-link"
+import { NavSection } from "./nav-section"
 import { SidebarLogo } from "./sidebar-logo"
 import { SystemNav } from "./system-nav"
 
@@ -38,6 +42,8 @@ type AppSidebarProps = {
   user: ShellUser
   circles: ShellCircle[]
   canCreateCircle: boolean
+  businesses: ShellBusiness[]
+  canAddBusiness: boolean
   handle: ReactNode
 }
 
@@ -45,10 +51,14 @@ export function AppSidebar({
   user,
   circles,
   canCreateCircle,
+  businesses,
+  canAddBusiness,
   handle,
 }: AppSidebarProps) {
-  const { isMobile, state, setOpenMobile } = useSidebar()
+  const { isMobile, state } = useSidebar()
   const [isCreating, setIsCreating] = useState(false)
+  const [isAdding, setIsAdding] = useState(false)
+  const group = useOpenGroup(circles.length === 1 ? circles[0].id : undefined)
   const isCollapsed = state === "collapsed" && !isMobile
 
   return (
@@ -93,24 +103,24 @@ export function AppSidebar({
                 />
               </SidebarMenu>
             </SidebarGroup>
-            {circles.length ? (
-              <SidebarGroup>
-                <SidebarGroupLabel>Circle keluarga</SidebarGroupLabel>
-                {canCreateCircle ? (
-                  <SidebarGroupAction
-                    aria-label="Cipta circle"
-                    title="Cipta circle"
-                    onClick={() => {
-                      setOpenMobile(false)
-                      setIsCreating(true)
-                    }}
-                  >
-                    <PlusIcon />
-                  </SidebarGroupAction>
-                ) : null}
-                <CircleNav circles={circles} />
-              </SidebarGroup>
-            ) : null}
+            <NavSection
+              title="Perniagaan"
+              addLabel="Tambah perniagaan"
+              icon={StoreIcon}
+              isEmpty={!businesses.length}
+              onAdd={canAddBusiness ? () => setIsAdding(true) : undefined}
+            >
+              <BusinessNav businesses={businesses} group={group} />
+            </NavSection>
+            <NavSection
+              title="Circle keluarga"
+              addLabel="Cipta circle"
+              icon={UsersRoundIcon}
+              isEmpty={!circles.length}
+              onAdd={canCreateCircle ? () => setIsCreating(true) : undefined}
+            >
+              <CircleNav circles={circles} group={group} />
+            </NavSection>
             {user.isSuperAdmin ? (
               <SidebarGroup>
                 <SidebarGroupLabel>Sistem</SidebarGroupLabel>
@@ -158,6 +168,7 @@ export function AppSidebar({
         {handle}
       </Sidebar>
       {/* Outside: on a phone the sidebar closes, with everything in it. */}
+      <AddBusinessDialog isOpen={isAdding} onClose={() => setIsAdding(false)} />
       <CreateCircleDialog
         isOpen={isCreating}
         onClose={() => setIsCreating(false)}

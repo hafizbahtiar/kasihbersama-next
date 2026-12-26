@@ -1,4 +1,5 @@
 import type { CircleRole } from "@/features/circles/types/circle"
+import type { IconName } from "@/shared/lib/icon-names"
 
 export type ShellUser = {
   displayName: string
@@ -6,4 +7,14 @@ export type ShellUser = {
   avatarId: string | null
   isSuperAdmin: boolean
 }
-export type ShellCircle = { id: string; name: string; role: CircleRole }
+export type ShellBusiness = {
+  id: string
+  name: string
+  icon: IconName | null
+}
+export type ShellCircle = {
+  id: string
+  name: string
+  role: CircleRole
+  icon: IconName | null
+}

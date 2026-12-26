@@ -10,7 +10,6 @@ import {
   upcomingDays,
 } from "@/features/calendar/lib/calendar"
 import { getEventService } from "@/features/calendar/services"
-import { NoCircles } from "@/features/circles/components/create-circle"
 import { ReceivedInvitations } from "@/features/circles/components/received-invitations"
 import { colorsOf } from "@/features/circles/lib/colors"
 import { getCircleService } from "@/features/circles/services"
@@ -85,7 +84,6 @@ export default async function HomePage() {
       {invitations.length ? (
         <ReceivedInvitations invitations={invitations} />
       ) : null}
-      {circles.length ? null : <NoCircles />}
       <SettingsTabs
         label="Untuk anda"
         tabs={[

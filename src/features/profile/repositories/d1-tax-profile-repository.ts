@@ -4,9 +4,12 @@ import type { Database } from "../../../infrastructure/database/client.ts"
 import { saveOnce } from "../../../infrastructure/database/save-once.ts"
 import {
   addresses,
+  businessCustomers,
+  businessSales,
   personalTasks,
   taxProfiles,
 } from "../../../infrastructure/database/schema/index.ts"
+import type { IconName } from "../../../shared/lib/icon-names.ts"
 import type {
   StoredTaxProfile,
   TaxProfileRepository,
@@ -34,6 +37,7 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
         phone: taxProfiles.phone,
         addressId: taxProfiles.addressId,
         checkedAt: taxProfiles.checkedAt,
+        icon: taxProfiles.icon,
         address: sql<string>`coalesce(${addresses.line} || ', ' || ${addresses.postcode} || ' ' || ${addresses.city} || ', ' || ${addresses.state}, '')`,
       })
       .from(taxProfiles)
@@ -93,7 +97,26 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
                 eq(taxProfiles.idType, "BRN"),
                 sql`${businessCount(userId)} < ${businessLimit}`
               )
-            : this.hasNoSpending()
+            : this.isUnused()
+        )
+      )
+      .returning({ id: taxProfiles.id })
+    return rows.length > 0
+  }
+
+  async changeBusiness(
+    userId: string,
+    id: string,
+    change: { name: string } | { icon: IconName }
+  ) {
+    const rows = await this.db
+      .update(taxProfiles)
+      .set(change)
+      .where(
+        and(
+          eq(taxProfiles.userId, userId),
+          eq(taxProfiles.id, id),
+          eq(taxProfiles.idType, "BRN")
         )
       )
       .returning({ id: taxProfiles.id })
@@ -122,19 +145,33 @@ export class D1TaxProfileRepository implements TaxProfileRepository {
         and(
           eq(taxProfiles.userId, userId),
           eq(taxProfiles.id, id),
-          this.hasNoSpending()
+          this.isUnused()
         )
       )
       .returning({ id: taxProfiles.id })
     return rows.length > 0
   }
 
-  private hasNoSpending() {
-    return notExists(
-      this.db
-        .select({ id: personalTasks.id })
-        .from(personalTasks)
-        .where(eq(personalTasks.businessId, taxProfiles.id))
+  private isUnused() {
+    return and(
+      notExists(
+        this.db
+          .select({ id: personalTasks.id })
+          .from(personalTasks)
+          .where(eq(personalTasks.businessId, taxProfiles.id))
+      ),
+      notExists(
+        this.db
+          .select({ id: businessSales.id })
+          .from(businessSales)
+          .where(eq(businessSales.businessId, taxProfiles.id))
+      ),
+      notExists(
+        this.db
+          .select({ id: businessCustomers.id })
+          .from(businessCustomers)
+          .where(eq(businessCustomers.businessId, taxProfiles.id))
+      )
     )
   }
 

@@ -22,6 +22,7 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/shared/components/ui/field"
+import { Input } from "@/shared/components/ui/input"
 import { useIsMobile } from "@/shared/hooks/use-mobile"
 import { WEEKDAYS } from "@/shared/lib/days"
 
@@ -48,6 +49,7 @@ export function TaskFields({
   task,
   place,
   businesses,
+  billFor,
   defaultAssigneeId,
   userId,
 }: {
@@ -56,6 +58,8 @@ export function TaskFields({
   place?: TaskPlace
   /** The reader's own, which a circle never sees. */
   businesses: Business[]
+  /** The business it starts with, where it can only be a bill. */
+  billFor?: string
   /** For a new one. */
   defaultAssigneeId: string | null
   userId: string
@@ -63,7 +67,7 @@ export function TaskFields({
   const id = useId()
   const isMobile = useIsMobile()
   const [repeat, setRepeat] = useState<string>(task?.repeat ?? ONCE)
-  const [isBill, setIsBill] = useState(task?.isBill ?? false)
+  const [isBill, setIsBill] = useState(task?.isBill ?? Boolean(billFor))
   // One that repeats has a date already, which moves on by itself.
   const dateLabel = task?.repeat
     ? "Tarikh seterusnya"
@@ -74,7 +78,7 @@ export function TaskFields({
   return (
     <>
       <TextField
-        label="Tugasan"
+        label={billFor ? "Bil" : "Tugasan"}
         name="title"
         defaultValue={task?.title}
         placeholder="Bayar bil elektrik"
@@ -83,23 +87,27 @@ export function TaskFields({
         autoFocus={!isMobile}
         required
       />
-      <Field orientation="horizontal">
-        <Checkbox
-          id={`${id}-bill`}
-          name="isBill"
-          isSelected={isBill}
-          onChange={setIsBill}
-        />
-        <FieldLabel htmlFor={`${id}-bill`}>
-          Ini bil yang perlu dibayar
-        </FieldLabel>
-      </Field>
+      {billFor ? (
+        <Input type="hidden" name="isBill" value="on" />
+      ) : (
+        <Field orientation="horizontal">
+          <Checkbox
+            id={`${id}-bill`}
+            name="isBill"
+            isSelected={isBill}
+            onChange={setIsBill}
+          />
+          <FieldLabel htmlFor={`${id}-bill`}>
+            Ini bil yang perlu dibayar
+          </FieldLabel>
+        </Field>
+      )}
       {isBill ? (
         <SpentOnFields
           key={place?.circle.id}
           isBill
           businesses={place ? [] : businesses}
-          businessId={task?.businessId}
+          businessId={task ? task.businessId : billFor}
           category={task?.category}
         />
       ) : null}

@@ -13,6 +13,7 @@ import { logError } from "@/shared/lib/log-error"
 import { D1AuthRepository } from "../repositories/d1-auth-repository"
 import { D1PasskeyRepository } from "../repositories/d1-passkey-repository"
 import { D1SecondStepRepository } from "../repositories/d1-second-step-repository"
+import type { AuthUser, Proof } from "../types/auth"
 import { AuthService, SESSION_MS } from "./auth-service"
 import { PasskeyService } from "./passkey-service"
 import { SecondStepService } from "./second-step-service"
@@ -49,6 +50,20 @@ export function getSecondStepService() {
     appUrl: getAppUrl(),
     defer: afterAnswer,
   })
+}
+
+/**
+ * That it is really them, for what cannot be undone: an open phone or a stolen
+ * login is not enough. Throws otherwise.
+ */
+export async function confirmPerson(
+  user: AuthUser,
+  proof: Partial<Proof> | null | undefined,
+  ip: string
+) {
+  await getAuthService().confirmPassword(user.email, proof?.password, ip)
+  // Last, because a code works once.
+  await getSecondStepService().confirmIfOn(user.id, proof?.code)
 }
 
 export function getPasskeyService() {

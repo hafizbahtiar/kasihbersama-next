@@ -2,12 +2,14 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { CrownIcon, Trash2Icon, UserCogIcon } from "lucide-react"
 
 import type { SharedProfile } from "@/features/profile/types/profile"
 import { UserAvatar } from "@/shared/components/avatar/user-avatar"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { TextLink } from "@/shared/components/navigation/text-link"
+import { ProofFields, readProof } from "@/features/auth/components/proof-fields"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
   createDataTableColumnHelper,
@@ -28,6 +30,7 @@ import { canManage, managedRoles } from "../lib/permissions"
 import type { Circle, CircleMember, InvitableRole } from "../types/circle"
 import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { formatDate, formatDay } from "@/shared/lib/format-date"
+import { formatPhone } from "@/shared/lib/format-phone"
 import { RoleField } from "./role-field"
 
 const helper = createDataTableColumnHelper<CircleMember>()
@@ -36,7 +39,9 @@ function MemberProfile({ profile }: { profile?: SharedProfile }) {
   return (
     <>
       {profile?.phone ? (
-        <TextLink href={`tel:${profile.phone}`}>{profile.phone}</TextLink>
+        <TextLink href={`tel:${profile.phone}`}>
+          {formatPhone(profile.phone)}
+        </TextLink>
       ) : null}
       {profile?.birthDate ? (
         <p className="text-muted-foreground">
@@ -54,12 +59,14 @@ export function MembersTable({
   members,
   userId,
   profiles,
+  hasSecondStep,
 }: {
   circle: Circle
   members: CircleMember[]
   userId: string
   /** What each member chose to show this circle, by their id. */
   profiles: Record<string, SharedProfile>
+  hasSecondStep: boolean
 }) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
@@ -182,24 +189,31 @@ export function MembersTable({
           </FormDialog>
         ) : null}
       </DialogPresence>
-      <ConfirmDialog
-        isOpen={dialog?.kind === "owner"}
-        onOpenChange={close}
-        title={`Jadikan ${dialog?.member.displayName} pemilik?`}
-        description="Anda menjadi pentadbir, dan hanya pemilik baharu boleh memulangkannya."
-        confirmLabel="Serahkan"
-        onConfirm={() => {
-          if (dialog) {
-            void run(
-              () =>
-                unwrap(
-                  transferOwnershipAction(circle.id, dialog.member.userId)
-                ),
-              `${dialog.member.displayName} kini pemilik circle.`
-            )
-          }
-        }}
-      />
+      <DialogPresence>
+        {dialog?.kind === "owner" ? (
+          <FormDialog
+            title={`Jadikan ${dialog.member.displayName} pemilik?`}
+            description="Anda menjadi pentadbir. Pemilik baharu boleh memadam circle ini, dan hanya dia boleh memulangkannya."
+            submitLabel="Serahkan"
+            errorTitle="Circle tidak diserahkan"
+            onClose={close}
+            onSubmit={async (form) => {
+              await unwrap(
+                transferOwnershipAction(
+                  circle.id,
+                  dialog.member.userId,
+                  readProof(form)
+                )
+              )
+              close()
+              toast.success(`${dialog.member.displayName} kini pemilik circle.`)
+              router.refresh()
+            }}
+          >
+            <ProofFields hasSecondStep={hasSecondStep} />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
         isOpen={dialog?.kind === "remove"}
         onOpenChange={close}

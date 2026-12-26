@@ -1,3 +1,4 @@
+import type { IconName } from "../../../shared/lib/icon-names.ts"
 import type { TaxIdType } from "../types/tax-profile.ts"
 
 /** `sealed` holds the TIN and identity number, encrypted. */
@@ -15,7 +16,15 @@ export type StoredTaxProfile = {
 
 /** Every call names the owner, so nobody reaches someone else's. */
 export interface TaxProfileRepository {
-  list(userId: string): Promise<(StoredTaxProfile & { address: string })[]>
+  list(
+    userId: string
+  ): Promise<(StoredTaxProfile & { address: string; icon: IconName | null })[]>
+  /** False when they have no such business. */
+  changeBusiness(
+    userId: string,
+    id: string,
+    change: { name: string } | { icon: IconName }
+  ): Promise<boolean>
   /** False when they have `limit` of them, or `businessLimit` businesses, already. */
   add(
     userId: string,

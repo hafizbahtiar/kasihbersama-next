@@ -120,6 +120,11 @@ const EMPTY = {
     description:
       "Tugasan yang anda ambil dalam mana-mana circle, dan yang hanya anda boleh lihat, muncul di sini.",
   },
+  bills: {
+    title: "Tiada bil belum dibayar",
+    description:
+      "Sewa, elektrik dan bil lain perniagaan ini. Yang sudah dibayar ada dalam Ringkasan.",
+  },
   free: {
     title: "Semua tugasan sudah ada orang",
     description: "Tugasan yang belum diambil sesiapa muncul di sini.",
@@ -139,16 +144,21 @@ export function TasksTable({
   tasks,
   places,
   businesses = [],
+  businessId,
   userId,
   summary,
 }: {
-  /** One circle's, or across them: the reader's own, or those nobody has. */
-  view?: "circle" | "mine" | "free"
+  /**
+   * One circle's, or across them: the reader's own, or those nobody has. Or
+   * what `businessId` still has to pay.
+   */
+  view?: "circle" | "mine" | "free" | "bills"
   tasks: MyTask[]
   /** Every circle the tasks are from. */
   places: TaskPlace[]
   /** The reader's own, where their own tasks are. */
   businesses?: Business[]
+  businessId?: string
   userId: string
   /** A heading. Set where only some records are shown, without the controls. */
   summary?: ReactNode
@@ -158,6 +168,8 @@ export function TasksTable({
   const [dialog, setDialog] = useState<Dialog>()
   const isHelper = ({ circle }: MyTask) => !circle || canDoTasks(circle.role)
   const canAdd = places.some(({ circle }) => canDoTasks(circle.role))
+  const isOwn = view === "mine" || view === "bills"
+  const noun = view === "bills" ? "bil" : "tugasan"
   const empty = EMPTY[summary ? "summary" : view]
   const close = () => setDialog(undefined)
   const forWhom = (task: MyTask) =>
@@ -175,22 +187,24 @@ export function TasksTable({
       (task) => `${task.title} ${forWhom(task)} ${whenOf(task)}`,
       {
         id: "title",
-        header: "Tugasan",
+        header: view === "bills" ? "Bil" : "Tugasan",
         cell: ({ row: { original: task } }) => (
           <div className="max-w-80 min-w-36 whitespace-normal">
             <p className="wrap-break-word">{task.title}</p>
             {/* The date moves to its own line when the name needs the room. */}
             <p className="flex flex-wrap gap-x-2 text-muted-foreground">
-              <span title={forWhom(task)} className="line-clamp-1 break-all">
-                Untuk {forWhom(task)}
-              </span>
+              {view === "bills" ? null : (
+                <span title={forWhom(task)} className="line-clamp-1 break-all">
+                  Untuk {forWhom(task)}
+                </span>
+              )}
               {task.dueOn ? <span>{whenOf(task)}</span> : null}
             </p>
           </div>
         ),
       }
     ),
-    ...(view === "mine"
+    ...(isOwn
       ? []
       : [
           helper.accessor(
@@ -223,7 +237,7 @@ export function TasksTable({
             }
           ),
         ]),
-    ...(view === "circle"
+    ...(view === "circle" || view === "bills"
       ? []
       : [
           helper.accessor(({ circle }) => circle?.name ?? "Saya sahaja", {
@@ -243,13 +257,15 @@ export function TasksTable({
         <StatusChip
           {...STATUS[status]}
           // Everything there is theirs, so whose it is says nothing.
-          {...(view === "mine" && status === "assigned"
-            ? { label: "Belum selesai" }
+          {...(isOwn && status === "assigned"
+            ? {
+                label: view === "bills" ? "Belum dibayar" : "Belum selesai",
+              }
             : {})}
         />
       ),
     }),
-    ...(canAdd || view === "mine"
+    ...(canAdd || isOwn
       ? [
           helper.display({
             id: "action",
@@ -326,20 +342,20 @@ export function TasksTable({
         toolbarStart={summary}
         paginate={!summary}
         searchable={!summary}
-        searchPlaceholder="Cari tugasan..."
+        searchPlaceholder={`Cari ${noun}...`}
         filter={
-          summary || view === "free"
+          summary || view === "free" || view === "bills"
             ? undefined
             : view === "mine"
               ? MINE_FILTER
               : STATUS_FILTER
         }
         onAdd={
-          (canAdd || view === "mine") && view !== "free" && !summary
+          (canAdd || isOwn) && view !== "free" && !summary
             ? () => setDialog({ kind: "add" })
             : undefined
         }
-        addLabel="Tambah tugasan"
+        addLabel={`Tambah ${noun}`}
         showColumnToggle={false}
         emptyIcon={<ListChecksIcon />}
         emptyTitle={empty.title}
@@ -351,7 +367,8 @@ export function TasksTable({
             editing={editing}
             places={places}
             businesses={businesses}
-            canBeOwn={view === "mine"}
+            billFor={businessId}
+            canBeOwn={isOwn}
             userId={userId}
             onClose={close}
             onSaved={() => {
@@ -383,13 +400,13 @@ export function TasksTable({
       <ConfirmDialog
         isOpen={removing !== undefined}
         onOpenChange={close}
-        title="Buang tugasan?"
+        title={`Buang ${noun}?`}
         description={`"${removing?.title}"${removing?.repeat ? " dan semua ulangannya" : ""} dibuang ${removing?.circle ? "untuk semua ahli " : ""}dan tidak boleh dipulihkan.${removing?.paidOn ? " Rekod bayarannya juga hilang." : ""}`}
         confirmLabel="Buang"
         variant="destructive"
         onConfirm={() => {
           if (removing) {
-            void run(() => remove(removing), "Tugasan dibuang.")
+            void run(() => remove(removing), "Dibuang.")
           }
         }}
       />

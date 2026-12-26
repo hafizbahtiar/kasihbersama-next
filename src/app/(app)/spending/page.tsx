@@ -14,11 +14,11 @@ import {
   getReceiptReaderName,
   getPersonalTaskService,
 } from "@/features/tasks/services"
-import { SettingsTabs } from "@/shared/components/layout/settings-tabs"
 import { inMalaysia } from "@/shared/lib/format-date"
 
 export const metadata: Metadata = { title: "Belanja saya" }
 
+/** One's own only: each business has a page of its own. */
 export default async function SpendingPage({
   searchParams,
 }: PageProps<"/spending">) {
@@ -26,32 +26,13 @@ export default async function SpendingPage({
   const today = inMalaysia(new Date()).day
   const month = monthToShow((await searchParams).month, today)
   const service = getPersonalTaskService()
-  const [payments, before, tasks, readBy, businesses, years] =
-    await Promise.all([
-      service.listPayments(user, month),
-      service.listPayments(user, monthBefore(month)),
-      service.list(user),
-      getReceiptReaderName(),
-      getTaxProfileService().listBusinesses(user),
-      service.listBusinessYears(user),
-    ])
-  const viewOf = (businessId?: string) => (
-    <PaymentsView
-      userId={user.id}
-      businesses={businesses}
-      businessId={businessId}
-      years={years
-        .filter((each) => businessId && each.businessId === businessId)
-        .map(({ year }) => year)}
-      payments={spentOn(payments, businessId)}
-      readBy={readBy}
-      lastMonth={totalSen(spentOn(before, businessId))}
-      unpaid={unpaidBy(spentOn(tasks, businessId), month)}
-      month={month}
-      isCurrentMonth={today.startsWith(month)}
-      href={businessId ? `/spending?tab=${businessId}&` : "/spending?"}
-    />
-  )
+  const [payments, before, tasks, readBy, businesses] = await Promise.all([
+    service.listPayments(user, month),
+    service.listPayments(user, monthBefore(month)),
+    service.listOpen(user),
+    getReceiptReaderName(),
+    getTaxProfileService().listBusinesses(user),
+  ])
   return (
     <>
       <div className="space-y-1">
@@ -59,24 +40,22 @@ export default async function SpendingPage({
           Belanja saya
         </h1>
         <p className="text-muted-foreground">
-          Hanya anda melihatnya. Belanja keluarga ada dalam circle.
+          {businesses.length
+            ? "Untuk diri sendiri, dan hanya anda melihatnya. Belanja keluarga ada dalam circle, dan belanja perniagaan ada dalam halamannya."
+            : "Hanya anda melihatnya. Belanja keluarga ada dalam circle."}
         </p>
       </div>
-      {businesses.length ? (
-        <SettingsTabs
-          label="Belanja untuk"
-          tabs={[
-            { id: "own", title: "Diri sendiri", content: viewOf() },
-            ...businesses.map(({ id, name }) => ({
-              id,
-              title: name,
-              content: viewOf(id),
-            })),
-          ]}
-        />
-      ) : (
-        viewOf()
-      )}
+      <PaymentsView
+        userId={user.id}
+        businesses={businesses}
+        payments={spentOn(payments)}
+        readBy={readBy}
+        lastMonth={totalSen(spentOn(before))}
+        unpaid={unpaidBy(spentOn(tasks), month)}
+        month={month}
+        isCurrentMonth={today.startsWith(month)}
+        href="/spending?"
+      />
     </>
   )
 }

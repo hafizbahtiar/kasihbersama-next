@@ -167,6 +167,26 @@ async function fill() {
     name: "Dapur Along",
     sealed: "x",
   })
+  await into("business_customers", {
+    ...mine,
+    id: "bc",
+    business_id: "tp",
+    name: "Puan Pelanggan",
+    phone: "0120000001",
+    line: "12, Jalan Contoh",
+    postcode: "43000",
+    city: "Kajang",
+    state: "Selangor",
+  })
+  await into("business_sales", {
+    ...mine,
+    id: "bs",
+    customer_id: "bc",
+    business_id: "tp",
+    sold_on: "2024-05-01",
+    amount_sen: 300,
+    note: "Gerai along",
+  })
   await into("personal_tasks", {
     ...mine,
     id: "pb",
@@ -566,7 +586,7 @@ test("the file holds everything of theirs, nothing of others, and runs nothing",
   for (const mine of [
     "Nama along",
     "along@example.com",
-    "0123456789",
+    "012-345 6789",
     "MacBook Along",
     "Telefon Along",
     "12 Jalan Mawar",
@@ -574,6 +594,8 @@ test("the file holds everything of theirs, nothing of others, and runs nothing",
     "ABC1234",
     "Bengkel Ali",
     "Temu janji",
+    "Gerai along",
+    "Puan Pelanggan",
     "Kedai Pak Mat",
     "RM 12.50",
     "2 x Beras",
@@ -628,14 +650,39 @@ test("a business's yearly file has that year's spending on it, and nothing else"
   await bucket.put("receipts/users/along/kek.jpg", "gambar kek")
 
   const { name, parts } = await ownData.openYear(along, "tp", "2026")
-  assert.equal(name, "belanja-dapur-b-along-b-2026.html")
+  assert.equal(name, "rekod-dapur-b-along-b-2026.html")
   const page = (await Array.fromAsync(parts)).join("")
   assert.match(page, /RM 21\.00[^]*Rekod<\/dt><dd>2</)
   assert.match(page, /Rekod satu[^]*Rekod dua[^]*data:image\/jpeg/)
+  assert.ok(!page.includes("Setiap bulan"))
   // Another year, their own spending, and a bill still to pay.
-  for (const other of ["Rekod lama", "Kedai Pak Mat", "Kotak kek", "<b>"]) {
+  for (const other of [
+    "Gerai along",
+    "Rekod lama",
+    "Kedai Pak Mat",
+    "Kotak kek",
+    "<b>",
+  ]) {
     assert.ok(!page.includes(other), other)
   }
+  await into("business_sales", {
+    ...{ id: "jual", owner_id: "along", business_id: "tp", created_at: 1 },
+    customer_id: "bc",
+    sold_on: "2026-12-01",
+    amount_sen: 5000,
+  })
+  const again = await ownData.openYear(along, "tp", "2026")
+  const withSales = (await Array.fromAsync(again.parts)).join("")
+  assert.match(withSales, /Anggaran untung: RM 29\.00/)
+  assert.ok(!withSales.includes("Puan Pelanggan"))
+  assert.match(
+    withSales,
+    /Januari 2026<\/td><td>RM 0\.00<\/td><td>RM 10\.50<\/td><td>-RM 10\.50/
+  )
+  assert.match(
+    withSales,
+    /Disember 2026<\/td><td>RM 50\.00<\/td><td>RM 10\.50<\/td><td>RM 39\.50/
+  )
   for (const [user, id, year] of [
     [{ ...along, id: "angah" }, "tp", "2026"],
     [along, "none", "2026"],

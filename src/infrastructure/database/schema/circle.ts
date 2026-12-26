@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/sqlite-core"
 
 import { users } from "./auth.ts"
-import { createdAt, id, isOneOf, timestamp } from "./columns.ts"
+import { ICON_NAMES, createdAt, id, isOneOf, timestamp } from "./columns.ts"
 
 const ROLES = ["owner", "admin", "caregiver", "viewer"]
 
@@ -65,6 +65,8 @@ export const circleMembers = sqliteTable(
     position: integer(),
     /** What this person marks the circle with. Null until they pick one. */
     color: text({ enum: CIRCLE_COLORS }),
+    /** Likewise. */
+    icon: text({ enum: ICON_NAMES }),
   },
   (t) => [
     primaryKey({ columns: [t.circleId, t.userId] }),
@@ -74,6 +76,7 @@ export const circleMembers = sqliteTable(
       .on(t.circleId)
       .where(sql`${t.role} = 'owner'`),
     check("circle_members_role_valid", isOneOf(t.role, ROLES)),
+    check("circle_members_icon_valid", isOneOf(t.icon, ICON_NAMES)),
     check(
       "circle_members_color_valid",
       sql`${t.color} in ('teal', 'blue', 'violet', 'pink', 'red', 'orange', 'lime', 'cyan')`

@@ -1,0 +1,60 @@
+import {
+  BabyIcon,
+  BookOpenIcon,
+  CakeIcon,
+  CameraIcon,
+  CarIcon,
+  CoffeeIcon,
+  FlowerIcon,
+  GraduationCapIcon,
+  HeartIcon,
+  HouseIcon,
+  LaptopIcon,
+  type LucideIcon,
+  PackageIcon,
+  PaletteIcon,
+  PawPrintIcon,
+  PlaneIcon,
+  ScissorsIcon,
+  ShirtIcon,
+  StarIcon,
+  StoreIcon,
+  TreePalmIcon,
+  TruckIcon,
+  UsersRoundIcon,
+  UtensilsIcon,
+  WrenchIcon,
+} from "lucide-react"
+
+import type { IconName } from "./icon-names.ts"
+
+export const ICONS: Record<IconName, { label: string; icon: LucideIcon }> = {
+  people: { label: "Keluarga", icon: UsersRoundIcon },
+  house: { label: "Rumah", icon: HouseIcon },
+  heart: { label: "Hati", icon: HeartIcon },
+  baby: { label: "Bayi", icon: BabyIcon },
+  palm: { label: "Kampung", icon: TreePalmIcon },
+  paw: { label: "Haiwan peliharaan", icon: PawPrintIcon },
+  school: { label: "Sekolah", icon: GraduationCapIcon },
+  book: { label: "Buku", icon: BookOpenIcon },
+  plane: { label: "Percutian", icon: PlaneIcon },
+  car: { label: "Kereta", icon: CarIcon },
+  star: { label: "Bintang", icon: StarIcon },
+  store: { label: "Kedai", icon: StoreIcon },
+  food: { label: "Makanan", icon: UtensilsIcon },
+  cake: { label: "Kek", icon: CakeIcon },
+  coffee: { label: "Minuman", icon: CoffeeIcon },
+  clothes: { label: "Pakaian", icon: ShirtIcon },
+  scissors: { label: "Gunting", icon: ScissorsIcon },
+  flower: { label: "Bunga", icon: FlowerIcon },
+  palette: { label: "Seni", icon: PaletteIcon },
+  camera: { label: "Kamera", icon: CameraIcon },
+  laptop: { label: "Komputer", icon: LaptopIcon },
+  tools: { label: "Baik pulih", icon: WrenchIcon },
+  truck: { label: "Penghantaran", icon: TruckIcon },
+  box: { label: "Kotak", icon: PackageIcon },
+}
+
+/** Until someone picks another. */
+export const CIRCLE_ICON: IconName = "people"
+export const BUSINESS_ICON: IconName = "store"

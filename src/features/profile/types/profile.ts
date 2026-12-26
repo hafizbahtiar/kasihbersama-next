@@ -1,11 +1,11 @@
-import type { PostcodeInput } from "../../system/types/system.ts"
+import type { StreetAddress } from "../../system/types/system.ts"
 
 export type Profile = {
   displayName: string
   phone: string | null
   birthDate: string | null
 }
-export type AddressInput = PostcodeInput & { label: string; line: string }
+export type AddressInput = StreetAddress & { label: string }
 export type SavedAddress = AddressInput & { id: string }
 
 /** What a form sends: empty for nothing. */

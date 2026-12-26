@@ -219,6 +219,7 @@ test("an e-invoice still to ask for is reminded of until the month ends", () => 
   const circle = (role: CircleRole) => ({ id: "a", name: "Keluarga", role })
   const receipts = [
     { receipt: receipt("own", "wanted") },
+    { receipt: { ...receipt("shop", "wanted"), businessId: "b" } },
     { receipt: receipt("asked", "asked") },
     { receipt: receipt("shared", "wanted"), circle: circle("caregiver") },
     { receipt: receipt("theirs", "wanted", "x"), circle: circle("owner") },
@@ -230,6 +231,11 @@ test("an e-invoice still to ask for is reminded of until the month ends", () => 
     [
       ["Minta e-Invois: own", "31 Dis", "/spending?month=2026-12&open=own"],
       [
+        "Minta e-Invois: shop",
+        "31 Dis",
+        "/businesses/b?month=2026-12&open=shop",
+      ],
+      [
         "Minta e-Invois: shared",
         "31 Dis",
         "/circles/a/payments?month=2026-12&open=shared",
@@ -237,7 +243,7 @@ test("an e-invoice still to ask for is reminded of until the month ends", () => 
     ]
   )
   const lastDay = new Date("2026-12-31T07:00:00Z")
-  assert.equal(urgentCount(build({ receipts }, lastDay)), 2)
+  assert.equal(urgentCount(build({ receipts }, lastDay)), 3)
 })
 
 test("the bell is read again when the day ends in Malaysia", () => {

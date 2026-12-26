@@ -3,6 +3,8 @@ import type { Profile, SavedAddress } from "../../profile/types/profile.ts"
 import type { TaxProfile } from "../../profile/types/tax-profile.ts"
 import type { CircleRole } from "../../circles/types/circle.ts"
 import type {
+  businessCustomers,
+  businessSales,
   calendarEvents,
   personalEvents,
   personalTasks,
@@ -33,6 +35,8 @@ export type OwnEvent = InCircle<
   Omit<typeof personalEvents.$inferSelect, "ownerId"> &
     Partial<Pick<typeof calendarEvents.$inferSelect, "createdBy">>
 >
+export type OwnCustomer = Omit<typeof businessCustomers.$inferSelect, "ownerId">
+export type OwnSale = Omit<typeof businessSales.$inferSelect, "ownerId">
 export type OwnService = typeof vehicleServices.$inferSelect
 
 /** What only this feature reads. The rest comes from the features themselves. */
@@ -44,6 +48,8 @@ export type OwnRecords = {
   services: OwnService[]
   tasks: OwnTask[]
   events: OwnEvent[]
+  sales: OwnSale[]
+  customers: OwnCustomer[]
 }
 
 /** Everything of theirs, as it is put in the file. */

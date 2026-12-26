@@ -1,11 +1,17 @@
 import { formatDate, formatDay } from "../../../shared/lib/format-date.ts"
 import { formatSen } from "../../../shared/lib/format-money.ts"
+import { formatPhone } from "../../../shared/lib/format-phone.ts"
 import { formatTime } from "../../../shared/lib/days.ts"
 import { LABELS } from "../../calendar/lib/labels.ts"
 import { ROLE_LABELS } from "../../circles/lib/labels.ts"
 import { ID_LABELS } from "../../profile/lib/tax-profile.ts"
 import { categoryLabel } from "../../tasks/lib/categories.ts"
-import { totalsByCategory, totalSen } from "../../tasks/lib/payments.ts"
+import { resultOf, saleTitle, soldSen } from "../../sales/lib/profit.ts"
+import {
+  monthTitle,
+  totalsByCategory,
+  totalSen,
+} from "../../tasks/lib/payments.ts"
 import {
   describeDetails,
   eInvoiceLink,
@@ -21,13 +27,19 @@ import {
 import type {
   OwnData,
   OwnEvent,
+  OwnSale,
   OwnService,
   OwnTask,
 } from "../types/account.ts"
 
 type Fact = [label: string, value: string]
 export type DataEntry = { title: string; facts: Fact[]; photoId?: string }
-export type DataSection = { title: string; entries: DataEntry[] }
+export type DataSection = {
+  title: string
+  /** Before the entries, its first row the headings. */
+  table?: string[][]
+  entries: DataEntry[]
+}
 
 /** Leaves out whatever was never filled in. */
 const facts = (rows: [string, string | number | null | undefined | false][]) =>
@@ -46,6 +58,8 @@ export function dataSections(data: OwnData): DataSection[] {
   const paid = data.tasks.filter(({ paidOn }) => paidOn)
   const whose = ({ circle, businessId }: OwnTask) =>
     data.taxProfiles.find(({ id }) => id === businessId)?.name ?? place(circle)
+  const businessName = ({ businessId }: { businessId: string }) =>
+    data.taxProfiles.find(({ id }) => id === businessId)?.name
   return [
     {
       title: "Akaun dan profil",
@@ -54,7 +68,7 @@ export function dataSections(data: OwnData): DataSection[] {
           title: data.profile.displayName,
           facts: facts([
             ["E-mel", data.email],
-            ["Telefon", data.profile.phone],
+            ["Telefon", data.profile.phone && formatPhone(data.profile.phone)],
             ["Tarikh lahir", day(data.profile.birthDate)],
             ["Mendaftar", formatDate(data.registeredAt)],
             ["Passkey", data.passkeys.join(", ")],
@@ -94,7 +108,7 @@ export function dataSections(data: OwnData): DataSection[] {
           [ID_LABELS[profile.idType], profile.idNumber],
           ["No. SST", profile.sstNo],
           ["Alamat", profile.address],
-          ["Telefon", profile.phone],
+          ["Telefon", profile.phone && formatPhone(profile.phone)],
           ["E-mel", profile.email],
           ["Disahkan LHDN", profile.checkedAt && formatDate(profile.checkedAt)],
         ]),
@@ -138,6 +152,31 @@ export function dataSections(data: OwnData): DataSection[] {
       entries: paid.map((task) => describePayment(task, whose(task))),
     },
     {
+      title: "Jualan perniagaan",
+      entries: data.sales.map((sale) =>
+        describeSale(
+          sale,
+          businessName(sale),
+          data.customers.find(({ id }) => id === sale.customerId)?.name
+        )
+      ),
+    },
+    {
+      title: "Pelanggan perniagaan",
+      entries: data.customers.map((customer) => ({
+        title: customer.name,
+        facts: facts([
+          ["Telefon", customer.phone && formatPhone(customer.phone)],
+          ["Alamat", customer.line],
+          ["Poskod", customer.postcode],
+          ["Bandar", customer.city],
+          ["Negeri", customer.state],
+          ["Nota", customer.note],
+          ["Perniagaan", businessName(customer)],
+        ]),
+      })),
+    },
+    {
       title: "Tugasan",
       entries: data.tasks
         .filter(({ paidOn }) => !paidOn)
@@ -147,9 +186,9 @@ export function dataSections(data: OwnData): DataSection[] {
   ]
 }
 
-/** What was spent on one business in one year, as it happened. */
+/** What one business spent and sold in one year, as it happened. */
 export function yearSections(
-  tasks: OwnTask[],
+  { tasks, sales }: Pick<OwnData, "tasks" | "sales">,
   business: { id: string; name: string },
   year: string
 ): DataSection[] {
@@ -159,28 +198,84 @@ export function yearSections(
         businessId === business.id && paidOn?.startsWith(`${year}-`)
     )
     .sort((a, b) => a.paidOn!.localeCompare(b.paidOn!))
+  const sold = sales
+    .filter(
+      ({ businessId, soldOn }) =>
+        businessId === business.id && soldOn.startsWith(`${year}-`)
+    )
+    .sort((a, b) => a.soldOn.localeCompare(b.soldOn))
+  const spentSen = totalSen(paid)
+  const soldTotal = soldSen(sold)
+  const result = resultOf(soldTotal, spentSen)
   return [
     {
       title: "Ringkasan",
       entries: [
         {
-          title: `Jumlah belanja: ${formatSen(totalSen(paid))}`,
-          facts: [
-            ["Rekod", String(paid.length)],
+          title: `${result.label}: ${formatSen(result.sen)}`,
+          facts: facts([
+            ["Jualan", sen(soldTotal)],
+            ["Belanja", soldTotal !== null && formatSen(spentSen)],
+            ["Rekod", paid.length + sold.length],
             ...totalsByCategory(paid).map(([category, total]): Fact => [
               categoryLabel(category),
               formatSen(total),
             ]),
-          ],
+          ]),
         },
       ],
     },
+    ...(sold.length
+      ? [
+          { title: "Setiap bulan", table: monthsOf(paid, sold), entries: [] },
+          { title: "Jualan", entries: sold.map((sale) => describeSale(sale)) },
+        ]
+      : []),
     {
       title: "Bil dan belanja",
       entries: paid.map((task) => describePayment(task, business.name)),
     },
   ]
 }
+
+/** They add up to the year, so a month without sales is a loss here. */
+function monthsOf(paid: OwnTask[], sold: OwnSale[]) {
+  const months = new Map<string, { sold: number; spent: number }>()
+  const add = (date: string, name: "sold" | "spent", amount: number) => {
+    const month = date.slice(0, 7)
+    const total = months.get(month) ?? { sold: 0, spent: 0 }
+    total[name] += amount
+    months.set(month, total)
+  }
+  paid.forEach((task) => add(task.paidOn!, "spent", task.amountSen ?? 0))
+  sold.forEach((sale) => add(sale.soldOn, "sold", sale.amountSen))
+  return [
+    ["Bulan", "Jualan", "Belanja", "Untung atau rugi"],
+    ...[...months]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, { sold, spent }]) => [
+        monthTitle(month),
+        formatSen(sold),
+        formatSen(spent),
+        `${sold < spent ? "-" : ""}${formatSen(Math.abs(sold - spent))}`,
+      ]),
+  ]
+}
+
+/** The yearly file goes to others, so it leaves the customer out. */
+const describeSale = (
+  sale: OwnSale,
+  business?: string,
+  customer?: string
+): DataEntry => ({
+  title: saleTitle(sale),
+  facts: facts([
+    ["Tarikh", day(sale.soldOn)],
+    ["Jumlah", sen(sale.amountSen)],
+    ["Perniagaan", business],
+    ["Pelanggan", customer],
+  ]),
+})
 
 const describeService = (vehicle: string, service: OwnService): DataEntry => ({
   title: `${vehicle}: ${SERVICE_KIND_LABELS[service.kind]}`,

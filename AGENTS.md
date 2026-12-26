@@ -147,6 +147,8 @@ isi borang melalui `leavePage` (`useFormGuards`).
 
 Medan tarikh ialah `DateField` (`src/shared/components/form/date-field.tsx`), bukan
 `type="date"`. Medan masa ialah `TimeField` (`time-field.tsx`), bukan `type="time"`.
+Medan telefon ialah `PhoneField` (`phone-field.tsx`), bukan `type="tel"`: ia menyusun nombor semasa ditaip. Paparkan nombor dengan
+`formatPhone` dan simpan melalui `parsePhone`, yang menyimpan `+60` dan `0` sebagai nombor yang sama.
 
 Pengesahan MUSNAH (padam, buang ahli, tarik balik) tetap `ConfirmDialog`: ia soalan
 ya/tidak, bukan borang.
@@ -223,7 +225,7 @@ kandungan utama.
   padding luar atau butang log keluar sendiri: semuanya milik kad itu.
 - Halaman satu rekod dengan beberapa bahagian (`/vehicles/<id>`) juga guna `SettingsTabs`. Halaman yang
   hanya satu jadual tidak perlukan tab.
-- Halaman tetapan (`/profile`, `/security`, dan "Umum" circle tanpa `SettingsTabs`) dibahagikan kepada tab dengan `SettingsTabs`, dan
+- Halaman tetapan (`/profile`, `/security`, serta "Umum" circle dan Tetapan perniagaan tanpa `SettingsTabs`) dibahagikan kepada tab dengan `SettingsTabs`, dan
   setiap bahagian di dalamnya ialah `SettingsSection` (`src/shared/components/layout`): tajuk di
   kiri, kandungan di kanan. Tab yang dibuka ada dalam alamat (`?tab=<id>`).
 - Kad itu yang bergulir, bukan `window`.
@@ -236,7 +238,7 @@ kandungan utama.
 - Menu sisi circle mesti kekal pendek (enam pautan). Bahagian baharu menjadi tab pada halaman sedia
   ada dengan `tabOf`; `SectionHeading` melukis tab itu. Pautan baharu hanya jika ia tidak sepadan
   dengan mana-mana halaman.
-- Nama circle dalam menu sisi hanya buka/tutup, dan hanya satu circle terbuka pada satu masa.
+- Nama circle dalam menu sisi hanya buka/tutup, dan hanya satu circle atau perniagaan terbuka pada satu masa (`useOpenGroup`).
   "Ringkasan" ialah pautan pertama di dalamnya.
 - Laluan dalam header menunjukkan halaman itu milik apa (circle, katalog), bukan "Laman utama" di
   depan setiap halaman.
@@ -244,11 +246,12 @@ kandungan utama.
   jadual bahagian yang sama dengan `summary`, bukan jadual baharu.
 - Nama dan e-mel dalam sel jadual guna `CellText` (satu baris, dipendekkan). Tajuk halaman
   ringkasan memaparkan nama penuh.
-- Menu sisi menyenaraikan circle. Selepas mencipta, menukar nama atau memadam, panggil
+- Menu sisi menyenaraikan circle dan perniagaan melalui `NavSection`: tajuk dan butang `+` sentiasa dipaparkan, walaupun belum ada satu pun.
+  Ikonnya dipilih daripada `src/shared/lib/icons.ts` (`icon-names.ts` disemak oleh CHECK: ubah bersama) dalam Tetapan masing-masing. Selepas mencipta, menukar nama atau memadam, panggil
   `router.refresh()` (`useQuickAction` sudah melakukannya).
 - `/home` ialah halaman harian: tugasan orang itu daripada semua circle, tugasan yang belum ada orang
   dan acara akan datang, sebagai tab. Ia tidak menyenaraikan circle: itu kerja menu sisi, yang juga ada
-  butang "Cipta circle" (`+`). `TasksTable` yang sama dipakai di situ (`view`) dan dalam circle.
+  butang tambah (`+`). `TasksTable` yang sama dipakai di situ (`view`) dan dalam circle.
 - Bil ialah tugasan dengan `isBill`, bukan ciri berasingan: jangan bina tempat kedua untuk "bayar bil". Salinan
   yang selesai ialah rekod bayarannya (`amountSen`, `paidOn`), jadi ia tidak dipadam selepas 30 hari. Bil tanpa
   orang diingatkan kepada semua yang boleh mengambilnya. Wang sentiasa dalam sen (`parseSen`, `formatSen`).
@@ -259,9 +262,16 @@ kandungan utama.
   lagi dipakai oleh mana-mana bayaran.
 - Perniagaan sendiri (`business_id` pada `personal_tasks`) ialah maklumat cukai jenis `BRN`; namanya sahaja sudah cukup. Tanda itu
   hanya pada bil dan resit PERIBADI, tidak pernah dalam circle, dan jumlahnya sentiasa berasingan (`spentOn`): setiap perniagaan
-  satu tab di `/spending`. Jenisnya senarai lain (`BUSINESS_CATEGORIES`), dan CHECK menolak campuran. Perniagaan yang masih ada
-  belanja tidak boleh dipadam atau ditukar jenis, kerana wang itu akan bercampur dengan wang sendiri. "Fail tahunan" (`/my-data?business=&year=`)
+  dibuka/tutup dalam menu sisi seperti circle, dengan halaman Ringkasan, Bil, Pelanggan dan Tetapan (`profile/lib/business-pages.ts`), dan setiap halaman
+  bermula dengan `openBusiness()`; `/spending` untuk diri sendiri sahaja. Ia peribadi: tiada ahli atau peranan. Jenisnya senarai lain (`BUSINESS_CATEGORIES`), dan CHECK menolak campuran. Perniagaan yang masih ada
+  belanja tidak boleh dipadam atau ditukar jenis, kerana wang itu akan bercampur dengan wang sendiri. Jualannya (`src/features/sales`, `business_sales`) ialah satu jumlah,
+  bukan setiap pesanan; untung sentiasa "anggaran", dan tanpa jualan hanya belanja ditunjukkan (`resultOf`). "Fail tahunan" (`/my-data?business=&year=`)
   dan "Data saya" memakai `dataPage` yang sama.
+- Alamat sentiasa dalam format yang sama: nombor dan jalan, poskod, bandar, negeri (dan namanya, untuk alamat sendiri). Medannya
+  `StreetFields` (poskod mengisi bandar dan negeri), semakannya `parseAddress` dan paparannya `formatAddress`: jangan buat satu kotak teks.
+- Pelanggan (`src/features/customers`, `business_customers`) milik satu perniagaan, dan jualan boleh menamakan seorang daripadanya (FK komposit
+  `(customer_id, business_id)`). Mereka orang luar yang tiada akaun: jangan log, kongsi atau hantar kepada AI, dan "Fail tahunan" tidak
+  menyebut mereka. Membuang pelanggan mengekalkan jualannya, tanpa nama.
 - Senarai barang (`items`) pilihan, dan jumlah resit itu sendiri yang dikira, bukan jumlah barang.
 - Tiga nama yang tidak boleh dicampur: "Maklumat cukai" ialah pengguna sendiri (profil), "Butiran lain" ialah kedai dan cukai pada
   resit (borang), dan "e-Invois" ialah status meminta dan menerimanya (resit yang disimpan sahaja, bukan dalam borang).
@@ -291,7 +301,7 @@ kandungan utama.
   `OBSERVED` juga muncul di negeri yang tidak cuti, sebagai hari bekerja.
 - Acara untuk beberapa circle ialah satu rekod dalam setiap circle, dan kalendar mencantumkannya selagi
   isinya sama. Acara tahunan (`repeat`) juga satu rekod; `datesOf` mencari tarikh setiap tahun. Acara "Saya sahaja" ada dalam `personal_events`, tanpa circle dan tanpa sejarah.
-- Warna circle (`circle_members.color`) milik setiap orang, seperti susunannya. Ambil melalui
+- Warna dan ikon circle (`circle_members.color`, `icon`) milik setiap orang, seperti susunannya. Ambil melalui
   `colorsOf` (`src/features/circles/lib/colors.ts`), yang memberi warna kepada circle yang belum
   dipilih warnanya.
 - Lebar dan buka/tutup disimpan dalam cookie, supaya pelayan melukisnya betul pada kali
@@ -370,6 +380,10 @@ sini. Jangan sambung kepada, atau letak kod dalam, projek `kasihbersama-*` yang 
   nama, e-mel dan status sahaja, tidak pernah isinya. Peranan pelaku disemak semula dalam SQL (`runsPlatform`).
   Memadam circle terus bergantung pada `ON DELETE CASCADE`: jadual circle yang baharu mesti ada FK itu dan satu
   row dalam `fillCircle` (`accounts.test.ts`), dan fail circle mesti berada dalam folder yang dipadam oleh `eraseCircle`.
+- Pemilik yang memadam circle memadamnya TERUS selepas menaip namanya dan mengisi kata laluan (`CircleService.delete`): satu batch menyemak peranan,
+  mencatat gambarnya dalam `file_erasures` dan memadam setiap row; kemudian `eraseFiles` memadam gambar itu. `/system/circles` hanya
+  untuk circle lama yang ditutup (`deleted_at`) sebelum itu. Menyerahkan circle meminta kata laluan juga, kerana pemilik baharu
+  boleh memadamnya. Apa-apa lagi yang tidak boleh dibatalkan untuk orang lain melalui `confirmPerson` (`auth/services`).
 - Apa yang super admin buat terhadap orang lain atau AI (`SYSTEM_ACTIONS`) ditulis ke `system_events` dalam batch yang sama
   (`recordSystemEvent`), dengan id sahaja, tanpa nama atau e-mel, dan dikira oleh `limitChanges`. Memadam circle terus: pangkalan data
   dahulu, kerana ia menyemak peranan, kemudian gambarnya; jika gambar gagal, tekan sekali lagi.

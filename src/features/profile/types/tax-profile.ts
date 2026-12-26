@@ -1,3 +1,5 @@
+import type { IconName } from "../../../shared/lib/icon-names.ts"
+
 /** LHDN's kinds of number that say who a buyer is. A company has a BRN. */
 export const TAX_ID_TYPES = ["NRIC", "PASSPORT", "ARMY", "BRN"] as const
 export type TaxIdType = (typeof TAX_ID_TYPES)[number]
@@ -26,12 +28,14 @@ export type TaxProfile = TaxProfileInput & {
 /** For the table: enough to know which one, not enough to use it. */
 export type TaxProfileSummary = Pick<
   TaxProfile,
-  "id" | "idType" | "name" | "checkedAt"
+  "id" | "idType" | "name" | "address" | "checkedAt"
 > & {
-  /** Its first and last characters. */
+  /** Only their first and last characters. */
   tin: string
+  idNumber: string
   /** Whether LHDN can be asked about it. */
   hasBoth: boolean
+  icon: IconName | null
   /** False when its numbers were sealed with a key that is lost. */
   isReadable: boolean
 }

@@ -3,6 +3,8 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import type { Database } from "../../../infrastructure/database/client.ts"
 import {
   authenticators,
+  businessCustomers,
+  businessSales,
   calendarEvents,
   circleEvents,
   circleInvitations,
@@ -157,6 +159,8 @@ export class D1AccountRepository implements AccountRepository {
       ownEvents,
       sharedTasks,
       sharedEvents,
+      sales,
+      customers,
     ] = await db.batch([
       db
         .select({ registeredAt: users.createdAt })
@@ -219,6 +223,16 @@ export class D1AccountRepository implements AccountRepository {
           )
         )
         .orderBy(desc(calendarEvents.day)),
+      db
+        .select()
+        .from(businessSales)
+        .where(eq(businessSales.ownerId, userId))
+        .orderBy(desc(businessSales.soldOn)),
+      db
+        .select()
+        .from(businessCustomers)
+        .where(eq(businessCustomers.ownerId, userId))
+        .orderBy(businessCustomers.name),
     ])
     return {
       registeredAt: account.registeredAt,
@@ -234,6 +248,8 @@ export class D1AccountRepository implements AccountRepository {
         ...ownEvents.map((event) => ({ ...event, circle: null })),
         ...sharedEvents.map(({ event, circle }) => ({ ...event, circle })),
       ],
+      sales,
+      customers,
     }
   }
 

@@ -1,5 +1,5 @@
 import { AppError } from "../../../shared/lib/app-error.ts"
-import type { PostcodeInput } from "../types/system.ts"
+import type { PostcodeInput, StreetAddress } from "../types/system.ts"
 
 /** As data.gov.my writes them. */
 export const STATES = [
@@ -67,3 +67,17 @@ export function parsePlace(raw: unknown): PostcodeInput {
   }
   return { postcode, city, state }
 }
+
+export function parseAddress(raw: unknown): StreetAddress {
+  const line = cleanText(((raw ?? {}) as Record<string, unknown>).line)
+  if (!line || line.length > 200) {
+    throw new AppError(
+      "address.line.invalid",
+      "Isi nombor dan jalan, tidak lebih 200 aksara."
+    )
+  }
+  return { line, ...parsePlace(raw) }
+}
+
+export const formatAddress = (address: StreetAddress) =>
+  `${address.line}, ${address.postcode} ${address.city}, ${address.state}`

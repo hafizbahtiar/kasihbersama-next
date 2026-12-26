@@ -1,3 +1,4 @@
+import type { IconName } from "../../../shared/lib/icon-names.ts"
 import type {
   Circle,
   CircleColor,
@@ -30,7 +31,12 @@ export interface CircleRepository {
   /** Only their own list. Circles they are not in are ignored. */
   reorder(userId: string, circleIds: string[]): Promise<void>
   /** Only how they see it. Does nothing in a circle they are not in. */
-  setColor(userId: string, circleId: string, color: CircleColor): Promise<void>
+  /** How one member marks the circle for themself. */
+  setMark(
+    userId: string,
+    circleId: string,
+    mark: { color: CircleColor } | { icon: IconName }
+  ): Promise<void>
   /** Undefined for outsiders and deleted circles alike. */
   findForUser(circleId: string, userId: string): Promise<Circle | undefined>
   listMembers(circleId: string): Promise<Required<CircleMember>[]>
@@ -47,8 +53,8 @@ export interface CircleRepository {
     id?: string
   ): Promise<string | undefined>
   rename(actor: MemberRef, name: string): Promise<boolean>
-  /** Keeps the rows, out of everyone's reach. */
-  delete(actor: MemberRef, name: string): Promise<boolean>
+  /** Erases every row of it, and notes that its pictures are still stored. */
+  delete(actor: MemberRef): Promise<boolean>
 
   invite(
     actor: MemberRef,

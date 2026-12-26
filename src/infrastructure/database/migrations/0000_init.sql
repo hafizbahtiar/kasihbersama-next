@@ -164,10 +164,12 @@ CREATE TABLE `circle_members` (
 	`joined_at` integer NOT NULL,
 	`position` integer,
 	`color` text,
+	`icon` text,
 	PRIMARY KEY(`circle_id`, `user_id`),
 	FOREIGN KEY (`circle_id`) REFERENCES `circles`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "circle_members_role_valid" CHECK("circle_members"."role" in ('owner', 'admin', 'caregiver', 'viewer')),
+	CONSTRAINT "circle_members_icon_valid" CHECK("circle_members"."icon" in ('people', 'house', 'heart', 'baby', 'palm', 'paw', 'school', 'book', 'plane', 'car', 'star', 'store', 'food', 'cake', 'coffee', 'clothes', 'scissors', 'flower', 'palette', 'camera', 'laptop', 'tools', 'truck', 'box')),
 	CONSTRAINT "circle_members_color_valid" CHECK("circle_members"."color" in ('teal', 'blue', 'violet', 'pink', 'red', 'orange', 'lime', 'cyan'))
 );
 --> statement-breakpoint
@@ -381,6 +383,47 @@ CREATE TABLE `addresses` (
 );
 --> statement-breakpoint
 CREATE INDEX `addresses_user_idx` ON `addresses` (`user_id`);--> statement-breakpoint
+CREATE TABLE `business_customers` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_id` text NOT NULL,
+	`business_id` text NOT NULL,
+	`name` text NOT NULL,
+	`phone` text,
+	`line` text,
+	`postcode` text,
+	`city` text,
+	`state` text,
+	`note` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`business_id`,`owner_id`) REFERENCES `tax_profiles`(`id`,`user_id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "business_customers_name_length" CHECK(length("business_customers"."name") between 1 and 200),
+	CONSTRAINT "business_customers_address_whole" CHECK(("business_customers"."line" is null) + ("business_customers"."postcode" is null) + ("business_customers"."city" is null) + ("business_customers"."state" is null) in (0, 4)),
+	CONSTRAINT "business_customers_note_length" CHECK(length("business_customers"."note") <= 500)
+);
+--> statement-breakpoint
+CREATE INDEX `business_customers_owner_idx` ON `business_customers` (`owner_id`);--> statement-breakpoint
+CREATE INDEX `business_customers_business_idx` ON `business_customers` (`business_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `business_customers_id_business_key` ON `business_customers` (`id`,`business_id`);--> statement-breakpoint
+CREATE TABLE `business_sales` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_id` text NOT NULL,
+	`business_id` text NOT NULL,
+	`sold_on` text NOT NULL,
+	`amount_sen` integer NOT NULL,
+	`note` text,
+	`customer_id` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`owner_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`business_id`,`owner_id`) REFERENCES `tax_profiles`(`id`,`user_id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`customer_id`,`business_id`) REFERENCES `business_customers`(`id`,`business_id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "business_sales_amount_valid" CHECK("business_sales"."amount_sen" > 0),
+	CONSTRAINT "business_sales_note_length" CHECK(length("business_sales"."note") <= 200)
+);
+--> statement-breakpoint
+CREATE INDEX `business_sales_customer_idx` ON `business_sales` (`customer_id`);--> statement-breakpoint
+CREATE INDEX `business_sales_owner_idx` ON `business_sales` (`owner_id`,`sold_on`);--> statement-breakpoint
+CREATE INDEX `business_sales_business_idx` ON `business_sales` (`business_id`);--> statement-breakpoint
 CREATE TABLE `profile_shares` (
 	`circle_id` text NOT NULL,
 	`user_id` text NOT NULL,
@@ -411,10 +454,12 @@ CREATE TABLE `tax_profiles` (
 	`phone` text,
 	`address_id` text,
 	`checked_at` integer,
+	`icon` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`address_id`) REFERENCES `addresses`(`id`) ON UPDATE no action ON DELETE set null,
 	CONSTRAINT "tax_profiles_id_type_valid" CHECK("tax_profiles"."id_type" in ('NRIC', 'PASSPORT', 'ARMY', 'BRN')),
+	CONSTRAINT "tax_profiles_icon_valid" CHECK("tax_profiles"."icon" in ('people', 'house', 'heart', 'baby', 'palm', 'paw', 'school', 'book', 'plane', 'car', 'star', 'store', 'food', 'cake', 'coffee', 'clothes', 'scissors', 'flower', 'palette', 'camera', 'laptop', 'tools', 'truck', 'box')),
 	CONSTRAINT "tax_profiles_name_length" CHECK(length(trim("tax_profiles"."name")) between 1 and 300)
 );
 --> statement-breakpoint

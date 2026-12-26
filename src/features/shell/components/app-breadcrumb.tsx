@@ -17,7 +17,12 @@ import {
   sectionsFor,
 } from "@/features/circles/lib/sections"
 
-import type { ShellCircle } from "../types/shell"
+import {
+  BUSINESS_PAGES,
+  businessPath,
+} from "@/features/profile/lib/business-pages"
+
+import type { ShellBusiness, ShellCircle } from "../types/shell"
 
 type Crumb = { title: string; href?: string }
 
@@ -27,7 +32,11 @@ const CATALOG = { title: "Katalog kenderaan", href: "/system/vehicles" }
  * Where a page is, not how the reader got there: only what it belongs to comes
  * before it. The last one is the page itself, so it has no link.
  */
-function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
+function crumbsFor(
+  pathname: string,
+  circles: ShellCircle[],
+  businesses: ShellBusiness[]
+): Crumb[] {
   if (pathname === "/home") {
     return [{ title: "Laman utama" }]
   }
@@ -39,6 +48,17 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
   }
   if (pathname === "/spending") {
     return [{ title: "Belanja saya" }]
+  }
+  if (pathname.startsWith("/businesses")) {
+    for (const { id, name } of businesses) {
+      const page = BUSINESS_PAGES.find(
+        ({ slug }) => pathname === businessPath(id, slug)
+      )
+      if (page) {
+        return [{ title: name, href: businessPath(id) }, { title: page.title }]
+      }
+    }
+    return [{ title: "Perniagaan" }]
   }
   if (pathname === "/profile") {
     return [{ title: "Profil saya" }]
@@ -86,8 +106,14 @@ function crumbsFor(pathname: string, circles: ShellCircle[]): Crumb[] {
     : [{ title: "Circle" }]
 }
 
-export function AppBreadcrumb({ circles }: { circles: ShellCircle[] }) {
-  const crumbs = crumbsFor(usePathname(), circles)
+export function AppBreadcrumb({
+  circles,
+  businesses,
+}: {
+  circles: ShellCircle[]
+  businesses: ShellBusiness[]
+}) {
+  const crumbs = crumbsFor(usePathname(), circles, businesses)
 
   return (
     <Breadcrumb className="min-w-0">
@@ -95,7 +121,7 @@ export function AppBreadcrumb({ circles }: { circles: ShellCircle[] }) {
         {crumbs.map(({ title, href }, index) => (
           <BreadcrumbItem
             key={href ?? title}
-            // Only a circle's name, which is first, can be long.
+            // Only the first, a circle's or business's name, can be long.
             className={index === 0 ? "min-w-0" : "shrink-0"}
           >
             {href ? (

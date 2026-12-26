@@ -46,8 +46,7 @@ export function SettingsTabs({
       >
         {tabs.map(({ id, title }) => (
           <TabsTrigger key={id} id={id} className="px-2 sm:px-3">
-            {/* A business can have a long name. */}
-            <span className="max-w-44 truncate">{title}</span>
+            {title}
           </TabsTrigger>
         ))}
       </TabsList>

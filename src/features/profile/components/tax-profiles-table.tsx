@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import {
   BadgeCheckIcon,
   CopyIcon,
@@ -9,7 +8,6 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react"
-import { toast } from "sonner"
 
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -19,25 +17,22 @@ import {
 import { TableActions } from "@/shared/components/data-table/table-actions"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
-import { FormDialog } from "@/shared/components/dialog/form-dialog"
 import { StatusChip } from "@/shared/components/feedback/status-chip"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
-import { messageForError } from "@/shared/lib/app-error"
 import { formatDate } from "@/shared/lib/format-date"
 
 import {
-  addTaxProfileAction,
   checkTaxProfileAction,
-  editTaxProfileAction,
   getTaxProfileAction,
   removeTaxProfileAction,
 } from "../actions/tax-profile-actions"
+import { useWholeTaxProfile } from "../hooks/use-whole-tax-profile"
 import { kindOf } from "../lib/tax-profile"
 import type { SavedAddress } from "../types/profile"
 import type { TaxProfile, TaxProfileSummary } from "../types/tax-profile"
 import { copyTaxProfile } from "./copy-tax-profile"
-import { readTaxProfileFields, TaxProfileFields } from "./tax-profile-fields"
+import { TaxProfileDialog } from "./tax-profile-dialog"
 
 const helper = createDataTableColumnHelper<TaxProfileSummary>()
 
@@ -59,21 +54,12 @@ export function TaxProfilesTable({
   /** Whether LHDN can be asked. */
   canCheck: boolean
 }) {
-  const router = useRouter()
   const { run, isBusy } = useQuickAction()
   const [dialog, setDialog] = useState<Dialog>()
-  const [isOpening, setIsOpening] = useState(false)
   const close = () => setDialog(undefined)
-  const edit = async (id: string) => {
-    setIsOpening(true)
-    try {
-      const profile = await unwrap(getTaxProfileAction(id))
-      setDialog({ kind: "edit", profile })
-    } catch (cause) {
-      toast.error(messageForError(cause))
-    }
-    setIsOpening(false)
-  }
+  const { open, isOpening } = useWholeTaxProfile((profile) =>
+    setDialog({ kind: "edit", profile })
+  )
   const editing = dialog?.kind === "edit" ? dialog.profile : undefined
   const removing = dialog?.kind === "remove" ? dialog.profile : undefined
 
@@ -144,7 +130,7 @@ export function TaxProfilesTable({
               label: "Sunting",
               icon: PencilIcon,
               isDisabled: isBusy || isOpening,
-              onPress: () => void edit(profile.id),
+              onPress: () => void open(profile.id),
             },
             {
               label: "Padam",
@@ -175,29 +161,13 @@ export function TaxProfilesTable({
       />
       <DialogPresence>
         {dialog?.kind === "add" || editing ? (
-          <FormDialog
-            title={editing ? "Sunting maklumat" : "Tambah maklumat"}
-            description="Hanya anda melihatnya. TIN dan nombor pengenalan disulitkan."
-            submitLabel={editing ? "Simpan" : "Tambah"}
-            errorTitle={editing ? "Tidak disimpan" : "Tidak ditambah"}
-            sheet={{ id: "tax-profile", width: 520, min: 420, max: 760 }}
+          <TaxProfileDialog
+            editing={editing}
+            addresses={addresses}
+            contact={contact}
+            canChangeType
             onClose={close}
-            onSubmit={async (form) => {
-              const input = readTaxProfileFields(form)
-              await unwrap(
-                editing
-                  ? editTaxProfileAction(editing.id, input)
-                  : addTaxProfileAction(input, crypto.randomUUID())
-              )
-              close()
-              router.refresh()
-            }}
-          >
-            <TaxProfileFields
-              profile={editing ?? contact}
-              addresses={addresses}
-            />
-          </FormDialog>
+          />
         ) : null}
       </DialogPresence>
       <ConfirmDialog

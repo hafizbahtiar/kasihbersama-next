@@ -2,6 +2,7 @@ import type { RateLimiter } from "../../../infrastructure/database/rate-limiter.
 import type { MyInvois } from "../../../infrastructure/lhdn/my-invois.ts"
 import type { SecretBox } from "../../../infrastructure/security/secret-box.ts"
 import { AppError } from "../../../shared/lib/app-error.ts"
+import { asIconName, type IconName } from "../../../shared/lib/icon-names.ts"
 import { logError } from "../../../shared/lib/log-error.ts"
 import { asNewId } from "../../../shared/lib/new-id.ts"
 import { parseEmail } from "../../auth/lib/validation.ts"
@@ -51,33 +52,41 @@ export class TaxProfileService {
   }
 
   /** What spending can be marked for. */
-  async listBusinesses(user: AuthUser): Promise<Business[]> {
+  async listBusinesses(
+    user: AuthUser
+  ): Promise<(Business & { icon: IconName | null })[]> {
     const rows = await this.deps.repository.list(user.id)
     return rows
       .filter(({ idType }) => idType === "BRN")
-      .map(({ id, name }) => ({ id, name }))
+      .map(({ id, name, icon }) => ({ id, name, icon }))
   }
 
   /** The page sends this with every tab, so the numbers are not in it. */
   async listSummaries(user: AuthUser): Promise<TaxProfileSummary[]> {
     const rows = await this.deps.repository.list(user.id)
-    return rows.map(({ id, idType, name, sealed, checkedAt }) => {
-      const numbers = this.open(user, id, sealed)
-      return {
-        id,
-        idType,
-        name,
-        tin: mask(numbers?.tin ?? ""),
-        hasBoth: Boolean(numbers?.tin && numbers.idNumber),
-        isReadable: numbers !== undefined,
-        checkedAt: numbers ? checkedAt : null,
+    return rows.map(
+      ({ id, idType, name, address, sealed, checkedAt, icon }) => {
+        const numbers = this.open(user, id, sealed)
+        return {
+          id,
+          idType,
+          name,
+          address,
+          icon,
+          tin: mask(numbers?.tin ?? ""),
+          idNumber: mask(numbers?.idNumber ?? ""),
+          hasBoth: Boolean(numbers?.tin && numbers.idNumber),
+          isReadable: numbers !== undefined,
+          checkedAt: numbers ? checkedAt : null,
+        }
       }
-    })
+    )
   }
 
   /** `newId`: see `asNewId`. */
   async add(user: AuthUser, raw: unknown, newId?: unknown) {
     const { repository } = this.deps
+    await this.limit(`tax_profile:change:${user.id}`, 200)
     const { profile } = this.seal(user, asNewId(newId), raw)
     const { businesses } = planOf(user)
     if (await repository.add(user.id, profile, MAX_TAX_PROFILES, businesses)) {
@@ -97,6 +106,7 @@ export class TaxProfileService {
   }
 
   async edit(user: AuthUser, id: unknown, raw: unknown) {
+    await this.limit(`tax_profile:change:${user.id}`, 200)
     const before = await this.find(user, id)
     const { profile, numbers } = this.seal(user, before.id, raw)
     const known = this.open(user, before.id, before.sealed)
@@ -113,6 +123,29 @@ export class TaxProfileService {
       throw tooManyBusinesses(user)
     }
     mustBeFree(isDone)
+  }
+
+  async renameBusiness(user: AuthUser, id: unknown, rawName: unknown) {
+    const name = parseName(rawName)
+    await this.limit(`tax_profile:change:${user.id}`, 200)
+    if (
+      !(await this.deps.repository.changeBusiness(user.id, asId(id), { name }))
+    ) {
+      throw notFound()
+    }
+  }
+
+  async setIcon(user: AuthUser, id: unknown, rawIcon: unknown) {
+    const icon = asIconName(rawIcon)
+    if (!icon) {
+      throw invalid("Pilih ikon yang disediakan.")
+    }
+    await this.limit(`tax_profile:change:${user.id}`, 200)
+    if (
+      !(await this.deps.repository.changeBusiness(user.id, asId(id), { icon }))
+    ) {
+      throw notFound()
+    }
   }
 
   /** Asks LHDN whether the TIN belongs to the identity number. */
@@ -134,12 +167,7 @@ export class TaxProfileService {
     if (!lhdn) {
       throw unavailable()
     }
-    if (!(await limiter.allow(`lhdn:check:${user.id}`, 10, DAY))) {
-      throw new AppError(
-        "rate_limit.exceeded",
-        "Had hari ini sudah dicapai. Cuba lagi esok."
-      )
-    }
+    await this.limit(`lhdn:check:${user.id}`, 10)
     // LHDN allows 60 a minute for the one key everyone shares.
     if (!(await limiter.allow("lhdn:check", 50, 60_000))) {
       throw unavailable()
@@ -153,7 +181,10 @@ export class TaxProfileService {
     if (!isMatch) {
       throw new AppError(
         "tax_profile.check.mismatch",
-        "LHDN tidak menemui padanan TIN dan nombor pengenalan ini. Semak kedua-duanya di MyTax."
+        profile.idType === "BRN"
+          ? // LHDN's FAQ: without that role, a sole owner's own numbers fail.
+            "LHDN tidak menemui padanan TIN dan nombor SSM ini. Semak kedua-duanya di MyTax. Jika TIN anda bermula dengan IG, pastikan juga peranan Business Owner sudah ada dalam profil MyTax anda."
+          : "LHDN tidak menemui padanan TIN dan nombor pengenalan ini. Semak kedua-duanya di MyTax."
       )
     }
     if (!(await repository.markChecked(user.id, profile.id, profile.sealed))) {
@@ -165,8 +196,18 @@ export class TaxProfileService {
   }
 
   async remove(user: AuthUser, id: unknown) {
+    await this.limit(`tax_profile:change:${user.id}`, 200)
     const { id: profileId } = await this.find(user, id)
     mustBeFree(await this.deps.repository.remove(user.id, profileId))
+  }
+
+  private async limit(key: string, perDay: number) {
+    if (!(await this.deps.limiter.allow(key, perDay, DAY))) {
+      throw new AppError(
+        "rate_limit.exceeded",
+        "Had hari ini sudah dicapai. Cuba lagi esok."
+      )
+    }
   }
 
   private async find(user: AuthUser, id: unknown) {
@@ -225,8 +266,8 @@ export class TaxProfileService {
 
 const contextOf = (user: AuthUser, id: string) => `tax-profile:${user.id}:${id}`
 
-const mask = (tin: string) =>
-  tin && `${tin.slice(0, 2)}${"•".repeat(4)}${tin.slice(-3)}`
+const mask = (number: string) =>
+  number && `${number.slice(0, 2)}${"•".repeat(4)}${number.slice(-3)}`
 
 function tooManyBusinesses(user: AuthUser) {
   const { name, businesses } = planOf(user)
@@ -240,7 +281,7 @@ function mustBeFree(isDone: boolean) {
   if (!isDone) {
     throw new AppError(
       "tax_profile.in_use",
-      "Masih ada bil atau belanja untuk perniagaan ini. Tukar kepada diri sendiri atau buang dahulu, supaya jumlah anda tidak bercampur."
+      "Masih ada pelanggan, jualan, bil atau belanja untuk perniagaan ini. Buang atau tukar rekod itu dahulu, supaya jumlah anda tidak bercampur."
     )
   }
 }
@@ -260,16 +301,21 @@ const ID_NUMBERS: Record<TaxIdType, [pattern: RegExp, message: string]> = {
   BRN: [/^\d{12}$/, "Isi nombor SSM yang baharu, 12 angka."],
 }
 
+function parseName(value: unknown) {
+  const name = cleanText(value)
+  if (!name || name.length > 300) {
+    throw invalid("Isi nama penuh, tidak lebih 300 aksara.")
+  }
+  return name
+}
+
 function parseTaxProfile(raw: unknown) {
   const fields = (raw ?? {}) as Record<string, unknown>
   const idType = TAX_ID_TYPES.find((type) => type === fields.idType)
   if (!idType) {
     throw invalid("Pilih jenis daripada senarai.")
   }
-  const name = cleanText(fields.name)
-  if (!name || name.length > 300) {
-    throw invalid("Isi nama penuh, tidak lebih 300 aksara.")
-  }
+  const name = parseName(fields.name)
   const number = (value: unknown) =>
     cleanText(value).replace(/[\s-]/g, "").toUpperCase()
   const idNumber = number(fields.idNumber)

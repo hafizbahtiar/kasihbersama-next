@@ -7,10 +7,12 @@ import {
   circleInvitations,
   circleMembers,
   circles,
+  fileErasures,
   persons,
   tasks,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
+import type { IconName } from "../../../shared/lib/icon-names.ts"
 import type { CircleColor, CircleRole } from "../types/circle.ts"
 import type { CircleRepository, MemberRef } from "./circle-repository.ts"
 import { holds, recordChange } from "./record-change.ts"
@@ -29,6 +31,7 @@ export class D1CircleRepository implements CircleRepository {
         name: circles.name,
         role: circleMembers.role,
         color: circleMembers.color,
+        icon: circleMembers.icon,
         memberCount: sql<number>`(
           select count(*) from circle_members m where m.circle_id = ${circles.id}
         )`,
@@ -55,10 +58,14 @@ export class D1CircleRepository implements CircleRepository {
       .where(eq(circleMembers.userId, userId))
   }
 
-  async setColor(userId: string, circleId: string, color: CircleColor) {
+  async setMark(
+    userId: string,
+    circleId: string,
+    mark: { color: CircleColor } | { icon: IconName }
+  ) {
     await this.db
       .update(circleMembers)
-      .set({ color })
+      .set(mark)
       .where(
         and(
           eq(circleMembers.userId, userId),
@@ -197,7 +204,7 @@ export class D1CircleRepository implements CircleRepository {
           this.db
             .insert(circleMembers)
             .select(
-              sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null where ${isCreated}`
+              sql`select ${id}, ${ownerId}, 'owner', ${now}, null, null, null where ${isCreated}`
             ),
           this.db
             .insert(circleEvents)
@@ -230,26 +237,17 @@ export class D1CircleRepository implements CircleRepository {
     )
   }
 
-  async delete(actor: MemberRef, name: string) {
-    return recordChange(
-      this.db,
-      {
-        circleId: actor.circleId,
-        actorId: actor.userId,
-        action: "deleted",
-        subject: name,
-      },
-      holds(actor),
-      (recorded) => [
-        this.db
-          .delete(circleInvitations)
-          .where(and(eq(circleInvitations.circleId, actor.circleId), recorded)),
-        this.db
-          .update(circles)
-          .set({ deletedAt: new Date() })
-          .where(and(eq(circles.id, actor.circleId), recorded)),
-      ]
-    )
+  async delete(actor: MemberRef) {
+    const [, erased] = await this.db.batch([
+      this.db.insert(fileErasures).select(sql`
+        select 'circle', ${actor.circleId}, ${Date.now()} where ${holds(actor)}`),
+      // Every table of a circle cascades from it, its history too.
+      this.db
+        .delete(circles)
+        .where(and(eq(circles.id, actor.circleId), holds(actor)))
+        .returning({ id: circles.id }),
+    ])
+    return erased.length > 0
   }
 
   async invite(
@@ -343,7 +341,7 @@ export class D1CircleRepository implements CircleRepository {
       )`,
       (recorded) => [
         this.db.insert(circleMembers).select(sql`
-          select ${circleId}, ${user.id}, ${role}, ${Date.now()}, null, null
+          select ${circleId}, ${user.id}, ${role}, ${Date.now()}, null, null, null
           where ${recorded}`),
         this.db
           .delete(circleInvitations)

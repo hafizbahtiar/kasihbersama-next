@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8c1a9300-6b4f-4a35-8ae2-36fd4d3b3fe0",
+  "id": "b5792ce7-0567-4ab0-807d-1331e2c0e220",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "authenticators": {
@@ -1073,6 +1073,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1134,6 +1141,10 @@
         "circle_members_role_valid": {
           "name": "circle_members_role_valid",
           "value": "\"circle_members\".\"role\" in ('owner', 'admin', 'caregiver', 'viewer')"
+        },
+        "circle_members_icon_valid": {
+          "name": "circle_members_icon_valid",
+          "value": "\"circle_members\".\"icon\" in ('people', 'house', 'heart', 'baby', 'palm', 'paw', 'school', 'book', 'plane', 'car', 'star', 'store', 'food', 'cake', 'coffee', 'clothes', 'scissors', 'flower', 'palette', 'camera', 'laptop', 'tools', 'truck', 'box')"
         },
         "circle_members_color_valid": {
           "name": "circle_members_color_valid",
@@ -2460,6 +2471,300 @@
         }
       }
     },
+    "business_customers": {
+      "name": "business_customers",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "line": {
+          "name": "line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "postcode": {
+          "name": "postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "business_customers_owner_idx": {
+          "name": "business_customers_owner_idx",
+          "columns": [
+            "owner_id"
+          ],
+          "isUnique": false
+        },
+        "business_customers_business_idx": {
+          "name": "business_customers_business_idx",
+          "columns": [
+            "business_id"
+          ],
+          "isUnique": false
+        },
+        "business_customers_id_business_key": {
+          "name": "business_customers_id_business_key",
+          "columns": [
+            "id",
+            "business_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "business_customers_owner_id_users_id_fk": {
+          "name": "business_customers_owner_id_users_id_fk",
+          "tableFrom": "business_customers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_customers_business_id_owner_id_tax_profiles_id_user_id_fk": {
+          "name": "business_customers_business_id_owner_id_tax_profiles_id_user_id_fk",
+          "tableFrom": "business_customers",
+          "tableTo": "tax_profiles",
+          "columnsFrom": [
+            "business_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "business_customers_name_length": {
+          "name": "business_customers_name_length",
+          "value": "length(\"business_customers\".\"name\") between 1 and 200"
+        },
+        "business_customers_address_whole": {
+          "name": "business_customers_address_whole",
+          "value": "(\"business_customers\".\"line\" is null) + (\"business_customers\".\"postcode\" is null) + (\"business_customers\".\"city\" is null) + (\"business_customers\".\"state\" is null) in (0, 4)"
+        },
+        "business_customers_note_length": {
+          "name": "business_customers_note_length",
+          "value": "length(\"business_customers\".\"note\") <= 500"
+        }
+      }
+    },
+    "business_sales": {
+      "name": "business_sales",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sold_on": {
+          "name": "sold_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount_sen": {
+          "name": "amount_sen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "business_sales_customer_idx": {
+          "name": "business_sales_customer_idx",
+          "columns": [
+            "customer_id"
+          ],
+          "isUnique": false
+        },
+        "business_sales_owner_idx": {
+          "name": "business_sales_owner_idx",
+          "columns": [
+            "owner_id",
+            "sold_on"
+          ],
+          "isUnique": false
+        },
+        "business_sales_business_idx": {
+          "name": "business_sales_business_idx",
+          "columns": [
+            "business_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "business_sales_owner_id_users_id_fk": {
+          "name": "business_sales_owner_id_users_id_fk",
+          "tableFrom": "business_sales",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "business_sales_business_id_owner_id_tax_profiles_id_user_id_fk": {
+          "name": "business_sales_business_id_owner_id_tax_profiles_id_user_id_fk",
+          "tableFrom": "business_sales",
+          "tableTo": "tax_profiles",
+          "columnsFrom": [
+            "business_id",
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "business_sales_customer_id_business_id_business_customers_id_business_id_fk": {
+          "name": "business_sales_customer_id_business_id_business_customers_id_business_id_fk",
+          "tableFrom": "business_sales",
+          "tableTo": "business_customers",
+          "columnsFrom": [
+            "customer_id",
+            "business_id"
+          ],
+          "columnsTo": [
+            "id",
+            "business_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "business_sales_amount_valid": {
+          "name": "business_sales_amount_valid",
+          "value": "\"business_sales\".\"amount_sen\" > 0"
+        },
+        "business_sales_note_length": {
+          "name": "business_sales_note_length",
+          "value": "length(\"business_sales\".\"note\") <= 200"
+        }
+      }
+    },
     "profile_shares": {
       "name": "profile_shares",
       "columns": {
@@ -2659,6 +2964,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -2725,6 +3037,10 @@
         "tax_profiles_id_type_valid": {
           "name": "tax_profiles_id_type_valid",
           "value": "\"tax_profiles\".\"id_type\" in ('NRIC', 'PASSPORT', 'ARMY', 'BRN')"
+        },
+        "tax_profiles_icon_valid": {
+          "name": "tax_profiles_icon_valid",
+          "value": "\"tax_profiles\".\"icon\" in ('people', 'house', 'heart', 'baby', 'palm', 'paw', 'school', 'book', 'plane', 'car', 'star', 'store', 'food', 'cake', 'coffee', 'clothes', 'scissors', 'flower', 'palette', 'camera', 'laptop', 'tools', 'truck', 'box')"
         },
         "tax_profiles_name_length": {
           "name": "tax_profiles_name_length",

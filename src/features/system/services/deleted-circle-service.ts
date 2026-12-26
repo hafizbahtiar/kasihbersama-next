@@ -16,7 +16,7 @@ type Dependencies = {
   limiter: Limiter
 }
 
-/** Deleting a circle only closes it. This erases one for good, when asked to. */
+/** Circles closed when deleting one did only that. Now `CircleService.delete` erases. */
 export class DeletedCircleService {
   private readonly deps: Dependencies
 

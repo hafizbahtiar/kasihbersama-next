@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { ErrorBanner } from "@/shared/components/feedback/error-banner"
 import { DateField } from "@/shared/components/form/date-field"
+import { PhoneField } from "@/shared/components/form/phone-field"
 import { TextField } from "@/shared/components/form/text-field"
 import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/shared/components/ui/card"
@@ -62,14 +63,10 @@ export function ProfileForm({ profile }: { profile: Profile }) {
               required
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
+              <PhoneField
                 label="Telefon (pilihan)"
-                name="phone"
-                type="tel"
-                defaultValue={profile.phone ?? undefined}
-                placeholder="012-345 6789"
+                defaultValue={profile.phone}
                 autoComplete="tel"
-                maxLength={25}
               />
               <DateField
                 label="Tarikh lahir (pilihan)"

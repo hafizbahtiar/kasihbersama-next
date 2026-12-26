@@ -5,6 +5,7 @@ import type { Database } from "../../../infrastructure/database/client.ts"
 import {
   addresses,
   personalTasks,
+  rateLimits,
   taxProfiles,
   users,
 } from "../../../infrastructure/database/schema/index.ts"
@@ -153,7 +154,10 @@ test("the page gets enough to tell them apart, and no whole number", async () =>
   await service.add(owner, ME)
   await service.add(owner, { ...ME, tin: "" })
   const [both, one] = await service.listSummaries(owner)
-  assert.deepEqual([both.tin, both.hasBoth], ["IG••••000", true])
+  assert.deepEqual(
+    [both.tin, both.idNumber, both.hasBoth],
+    ["IG••••000", "90••••000", true]
+  )
   assert.deepEqual([one.tin, one.hasBoth], ["", false])
   assert.doesNotMatch(JSON.stringify([both, one]), /115002000|900101140000/)
   assert.equal((await service.get(owner, both.id)).tin, "IG115002000")
@@ -281,7 +285,9 @@ test("LHDN is asked once, and its answer goes when a number changes", async () =
   assert.equal(lhdn.checks, 1)
   await assert.rejects(
     service.check(owner, shop.id),
-    code("tax_profile.check.mismatch")
+    (error: Error) =>
+      code("tax_profile.check.mismatch")(error) &&
+      error.message.includes("Business Owner")
   )
   assert.equal(lhdn.logins, 1)
 
@@ -335,7 +341,11 @@ test("without LHDN, or past the limit, nothing is lost", async () => {
   }
   lhdn.status = undefined
   lhdn.pairs = []
-  for (let tries = 0; tries < 6; tries++) {
+  await assert.rejects(
+    service.check(owner, me.id),
+    (error: Error) => !error.message.includes("Business Owner")
+  )
+  for (let tries = 0; tries < 5; tries++) {
     await fails(service, "tax_profile.check.mismatch")
   }
   await fails(service, "rate_limit.exceeded")
@@ -392,4 +402,49 @@ test("the plan's limit of businesses holds, however one more is made", async () 
   await service.edit(owner, first.id, { ...SHOP, name: "Nama baharu" })
   await service.remove(owner, first.id)
   await service.edit(owner, id, SHOP)
+})
+
+test("a business has its own name and icon, and only its owner's", async () => {
+  await service.add(owner, {
+    idType: "BRN",
+    name: "Dapur Siti",
+    idNumber: "202001234567",
+    tin: "C2584563200",
+  })
+  const [{ id }] = await service.listBusinesses(owner)
+  await db.update(taxProfiles).set({ checkedAt: new Date() })
+  await service.setIcon(owner, id, "cake")
+  await service.renameBusiness(owner, id, "  Dapur   Kak Siti ")
+  assert.deepEqual(await service.listBusinesses(owner), [
+    { id, name: "Dapur Kak Siti", icon: "cake" },
+  ])
+  const kept = await service.get(owner, id)
+  assert.equal(kept.idNumber, "202001234567")
+  // LHDN was asked about the numbers, not the name.
+  assert.ok(kept.checkedAt)
+
+  await assert.rejects(service.setIcon(owner, id, "<svg>"))
+  await assert.rejects(service.renameBusiness(owner, id, " "))
+  for (const attack of [
+    () => service.setIcon(stranger, id, "star"),
+    () => service.renameBusiness(stranger, id, "Milik saya"),
+  ]) {
+    await assert.rejects(attack(), code("tax_profile.not_found"))
+  }
+})
+
+test("changes have a daily limit", async () => {
+  await db.delete(rateLimits)
+  const id = crypto.randomUUID()
+  await service.add(owner, { idType: "BRN", name: "Dapur" }, id)
+  await Promise.all(
+    Array.from({ length: 199 }, () => service.setIcon(owner, id, "cake"))
+  )
+  for (const change of [
+    () => service.setIcon(owner, id, "cake"),
+    () => service.renameBusiness(owner, id, "Lain"),
+    () => service.remove(owner, id),
+  ]) {
+    await assert.rejects(change(), code("rate_limit.exceeded"))
+  }
 })

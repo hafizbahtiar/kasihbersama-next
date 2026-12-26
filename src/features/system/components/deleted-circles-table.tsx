@@ -79,7 +79,7 @@ export function DeletedCirclesTable({ rows }: { rows: DeletedCircle[] }) {
         showColumnToggle={false}
         emptyIcon={<ArchiveXIcon />}
         emptyTitle="Tiada circle yang dipadam"
-        emptyDescription="Circle yang dipadam pemiliknya menunggu di sini sehingga dipadam terus."
+        emptyDescription="Circle yang dipadam pemiliknya kini terus hilang, jadi tiada yang menunggu di sini."
       />
       <DialogPresence>
         {erasing ? (

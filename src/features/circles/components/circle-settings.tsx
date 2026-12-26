@@ -2,18 +2,24 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
+import { ProofFields, readProof } from "@/features/auth/components/proof-fields"
 import { DialogPresence } from "@/shared/components/dialog/dialog-presence"
 import { ConfirmDialog } from "@/shared/components/dialog/confirm-dialog"
+import { IconPicker } from "@/shared/components/form/icon-picker"
+import { TextField } from "@/shared/components/form/text-field"
 import { SettingsSection } from "@/shared/components/layout/settings-section"
 import { Button } from "@/shared/components/ui/button"
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { unwrap } from "@/shared/lib/action-result"
+import type { IconName } from "@/shared/lib/icon-names"
 
 import {
   deleteCircleAction,
   leaveCircleAction,
   renameCircleAction,
+  setCircleIconAction,
 } from "../actions/circle-actions"
 import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { COLORS } from "../lib/colors"
@@ -26,9 +32,13 @@ import { FormDialog } from "@/shared/components/dialog/form-dialog"
 export function CircleSettings({
   circle,
   color,
+  icon,
+  hasSecondStep,
 }: {
   circle: Circle
   color: CircleColor
+  icon: IconName
+  hasSecondStep: boolean
 }) {
   const router = useRouter()
   const { run, isBusy } = useQuickAction()
@@ -36,7 +46,7 @@ export function CircleSettings({
   const [isEnding, setIsEnding] = useState(false)
   const isOwner = circle.role === "owner"
   const ending = isOwner
-    ? "Semua ahli, termasuk anda, tidak lagi boleh membukanya. Anda tidak boleh memulihkannya sendiri."
+    ? "Semua tugasan, acara, belanja, gambar resit, profil keluarga dan sejarahnya dipadam terus untuk setiap ahli. Tiada sesiapa boleh memulihkannya."
     : "Anda perlu dijemput semula untuk membukanya."
 
   return (
@@ -57,6 +67,22 @@ export function CircleSettings({
                 Tukar nama
               </Button>
             ) : null}
+          </CardContent>
+        </Card>
+      </SettingsSection>
+      <SettingsSection
+        title="Ikon"
+        description="Ditunjukkan dalam menu sisi. Setiap ahli memilih ikon sendiri."
+      >
+        <Card>
+          <CardContent>
+            <IconPicker
+              about={circle.name}
+              icon={icon}
+              onPick={(picked) =>
+                unwrap(setCircleIconAction(circle.id, picked))
+              }
+            />
           </CardContent>
         </Card>
       </SettingsSection>
@@ -124,27 +150,50 @@ export function CircleSettings({
           </FormDialog>
         ) : null}
       </DialogPresence>
+      <DialogPresence>
+        {isOwner && isEnding ? (
+          <FormDialog
+            title={`Padam ${circle.name}?`}
+            description={ending}
+            submitLabel="Padam terus"
+            errorTitle="Circle tidak dipadam"
+            onClose={() => setIsEnding(false)}
+            onSubmit={async (form) => {
+              await unwrap(
+                deleteCircleAction(
+                  circle.id,
+                  String(form.get("name")),
+                  readProof(form)
+                )
+              )
+              setIsEnding(false)
+              toast.success("Circle sudah dipadam terus.")
+              router.push("/home")
+              router.refresh()
+            }}
+          >
+            <TextField
+              label={`Taip "${circle.name}" untuk mengesahkan`}
+              name="name"
+              required
+            />
+            <ProofFields hasSecondStep={hasSecondStep} />
+          </FormDialog>
+        ) : null}
+      </DialogPresence>
       <ConfirmDialog
-        isOpen={isEnding}
+        isOpen={!isOwner && isEnding}
         onOpenChange={setIsEnding}
-        title={
-          isOwner ? `Padam ${circle.name}?` : `Keluar dari ${circle.name}?`
-        }
+        title={`Keluar dari ${circle.name}?`}
         description={ending}
-        confirmLabel={isOwner ? "Padam" : "Keluar"}
+        confirmLabel="Keluar"
         variant="destructive"
         onConfirm={() =>
-          void (isOwner
-            ? run(
-                () => unwrap(deleteCircleAction(circle.id)),
-                "Circle dipadam.",
-                "/home"
-              )
-            : run(
-                () => unwrap(leaveCircleAction(circle.id)),
-                "Anda sudah keluar.",
-                "/home"
-              ))
+          void run(
+            () => unwrap(leaveCircleAction(circle.id)),
+            "Anda sudah keluar.",
+            "/home"
+          )
         }
       />
     </>

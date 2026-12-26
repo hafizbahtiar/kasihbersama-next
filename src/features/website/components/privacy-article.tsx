@@ -77,8 +77,8 @@ export function PrivacyArticle() {
             circle, ahli dan peranan mereka, e-mel orang yang dijemput, dan
             sejarah siapa menukar apa. Pemilik dan pentadbir circle boleh
             melihat e-mel ahli serta sejarah itu, dan orang yang dijemput
-            melihat e-mel penjemputnya. Circle yang dipadam tidak lagi boleh
-            dibuka sesiapa; hubungi kami untuk memadam datanya terus.
+            melihat e-mel penjemputnya. Apabila pemilik memadam circle, semua
+            isinya dan gambarnya dipadam terus untuk setiap ahli.
           </li>
           <li>
             <span className="text-foreground">Profil keluarga:</span> nama, dan
@@ -111,11 +111,16 @@ export function PrivacyArticle() {
             Semua ahli circle boleh melihatnya bersama gambar resit, dan jumlah
             itu juga ada dalam sejarah circle. Bil dan resit untuk anda sahaja
             tidak dilihat ahli lain, termasuk yang anda tandakan untuk
-            perniagaan anda. Gambar dikecilkan pada peranti anda dahulu, tanpa
-            lokasi yang mungkin tersimpan di dalamnya. Rekod disimpan sehingga
-            dibuang, dan gambarnya dipadam bersamanya. Kami tidak meminta
-            butiran bank atau kad anda, jadi tutup butiran seperti itu sebelum
-            mengambil gambar.
+            perniagaan anda. Jualan perniagaan yang anda rekodkan (jumlah,
+            tarikh, nota dan pelanggan jika dipilih) juga hanya untuk anda.
+            Pelanggan yang anda simpan (nama, telefon, alamat dan nota) hanya
+            anda yang boleh melihatnya, dan tidak dihantar kepada AI atau
+            dimasukkan dalam fail tahunan. Membuang pelanggan memadam butirannya
+            terus; jualan itu kekal tanpa nama. Gambar dikecilkan pada peranti
+            anda dahulu, tanpa lokasi yang mungkin tersimpan di dalamnya. Rekod
+            disimpan sehingga dibuang, dan gambarnya dipadam bersamanya. Kami
+            tidak meminta butiran bank atau kad anda, jadi tutup butiran seperti
+            itu sebelum mengambil gambar.
           </li>
           <li>
             <span className="text-foreground">Acara:</span> nama, tarikh, masa,
@@ -140,10 +145,8 @@ export function PrivacyArticle() {
           Hanya ahli yang dijemput ke circle keluarga anda, mengikut peranan
           mereka. Pentadbir platform tidak mendapat akses kepada isi circle
           melalui peranan itu. Mereka melihat nama, e-mel, status dan tarikh
-          daftar setiap akaun, serta nama dan pemilik circle yang sudah dipadam,
-          supaya boleh menggantung akaun yang disalahgunakan dan memadam circle
-          terus apabila diminta. Kami merekodkan setiap kali mereka
-          melakukannya.
+          daftar setiap akaun, supaya boleh menggantung akaun yang
+          disalahgunakan. Kami merekodkan setiap kali mereka melakukannya.
         </p>
         <p>
           Profil dan kenderaan ialah milik anda, bukan milik circle. Anda boleh
@@ -159,17 +162,18 @@ export function PrivacyArticle() {
         <p>
           Anda boleh menukar nama, e-mel dan kata laluan anda sendiri di dalam
           aplikasi. Di Keselamatan, bahagian Akaun, anda juga boleh memuat turun
-          salinan data anda atau memadam akaun anda. Dalam Belanja saya, setiap
-          perniagaan ada fail tahunan yang boleh dimuat turun.
+          salinan data anda atau memadam akaun anda. Dalam halaman setiap
+          perniagaan anda, ada fail tahunan yang boleh dimuat turun.
         </p>
         <p>
           Memadam akaun memadam terus profil, alamat, maklumat cukai, kenderaan,
-          tugasan, acara, belanja dan gambar yang milik anda sahaja, serta
-          circle anda yang tiada ahli lain. Jika circle anda masih ada ahli,
-          serahkan atau padamkannya dahulu. Rekod yang anda tambah dalam circle
-          lain kekal untuk keluarga itu, tanpa dikaitkan dengan akaun anda. Nama
-          atau e-mel anda yang sudah tertulis dalam sejarah atau rekod circle
-          itu, seperti &quot;Menjemput&quot;, kekal sebagai teks.
+          tugasan, acara, belanja, jualan, pelanggan dan gambar yang milik anda
+          sahaja, serta circle anda yang tiada ahli lain. Jika circle anda masih
+          ada ahli, serahkan atau padamkannya dahulu. Rekod yang anda tambah
+          dalam circle lain kekal untuk keluarga itu, tanpa dikaitkan dengan
+          akaun anda. Nama atau e-mel anda yang sudah tertulis dalam sejarah
+          atau rekod circle itu, seperti &quot;Menjemput&quot;, kekal sebagai
+          teks.
         </p>
         <p>
           Kami menyimpan salinan sandaran untuk memulihkan data jika berlaku

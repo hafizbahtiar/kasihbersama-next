@@ -7,6 +7,7 @@ import type { CircleSummary } from "@/features/circles/types/circle"
 import { getCurrentUser } from "@/features/auth/services/session"
 import { getCircleService } from "@/features/circles/services"
 import { planOf } from "@/features/plans/lib/plan"
+import { getTaxProfileService } from "@/features/profile/services"
 import { ReminderBell } from "@/features/reminders/components/reminder-bell"
 import { msToTomorrow } from "@/features/reminders/lib/reminders"
 import { gatherReminders } from "@/features/reminders/services"
@@ -42,8 +43,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     // The page inside sends them to the login page, and back here after it.
     return children
   }
-  const [circles, jar] = await Promise.all([
+  const [circles, businesses, jar] = await Promise.all([
     getCircleService().listCircles(user),
+    // An error here would replace every page, and not only its links.
+    getTaxProfileService()
+      .listBusinesses(user)
+      .catch((cause) => {
+        logError("Businesses:", cause)
+        return []
+      }),
     cookies(),
   ])
   return (
@@ -54,8 +62,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         avatarId: user.avatarId,
         isSuperAdmin: user.isSuperAdmin,
       }}
-      circles={circles.map(({ id, name, role }) => ({ id, name, role }))}
+      circles={circles.map(({ id, name, role, icon }) => ({
+        id,
+        name,
+        role,
+        icon,
+      }))}
       canCreateCircle={circles.length < planOf(user).circles}
+      businesses={businesses}
+      canAddBusiness={businesses.length < planOf(user).businesses}
       defaultOpen={jar.get("sidebar_state")?.value !== "false"}
       headerEnd={
         // Sent after the page, which must not wait for it.

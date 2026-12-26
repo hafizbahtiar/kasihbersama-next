@@ -14,7 +14,7 @@ export default async function DeletedCirclesPage() {
     <>
       <SystemHeading
         title="Circle dipadam"
-        description="Tiada ahli yang boleh membukanya lagi. Padam terus apabila pemiliknya meminta."
+        description="Circle yang ditutup sebelum pemilik boleh memadamnya terus sendiri. Tiada ahli yang boleh membukanya."
       />
       <DeletedCirclesTable rows={await getDeletedCircleService().list(user)} />
     </>

@@ -22,6 +22,7 @@ import {
   removeAddressAction,
 } from "../actions/address-actions"
 import type { SavedAddress } from "../types/profile"
+import { formatAddress } from "@/features/system/lib/address"
 import { AddressFields, readAddressFields } from "./address-fields"
 
 const helper = createDataTableColumnHelper<SavedAddress>()
@@ -42,20 +43,16 @@ export function AddressesTable({ addresses }: { addresses: SavedAddress[] }) {
       header: "Nama",
       cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
     }),
-    helper.accessor(
-      ({ line, postcode, city, state }) =>
-        `${line}, ${postcode} ${city}, ${state}`,
-      {
-        id: "address",
-        header: "Alamat",
-        // All of it: a shortened address is of no use.
-        cell: ({ getValue }) => (
-          <p className="min-w-48 wrap-break-word whitespace-normal">
-            {getValue()}
-          </p>
-        ),
-      }
-    ),
+    helper.accessor(formatAddress, {
+      id: "address",
+      header: "Alamat",
+      // All of it: a shortened address is of no use.
+      cell: ({ getValue }) => (
+        <p className="min-w-48 wrap-break-word whitespace-normal">
+          {getValue()}
+        </p>
+      ),
+    }),
     helper.display({
       id: "action",
       header: () => <span className="flex justify-end">Tindakan</span>,

@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   ImageIcon,
   PencilIcon,
+  PlusIcon,
   ReceiptTextIcon,
   Trash2Icon,
 } from "lucide-react"
@@ -17,6 +18,14 @@ import {
   canManagePersons,
 } from "@/features/circles/lib/permissions"
 import type { Circle } from "@/features/circles/types/circle"
+import {
+  addSaleAction,
+  editSaleAction,
+  removeSaleAction,
+} from "@/features/sales/actions/sale-actions"
+import { SaleForm } from "@/features/sales/components/sale-form"
+import { resultOf, saleTitle, soldSen } from "@/features/sales/lib/profit"
+import type { Sale, SaleInput } from "@/features/sales/types/sale"
 import { CopyTaxProfile } from "@/features/profile/components/copy-tax-profile"
 import { CellText } from "@/shared/components/data-table/cell-text"
 import {
@@ -32,6 +41,7 @@ import { useQuickAction } from "@/shared/hooks/use-quick-action"
 import { unwrap } from "@/shared/lib/action-result"
 import { formatDay, inMalaysia } from "@/shared/lib/format-date"
 import { formatSen } from "@/shared/lib/format-money"
+import { cn } from "@/shared/lib/utils"
 
 import {
   addPersonalReceiptAction,
@@ -72,7 +82,14 @@ import { QrDialog } from "./qr-dialog"
 import { asReceiptInput, ReceiptForm } from "./receipt-form"
 import { YearFileMenu } from "./year-file-menu"
 
-const helper = createDataTableColumnHelper<Task>()
+/** What was spent, or for a business also what it sold. */
+type Row = Task | Sale
+const isSale = (row: Row): row is Sale => "soldOn" in row
+const dayOf = (row: Row) => (isSale(row) ? row.soldOn : row.paidOn!)
+const titleOf = (row: Row) => (isSale(row) ? saleTitle(row) : row.title)
+const SALE = "Jualan"
+
+const helper = createDataTableColumnHelper<Row>()
 
 const filterOf = (categories: readonly { label: string }[]) => ({
   columnId: "category",
@@ -80,10 +97,11 @@ const filterOf = (categories: readonly { label: string }[]) => ({
   options: categories.map(({ label }) => ({ value: label, label })),
 })
 const HOME_FILTER = filterOf(RECEIPT_CATEGORIES)
-const BUSINESS_FILTER = filterOf(BUSINESS_CATEGORIES)
+const BUSINESS_FILTER = filterOf([{ label: SALE }, ...BUSINESS_CATEGORIES])
 
 type Dialog =
-  | { kind: "add" }
+  | { kind: "add" | "addSale" }
+  | { kind: "editSale" | "removeSale"; sale: Sale }
   | {
       kind: "open" | "edit" | "remove" | "scan" | "copy" | "received"
       payment: Task
@@ -111,7 +129,10 @@ export function PaymentsView({
   years = [],
   userId,
   payments,
+  sales = [],
+  customers = [],
   lastMonth,
+  lastSold = null,
   unpaid,
   month,
   isCurrentMonth,
@@ -128,8 +149,14 @@ export function PaymentsView({
   years?: string[]
   userId: string
   payments: Task[]
+  /** What that business sold this month. */
+  sales?: Sale[]
+  /** Whom it may have sold to. */
+  customers?: { id: string; name: string; phone: string | null }[]
   /** The total of the month before, in sen. */
   lastMonth: number
+  /** What was sold the month before, or null when none was recorded. */
+  lastSold?: number | null
   /** Bills still to pay this month. */
   unpaid: Task[]
   month: string
@@ -151,7 +178,7 @@ export function PaymentsView({
   const withoutGuess = unpaid.filter(({ amountSen }) => !amountSen).length
   // As it is now: its e-invoice moves on while the dialog stays open.
   const current =
-    dialog && dialog.kind !== "add"
+    dialog && "payment" in dialog
       ? payments.find(({ id }) => id === dialog.payment.id)
       : undefined
   const opened = dialog?.kind === "open" ? current : undefined
@@ -161,6 +188,16 @@ export function PaymentsView({
   const reopen = () =>
     setDialog(current ? { kind: "open", payment: current } : undefined)
   const editing = dialog?.kind === "edit" ? dialog.payment : undefined
+  const editingSale = dialog?.kind === "editSale" ? dialog.sale : undefined
+  const removingSale = dialog?.kind === "removeSale" ? dialog.sale : undefined
+  const business = businesses.find(({ id }) => id === businessId)
+  const spent = totalSen(payments)
+  const sold = soldSen(sales)
+  const result = resultOf(sold, spent)
+  const lastResult = resultOf(lastSold, lastMonth)
+  const rows: Row[] = sales.length
+    ? [...sales, ...payments].sort((a, b) => dayOf(b).localeCompare(dayOf(a)))
+    : payments
   const removing = dialog?.kind === "remove" ? dialog.payment : undefined
 
   const audience = circle
@@ -188,6 +225,17 @@ export function PaymentsView({
     router.refresh()
   }
 
+  async function saveSale(input: SaleInput) {
+    await unwrap(
+      editingSale
+        ? editSaleAction(editingSale.id, input)
+        : addSaleAction(businessId!, input, crypto.randomUUID())
+    )
+    close()
+    toast.success(editingSale ? "Disimpan." : "Jualan ditambah.")
+    router.refresh()
+  }
+
   function editDetails(receipt: Task, change: Partial<ReceiptDetailsInput>) {
     const input = asReceiptInput(receipt)
     const changed = { ...input, details: { ...input.details, ...change } }
@@ -211,19 +259,25 @@ export function PaymentsView({
   }
 
   const columns = helper.columns([
-    helper.accessor("title", {
-      header: "Belanja",
+    helper.accessor(titleOf, {
+      id: "title",
+      header: business ? "Rekod" : "Belanja",
       cell: ({ getValue, row: { original: payment } }) => (
         <span className="flex items-center gap-1.5">
           <span>
             <CellText>{getValue()}</CellText>
-            {payment.items ? (
+            {!isSale(payment) && payment.items ? (
               <span className="text-sm text-muted-foreground">
                 {payment.items.length} barang
               </span>
             ) : null}
+            {isSale(payment) && payment.customerName ? (
+              <span className="text-sm text-muted-foreground">
+                <CellText>{payment.customerName}</CellText>
+              </span>
+            ) : null}
           </span>
-          {payment.photoId ? (
+          {!isSale(payment) && payment.photoId ? (
             <ImageIcon
               aria-label="Ada gambar"
               className="size-4 shrink-0 text-muted-foreground"
@@ -235,40 +289,50 @@ export function PaymentsView({
     // Second, so a phone shows it without scrolling.
     helper.accessor("amountSen", {
       header: "Jumlah",
-      cell: ({ getValue }) => (
-        <span className="tabular-nums">{formatSen(getValue()!)}</span>
-      ),
+      cell: ({ getValue, row: { original } }) =>
+        isSale(original) ? (
+          <span className="text-emerald-700 tabular-nums dark:text-emerald-300">
+            + {formatSen(getValue()!)}
+          </span>
+        ) : (
+          <span className="tabular-nums">{formatSen(getValue()!)}</span>
+        ),
     }),
-    helper.accessor(({ category }) => categoryLabel(category!), {
-      id: "category",
-      header: "Jenis",
-      filterFn: "equalsString",
-    }),
+    helper.accessor(
+      (row) => (isSale(row) ? SALE : categoryLabel(row.category!)),
+      {
+        id: "category",
+        header: "Jenis",
+        filterFn: "equalsString",
+      }
+    ),
     ...(circle
       ? [
-          helper.accessor(whoRecorded, {
+          helper.accessor((row) => (isSale(row) ? "" : whoRecorded(row)), {
             id: "who",
             header: "Direkod oleh",
             cell: ({ getValue }) => <CellText>{getValue()}</CellText>,
           }),
         ]
       : []),
-    helper.accessor("paidOn", {
+    helper.accessor(dayOf, {
+      id: "paidOn",
       header: "Tarikh",
-      cell: ({ getValue }) => formatDay(getValue()!),
+      cell: ({ getValue }) => formatDay(getValue()),
     }),
     ...(payments.some(stepOf)
       ? [
-          helper.accessor((payment) => stepOf(payment) ?? "", {
+          helper.accessor((row) => (isSale(row) ? "" : (stepOf(row) ?? "")), {
             id: "eInvoice",
             header: "e-Invois",
             filterFn: "equalsString",
-            cell: ({ row: { original: payment } }) => (
-              <EInvoiceChip
-                payment={payment}
-                today={inMalaysia(new Date()).day}
-              />
-            ),
+            cell: ({ row: { original: payment } }) =>
+              isSale(payment) ? null : (
+                <EInvoiceChip
+                  payment={payment}
+                  today={inMalaysia(new Date()).day}
+                />
+              ),
           }),
         ]
       : []),
@@ -280,22 +344,42 @@ export function PaymentsView({
             enableSorting: false,
             cell: ({ row: { original: payment } }) => (
               <TableActions
-                about={payment.title}
-                actions={[
-                  canEdit(payment) && {
-                    label: "Sunting",
-                    icon: PencilIcon,
-                    isDisabled: isBusy,
-                    onPress: () => setDialog({ kind: "edit", payment }),
-                  },
-                  canRemove(payment) && {
-                    label: "Buang",
-                    icon: Trash2Icon,
-                    tone: "danger",
-                    isDisabled: isBusy,
-                    onPress: () => setDialog({ kind: "remove", payment }),
-                  },
-                ]}
+                about={titleOf(payment)}
+                actions={
+                  isSale(payment)
+                    ? [
+                        {
+                          label: "Sunting",
+                          icon: PencilIcon,
+                          isDisabled: isBusy,
+                          onPress: () =>
+                            setDialog({ kind: "editSale", sale: payment }),
+                        },
+                        {
+                          label: "Buang",
+                          icon: Trash2Icon,
+                          tone: "danger",
+                          isDisabled: isBusy,
+                          onPress: () =>
+                            setDialog({ kind: "removeSale", sale: payment }),
+                        },
+                      ]
+                    : [
+                        canEdit(payment) && {
+                          label: "Sunting",
+                          icon: PencilIcon,
+                          isDisabled: isBusy,
+                          onPress: () => setDialog({ kind: "edit", payment }),
+                        },
+                        canRemove(payment) && {
+                          label: "Buang",
+                          icon: Trash2Icon,
+                          tone: "danger",
+                          isDisabled: isBusy,
+                          onPress: () => setDialog({ kind: "remove", payment }),
+                        },
+                      ]
+                }
               />
             ),
           }),
@@ -334,12 +418,22 @@ export function PaymentsView({
               </div>
             ) : null}
           </div>
-          <p className="text-3xl font-semibold tabular-nums">
-            {formatSen(totalSen(payments))}
+          {business ? (
+            <p className="text-sm text-muted-foreground">{result.label}</p>
+          ) : null}
+          <p
+            className={cn(
+              "text-3xl font-semibold tabular-nums",
+              result.isLoss && "text-destructive"
+            )}
+          >
+            {formatSen(result.sen)}
           </p>
           <div className="text-sm text-muted-foreground">
             <p>
-              {monthTitle(monthBefore(month))}: {formatSen(lastMonth)}
+              {monthTitle(monthBefore(month))}:{" "}
+              {business ? `${lastResult.label.toLowerCase()} ` : ""}
+              {formatSen(lastResult.sen)}
             </p>
             {isCurrentMonth && unpaid.length ? (
               <p>
@@ -350,10 +444,23 @@ export function PaymentsView({
                 {withoutGuess && withoutGuess < unpaid.length
                   ? ` tanpa ${withoutGuess} bil yang belum ada anggaran`
                   : ""}
+                {sold === null ? "" : ". Belum ditolak daripada anggaran ini."}
               </p>
             ) : null}
           </div>
         </div>
+        {sold === null ? null : (
+          <dl className="grid gap-x-10 gap-y-2.5 border-t pt-4 text-sm font-medium sm:grid-cols-2">
+            {[[SALE, sold] as const, ["Belanja", spent] as const].map(
+              ([label, total]) => (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt>{label}</dt>
+                  <dd className="tabular-nums">{formatSen(total)}</dd>
+                </div>
+              )
+            )}
+          </dl>
+        )}
         {payments.length ? (
           <dl className="grid gap-x-10 gap-y-2.5 text-sm sm:grid-cols-2">
             {totalsByCategory(payments).map(([category, total]) => (
@@ -367,20 +474,48 @@ export function PaymentsView({
       </div>
       <DataTable
         columns={columns}
-        data={payments}
-        getRowId={(payment) => payment.id}
-        onRowOpen={(payment) => setDialog({ kind: "open", payment })}
+        data={rows}
+        getRowId={(row) => row.id}
+        onRowOpen={(row) =>
+          setDialog(
+            isSale(row)
+              ? { kind: "editSale", sale: row }
+              : { kind: "open", payment: row }
+          )
+        }
         opensFromAddress
         pageSize={10}
         searchable
-        searchPlaceholder="Cari belanja..."
+        searchPlaceholder={business ? "Cari rekod..." : "Cari belanja..."}
         filter={businessId ? BUSINESS_FILTER : HOME_FILTER}
-        onAdd={canAdd ? () => setDialog({ kind: "add" }) : undefined}
-        addLabel="Tambah resit"
+        toolbarActions={
+          business ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onPress={() => setDialog({ kind: "add" })}
+            >
+              <PlusIcon />
+              Tambah resit
+            </Button>
+          ) : null
+        }
+        onAdd={
+          canAdd
+            ? () => setDialog({ kind: business ? "addSale" : "add" })
+            : undefined
+        }
+        addLabel={business ? "Tambah jualan" : "Tambah resit"}
         showColumnToggle={false}
         emptyIcon={<ReceiptTextIcon />}
-        emptyTitle="Tiada belanja direkod bulan ini"
-        emptyDescription="Resit yang ditambah dan bil yang sudah dibayar muncul di sini."
+        emptyTitle={
+          business ? "Tiada rekod bulan ini" : "Tiada belanja direkod bulan ini"
+        }
+        emptyDescription={
+          business
+            ? "Jualan, resit dan bil yang sudah dibayar muncul di sini."
+            : "Resit yang ditambah dan bil yang sudah dibayar muncul di sini."
+        }
       />
       <DialogPresence>
         {opened ? (
@@ -491,6 +626,29 @@ export function PaymentsView({
           />
         ) : null}
       </DialogPresence>
+      <DialogPresence>
+        {business && (dialog?.kind === "addSale" || editingSale) ? (
+          <SaleForm
+            sale={editingSale}
+            businessName={business.name}
+            customers={customers}
+            onClose={close}
+            onSave={saveSale}
+          />
+        ) : null}
+      </DialogPresence>
+      <ConfirmDialog
+        isOpen={Boolean(removingSale)}
+        onOpenChange={close}
+        title="Buang jualan?"
+        description={`${formatSen(removingSale?.amountSen ?? 0)} dibuang daripada jualan bulan ini, dan tidak boleh dipulihkan.`}
+        confirmLabel="Buang"
+        variant="destructive"
+        onConfirm={() => {
+          const { id } = removingSale!
+          void run(() => unwrap(removeSaleAction(id)), "Dibuang.")
+        }}
+      />
       <ConfirmDialog
         isOpen={Boolean(removing)}
         onOpenChange={close}

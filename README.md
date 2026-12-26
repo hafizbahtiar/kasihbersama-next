@@ -107,14 +107,15 @@ API and circles' own API keys have tables but no code yet.
 
 Super admins see "Sistem" in the sidebar. "Pengguna" suspends an account: every login of theirs
 ends at once, they are told by email, and nothing is deleted. Super admins cannot be suspended.
-"Circle dipadam" lists circles their owners deleted and erases one for good, with its pictures.
+An owner who deletes a circle types its name, and it is erased at once with its pictures. "Circle dipadam"
+lists only those closed before that worked this way, and erases them.
 Neither page shows what people keep in the app.
 
 Anyone else can end their own account in "Keselamatan", under "Akaun", and download everything of
 theirs first, as one HTML file with the pictures inside (`/my-data`). Deleting asks for the password,
 and the code when two-step login is on. It is refused while they own a circle with other members.
 Super admins cannot be deleted. `src/features/account` holds both. Pictures that cannot be deleted at that
-moment stay noted in `file_erasures`, and are tried again when the next account is deleted or a super admin opens "Pengguna".
+moment stay noted in `file_erasures`, and are tried again when the next account or circle is deleted or a super admin opens "Pengguna".
 
 Super admins also change the system's lists under "Sistem". Nothing in those lists is
 deleted, only switched off, so vehicles that already use a brand keep it. `npm run
@@ -178,7 +179,7 @@ that needs each taxpayer's own client secret, and LHDN says its list of recent d
 The buyer's own details, personal or of a business, are in `tax_profiles`
 (Profil saya > Maklumat cukai), with the TIN and identity number encrypted by `DATA_KEY`. They are copied by hand to a seller,
 from there or from a saved receipt. A business needs only its name to begin with. Private bills and receipts can be marked for one
-("Belanja ini untuk"), which gives it a tab of its own in Belanja saya, with its own types and total, and a file for each year
+("Belanja ini untuk"), and each one has pages of its own (`/businesses/<id>`), listed in the sidebar like a circle's, with its own types and total, unpaid bills, its sales (`src/features/sales`), an estimated profit, its customers (`src/features/customers`), whom a sale can name, and a file for each year
 (`/my-data?business=&year=`) that opens in any browser, with the pictures inside. "Imbas QR" on a saved receipt looks in its picture first, then with the camera,
 all on the device (`src/shared/lib/read-qr.ts`). LHDN's own code marks the e-invoice as received and keeps its link;
 any other https address is shown before it is opened, as it may be the shop's form (`lib/e-invoice-qr.ts`).

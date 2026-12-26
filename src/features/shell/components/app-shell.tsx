@@ -17,7 +17,7 @@ import { ResizeHandle } from "@/shared/components/layout/resize-handle"
 import { useResizable } from "@/shared/hooks/use-resizable"
 
 import { SIDEBAR_WIDTH, SIDEBAR_WIDTH_COOKIE } from "../lib/sidebar-width"
-import type { ShellCircle, ShellUser } from "../types/shell"
+import type { ShellBusiness, ShellCircle, ShellUser } from "../types/shell"
 import { AccountMenu } from "./account-menu"
 import { AppBreadcrumb } from "./app-breadcrumb"
 import { AppSidebar } from "./app-sidebar"
@@ -27,6 +27,10 @@ type AppShellProps = {
   circles: ShellCircle[]
   /** False once their plan has no room for another. */
   canCreateCircle: boolean
+  /** The reader's own. */
+  businesses: ShellBusiness[]
+  /** As with `canCreateCircle`. */
+  canAddBusiness: boolean
   defaultOpen: boolean
   defaultWidth: number
   /** Beside the account menu. */
@@ -39,6 +43,8 @@ export function AppShell({
   user,
   circles,
   canCreateCircle,
+  businesses,
+  canAddBusiness,
   defaultOpen,
   defaultWidth,
   headerEnd,
@@ -68,13 +74,15 @@ export function AppShell({
         user={user}
         circles={circles}
         canCreateCircle={canCreateCircle}
+        businesses={businesses}
+        canAddBusiness={canAddBusiness}
         handle={<SidebarHandle {...handleProps} />}
       />
       <SidebarInset className="min-w-0 overflow-hidden">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mx-1 my-4.5" />
-          <AppBreadcrumb circles={circles} />
+          <AppBreadcrumb circles={circles} businesses={businesses} />
           <div className="ml-auto flex items-center gap-2">
             {headerEnd}
             <DropdownMenuTrigger>

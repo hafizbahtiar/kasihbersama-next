@@ -80,8 +80,15 @@ export function TermsArticle() {
           circle melihat apa yang dikongsi di situ.
         </p>
         <p>
-          Circle yang dipadam pemiliknya tidak boleh dibuka lagi. Datanya
-          dipadam terus apabila pemilik memintanya. Lihat{" "}
+          Jika anda menyimpan butiran pelanggan perniagaan anda, simpan yang
+          perlu sahaja, gunakannya untuk urusan perniagaan itu, dan buang
+          apabila pelanggan memintanya. Anda bertanggungjawab terhadap butiran
+          itu.
+        </p>
+        <p>
+          Pemilik boleh memadam circle pada bila-bila masa. Semua rekod dan
+          gambar di dalamnya, termasuk yang ditambah ahli lain, dipadam terus
+          dan tidak boleh dipulihkan. Lihat{" "}
           <Link
             href="/privacy"
             className="font-medium text-primary underline underline-offset-4 dark:text-foreground"

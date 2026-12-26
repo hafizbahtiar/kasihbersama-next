@@ -1,7 +1,8 @@
 "use server"
 
+import { getAccountService } from "@/features/account/services"
 import { requireUser } from "@/features/auth/services/session"
-import type { AuthUser } from "@/features/auth/types/auth"
+import type { AuthUser, Proof } from "@/features/auth/types/auth"
 import { toActionResult } from "@/shared/lib/action-result"
 
 import { getCircleService } from "../services"
@@ -27,12 +28,23 @@ export async function setCircleColorAction(circleId: string, color: string) {
   return run((circles, user) => circles.setColor(user, circleId, color))
 }
 
+export async function setCircleIconAction(circleId: string, icon: string) {
+  return run((circles, user) => circles.setIcon(user, circleId, icon))
+}
+
 export async function renameCircleAction(circleId: string, name: string) {
   return run((circles, user) => circles.rename(user, circleId, name))
 }
 
-export async function deleteCircleAction(circleId: string) {
-  return run((circles, user) => circles.delete(user, circleId))
+export async function deleteCircleAction(
+  circleId: string,
+  name: string,
+  proof: Proof
+) {
+  return run(async (circles, user) => {
+    await circles.delete(user, circleId, name, proof)
+    await getAccountService().eraseFiles()
+  })
 }
 
 export async function inviteAction(
@@ -80,9 +92,10 @@ export async function leaveCircleAction(circleId: string) {
 
 export async function transferOwnershipAction(
   circleId: string,
-  memberId: string
+  memberId: string,
+  proof: Proof
 ) {
   return run((circles, user) =>
-    circles.transferOwnership(user, circleId, memberId)
+    circles.transferOwnership(user, circleId, memberId, proof)
   )
 }
